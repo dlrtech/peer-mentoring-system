@@ -144,6 +144,9 @@ Başarılı yanıt: HTTP 201 Created
 }
 ```
 
+İstek sınırı (QR-10, T16): aynı IP'den saatte en fazla 5 kayıt. Aşılırsa 429 + `Retry-After` (saniye) başlığı:
+`{ "detail": "Too many requests, please try again later" }`
+
 ### POST /auth/login
 
 İstek:
@@ -163,6 +166,13 @@ Başarılı yanıt: HTTP 200 OK
   "token_type": "bearer"
 }
 ```
+
+İstek sınırı (QR-10, T16), Argon2 doğrulamasından önce uygulanır:
+
+- Aynı IP + e-posta çifti: 15 dakikada en fazla 5 deneme. Başarılı giriş bu sayacı sıfırlar.
+- Aynı IP: 15 dakikada en fazla 20 deneme (farklı e-postalar dahil).
+- Aşılırsa doğru parolayla da 429 + `Retry-After` döner; gövde register ile aynıdır.
+- Sayaçlar sunucu belleğindedir; sunucu yeniden başlayınca sıfırlanır.
 
 ### GET /auth/me
 
@@ -308,6 +318,7 @@ Bu bölüm Faz 3 ortak arama sözleşmesini tanımlar. Yusuf'un geliştirmesi ta
 | 403 | Doğrulanmamış veya yetkisiz kullanıcı |
 | 404 | Profil veya ders bulunamadı |
 | 409 | Mükerrer kayıt |
+| 429 | İstek sınırı aşıldı; `Retry-After` başlığı beklenecek saniyeyi verir |
 | 422 | Geçersiz giriş verisi |
 
 Standart hata yanıtı:

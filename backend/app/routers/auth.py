@@ -6,7 +6,7 @@ POST /auth/login    -> 200  { access_token, token_type }
 Parola hash'leme ve token üretimi Mert'in app.security modüllerinden gelir.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -21,6 +21,13 @@ from app.schemas.auth import (
 )
 from app.security.dependencies import get_current_user
 from app.security.password import hash_password, verify_password
+from app.security.rate_limit import (
+    LOGIN_PER_ACCOUNT,
+    LOGIN_PER_IP,
+    REGISTER_PER_IP,
+    client_ip,
+    enforce,
+)
 from app.security.token import create_access_token
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -38,7 +45,11 @@ INVALID_CREDENTIALS = "Incorrect email or password"
     response_model=UserResponse,
     status_code=status.HTTP_201_CREATED,
 )
-def register_user(payload: RegisterRequest, db: Session = Depends(get_db)):
+def register_user(
+    payload: RegisterRequest, request: Request, db: Session = Depends(get_db)
+):
+    enforce(REGISTER_PER_IP, f"ip:{client_ip(request)}")
+
     existing = db.scalar(select(User).where(User.email == payload.email))
 
     if existing is not None:
@@ -72,7 +83,15 @@ def register_user(payload: RegisterRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=TokenResponse)
-def login_user(payload: LoginRequest, db: Session = Depends(get_db)):
+def login_user(
+    payload: LoginRequest, request: Request, db: Session = Depends(get_db)
+):
+    # Argon2'den önce kontrol: sınırı aşan istek CPU harcatmaz (QR-10, T16).
+    ip = client_ip(request)
+    account_key = f"ip:{ip}|email:{payload.email}"
+    enforce(LOGIN_PER_IP, f"ip:{ip}")
+    enforce(LOGIN_PER_ACCOUNT, account_key)
+
     user = db.scalar(select(User).where(User.email == payload.email))
 
     if user is None:
@@ -87,6 +106,8 @@ def login_user(payload: LoginRequest, db: Session = Depends(get_db)):
             detail=INVALID_CREDENTIALS,
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+    LOGIN_PER_ACCOUNT.clear(account_key)  # başarılı giriş hesap sayacını sıfırlar
 
     # Doğrulanmamış hesap giriş yapabilir; korumalı işlemlerde 403'ü
     # Mert'in get_verified_user() bağımlılığı verir.
