@@ -202,6 +202,36 @@ def test_resend_sends_new_token_and_invalidates_old(client, outbox, session_fact
     )
 
 
+def test_resend_daily_limit_returns_429(client, outbox, session_factory):
+    headers = register_and_login(client)  # 1. e-posta (kayıt)
+
+    for _ in range(email_verification.MAX_EMAILS_PER_DAY - 1):
+        expire_cooldown(session_factory)
+        assert client.post("/auth/resend-verification", headers=headers).status_code == 200
+    assert len(outbox) == email_verification.MAX_EMAILS_PER_DAY
+
+    expire_cooldown(session_factory)  # dakikalık bekleme geçti, günlük sınır kaldı
+    response = client.post("/auth/resend-verification", headers=headers)
+
+    assert response.status_code == 429
+    assert int(response.headers["Retry-After"]) > 3600
+    assert len(outbox) == email_verification.MAX_EMAILS_PER_DAY
+
+
+def test_resend_allowed_again_after_daily_window(client, outbox, session_factory):
+    headers = register_and_login(client)
+    for _ in range(email_verification.MAX_EMAILS_PER_DAY - 1):
+        expire_cooldown(session_factory)
+        client.post("/auth/resend-verification", headers=headers)
+
+    with session_factory() as db:
+        for row in db.scalars(select(EmailVerificationToken)):
+            row.created_at = datetime.now(timezone.utc) - timedelta(hours=25)
+        db.commit()
+
+    assert client.post("/auth/resend-verification", headers=headers).status_code == 200
+
+
 def test_resend_for_verified_user_returns_409(client, outbox):
     headers = register_and_login(client)
     client.post("/auth/verify-email", json={"token": outbox[0]["token"]})

@@ -5,12 +5,10 @@ EMAIL_BACKEND=smtp: SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD ve EMAIL_FROM
 Gerçek SMTP bilgileri yalnızca yerel .env dosyasında tutulur, repoya konmaz.
 """
 
-import logging
 import os
 import smtplib
+import ssl
 from email.message import EmailMessage
-
-logger = logging.getLogger(__name__)
 
 
 def send_email(to: str, subject: str, body: str) -> None:
@@ -26,14 +24,15 @@ def send_email(to: str, subject: str, body: str) -> None:
         with smtplib.SMTP(
             os.environ["SMTP_HOST"], int(os.getenv("SMTP_PORT", "587")), timeout=10
         ) as smtp:
-            smtp.starttls()
+            smtp.starttls(context=ssl.create_default_context())
             user = os.getenv("SMTP_USER")
             if user:
                 smtp.login(user, os.getenv("SMTP_PASSWORD", ""))
             smtp.send_message(message)
         return
 
-    logger.info("E-posta (console) -> %s | %s\n%s", to, subject, body)
+    # Uygulamada logging ayarı yok; INFO seviyesi basılmadığı için doğrudan stdout'a yazılır.
+    print(f"E-posta (console) -> {to} | {subject}\n{body}", flush=True)
 
 
 def send_verification_email(to: str, full_name: str, token: str) -> None:

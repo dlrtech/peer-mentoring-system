@@ -17,6 +17,9 @@ logger = logging.getLogger(__name__)
 
 # Aynı kullanıcıya iki doğrulama e-postası arasındaki en kısa süre (saniye).
 RESEND_COOLDOWN_SECONDS = 60
+# Kullanıcı başına son 24 saatte en fazla bu kadar doğrulama e-postası (kayıttaki dahil).
+MAX_EMAILS_PER_DAY = 5
+DAILY_WINDOW = timedelta(hours=24)
 
 
 def _hash(token: str) -> str:
@@ -34,16 +37,26 @@ def _aware(value: datetime) -> datetime:
 
 def seconds_until_resend(db: Session, user: User) -> int:
     """Yeni e-posta için beklenecek saniye; 0 ise hemen gönderilebilir."""
-    last = db.scalar(
-        select(EmailVerificationToken.created_at)
-        .where(EmailVerificationToken.user_id == user.id)
-        .order_by(EmailVerificationToken.id.desc())
-        .limit(1)
-    )
-    if last is None:
+    recent = [
+        _aware(created)
+        for created in db.scalars(
+            select(EmailVerificationToken.created_at)
+            .where(EmailVerificationToken.user_id == user.id)
+            .order_by(EmailVerificationToken.id.desc())
+            .limit(MAX_EMAILS_PER_DAY)
+        )
+    ]
+    if not recent:
         return 0
-    elapsed = (datetime.now(timezone.utc) - _aware(last)).total_seconds()
-    return max(0, int(RESEND_COOLDOWN_SECONDS - elapsed))
+
+    now = datetime.now(timezone.utc)
+    wait = RESEND_COOLDOWN_SECONDS - (now - recent[0]).total_seconds()
+
+    # Son 24 saatte sınıra ulaşıldıysa, pencereden en eski kayıt düşene kadar bekle.
+    if len(recent) >= MAX_EMAILS_PER_DAY:
+        wait = max(wait, (recent[-1] + DAILY_WINDOW - now).total_seconds())
+
+    return max(0, int(wait) + (1 if wait % 1 else 0))
 
 
 def issue_token(db: Session, user: User) -> str:

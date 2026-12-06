@@ -193,7 +193,7 @@ Giriş yapmış ama doğrulanmamış kullanıcıya yeni doğrulama e-postası g�
 - 200: `{ "detail": "Verification email sent" }`
 - 401: oturum yok veya geçersiz.
 - 409: `{ "detail": "Email already verified" }`
-- 429: `{ "detail": "Please wait before requesting another verification email" }`. İki gönderim arası en az 60 sn; `Retry-After` başlığı kalan saniyeyi verir.
+- 429: `{ "detail": "Please wait before requesting another verification email" }`. İki gönderim arası en az 60 sn; ayrıca kullanıcı başına son 24 saatte en fazla 5 doğrulama e-postası (kayıttaki dahil) gönderilir. `Retry-After` başlığı kalan saniyeyi verir.
 
 `POST /auth/register` artık kayıttan sonra doğrulama e-postasını da gönderir. E-posta gönderilemese bile kayıt 201 döner; kullanıcı yeniden gönderme isteyebilir. Geliştirmede `EMAIL_BACKEND=console` ile e-posta içeriği (ve bağlantı) sunucu günlüğüne yazılır.
 
