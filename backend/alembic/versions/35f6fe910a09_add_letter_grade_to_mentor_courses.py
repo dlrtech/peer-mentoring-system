@@ -27,7 +27,7 @@ def upgrade() -> None:
     op.create_check_constraint(
         'ck_mentor_course_letter_grade',
         'mentor_courses',
-        "letter_grade IN ('AA','BA','BB','CB','CC')"
+        "letter_grade IS NULL OR letter_grade IN ('AA','BA','BB','CB','CC')"
     )
 
 

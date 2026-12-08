@@ -14,7 +14,7 @@ class MentorCourse(Base):
             name="uq_mentor_course"
         ),
         CheckConstraint(
-            "letter_grade IN ('AA','BA','BB','CB','CC')",
+            "letter_grade IS NULL OR letter_grade IN ('AA','BA','BB','CB','CC')",
             name="ck_mentor_course_letter_grade"
         ),
     )

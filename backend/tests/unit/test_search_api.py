@@ -136,3 +136,19 @@ def test_case_insensitive_including_turkish_i(client, data, course_name):
 @pytest.mark.parametrize("course_name", ["%", "_"])
 def test_like_wildcards_are_literal(client, data, course_name):
     assert search(client, data["mehmet"], course_name).json() == []
+
+def test_search_response_does_not_include_letter_grade(client, session_factory, data):
+    db = session_factory()
+    mentor_course = db.query(MentorCourse).filter_by(mentor_id=data["ayse_profile"]).first()
+    mentor_course.letter_grade = "AA"
+    db.commit()
+    db.close()
+
+    response = search(client, data["mehmet"], "matematik")
+
+    assert response.status_code == 200
+    result = response.json()[0]
+    assert set(result) == {"mentor_id", "full_name", "department", "bio", "courses"}
+    for course in result["courses"]:
+        assert set(course) == {"id", "code", "name"}
+        assert "letter_grade" not in course
