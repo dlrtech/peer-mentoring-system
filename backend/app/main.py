@@ -35,6 +35,7 @@ app.add_middleware(
         "Content-Type",
         "Authorization"
     ],
+    expose_headers=["Retry-After"],
 )
 
 
