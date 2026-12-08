@@ -57,7 +57,7 @@ const mockApi = {
     await delay()
     const normalized = email.trim().toLowerCase()
     if (mockUsers.some((user) => user.email === normalized)) {
-      throw new ApiError(409, 'Email already registered')
+      throw new ApiError(409, 'Bu e-posta adresi zaten kayıtlı.')
     }
     const user = {
       id: mockUsers.length + 1,
@@ -72,7 +72,7 @@ const mockApi = {
   async login({ email, password }) {
     await delay()
     const user = mockUsers.find((item) => item.email === email.trim().toLowerCase())
-    if (!user || user.password !== password) throw new ApiError(401, 'Invalid credentials')
+    if (!user || user.password !== password) throw new ApiError(401, 'E-posta veya parola hatalı.')
     mockCurrentUserId = user.id
     return { access_token: `mock-token-${user.id}`, token_type: 'bearer' }
   },

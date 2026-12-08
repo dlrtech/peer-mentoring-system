@@ -125,7 +125,7 @@ def test_register_duplicate_email_returns_409(client):
     response = register(client)
 
     assert response.status_code == 409
-    assert response.json() == {"detail": "Email already registered"}
+    assert response.json() == {"detail": "Bu e-posta adresi zaten kayıtlı."}
 
 
 def test_register_duplicate_email_ignores_case(client):
@@ -214,7 +214,7 @@ def test_login_wrong_password_returns_401(client):
     response = login(client, password="YanlisParola999")
 
     assert response.status_code == 401
-    assert response.json() == {"detail": "Incorrect email or password"}
+    assert response.json() == {"detail": "E-posta veya parola hatalı."}
     assert response.headers["www-authenticate"] == "Bearer"
 
 
