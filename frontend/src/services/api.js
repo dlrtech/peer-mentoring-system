@@ -34,6 +34,7 @@ const DEFAULT_MESSAGES = {
   404: 'Aradığın kayıt bulunamadı.',
   409: 'Bu kayıt zaten var.',
   422: 'Bazı alanlar geçersiz. Lütfen kontrol et.',
+  429: 'Çok fazla deneme yapıldı. Lütfen biraz bekleyip tekrar dene.',
   500: 'Sunucuda bir hata oluştu. Lütfen daha sonra tekrar dene.',
 }
 
@@ -43,10 +44,33 @@ const DEFAULT_MESSAGES = {
 // Login sayfası kendisi gösterir; burada genel mesaj verilir.
 const NOT_LOGGED_IN_MESSAGE = 'Bu sayfa için giriş yapmalısın.'
 
-function defaultMessage(status, hadToken) {
+function defaultMessage(status, hadToken, retryAfter) {
   if (status === 401 && !hadToken) return NOT_LOGGED_IN_MESSAGE
+  if (status === 429 && retryAfter)
+    return `Çok fazla deneme yapıldı. ${formatWait(retryAfter)} sonra tekrar dene.`
   if (DEFAULT_MESSAGES[status]) return DEFAULT_MESSAGES[status]
   return status >= 500 ? DEFAULT_MESSAGES[500] : DEFAULT_MESSAGES[400]
+}
+
+// 75 → "1 dk 15 sn", 40 → "40 sn"
+export function formatWait(seconds) {
+  const minutes = Math.floor(seconds / 60)
+  const rest = seconds % 60
+  if (minutes === 0) return `${rest} sn`
+  return rest === 0 ? `${minutes} dk` : `${minutes} dk ${rest} sn`
+}
+
+// 429 yanıtındaki Retry-After başlığı: saniye ("60") ya da tarih olabilir.
+// Okunamazsa null döner. Not: Tarayıcı bu başlığı farklı origin'den ancak backend
+// CORS ayarında expose_headers=["Retry-After"] varsa gösterir.
+function parseRetryAfter(value) {
+  if (!value) return null
+  const seconds = Number(value)
+  if (Number.isFinite(seconds)) return seconds > 0 ? Math.ceil(seconds) : null
+  const date = Date.parse(value)
+  if (Number.isNaN(date)) return null
+  const diff = Math.ceil((date - Date.now()) / 1000)
+  return diff > 0 ? diff : null
 }
 
 // FastAPI 422 yanıtında detail bir listedir: [{ loc: ['body', 'email'], msg: '...' }].
@@ -64,12 +88,14 @@ function toFieldErrors(detail) {
 // Backend hatası. Kullanıcıya gösterilecek Türkçe mesaj `message` içindedir;
 // backend'in ham cevabı (`detail`) sadece sayfaya özel karar vermek için tutulur, ekrana basılmaz.
 export class ApiError extends Error {
-  constructor(status, detail, { hadToken = false } = {}) {
-    super(defaultMessage(status, hadToken))
+  constructor(status, detail, { hadToken = false, retryAfter = null } = {}) {
+    super(defaultMessage(status, hadToken, retryAfter))
     this.name = 'ApiError'
     this.status = status
     this.detail = detail
     this.fieldErrors = toFieldErrors(detail)
+    // 429'da kaç saniye beklenmesi gerektiği (bilinmiyorsa null)
+    this.retryAfter = retryAfter
   }
 }
 
@@ -107,7 +133,10 @@ export async function apiRequest(path, { method = 'GET', body, headers = {}, sig
 
   if (!response.ok) {
     if (response.status === 401 && hadToken && unauthorizedHandler) unauthorizedHandler()
-    throw new ApiError(response.status, data?.detail ?? null, { hadToken })
+    throw new ApiError(response.status, data?.detail ?? null, {
+      hadToken,
+      retryAfter: parseRetryAfter(response.headers.get('Retry-After')),
+    })
   }
 
   return data
