@@ -190,3 +190,52 @@ def test_add_course_with_grade_requires_profile(client, auth_headers, course_id)
     )
 
     assert response.status_code == 404
+
+def test_add_course_with_explicit_null_grade(client, profile_headers, course_id):
+    response = client.post(
+        "/mentors/courses",
+        json={"course_id": course_id, "letter_grade": None},
+        headers=profile_headers,
+    )
+
+    assert response.status_code == 201
+    assert response.json()["letter_grade"] is None
+
+    profile = client.get("/mentors/profile", headers=profile_headers).json()
+    assert profile["courses"][0]["letter_grade"] is None
+
+
+def test_add_course_with_extra_field_returns_422(client, profile_headers, course_id):
+    response = client.post(
+        "/mentors/courses",
+        json={"course_id": course_id, "letter_grade": "AA", "not": "yasak"},
+        headers=profile_headers,
+    )
+
+    assert response.status_code == 422
+
+    profile = client.get("/mentors/profile", headers=profile_headers).json()
+    assert profile["courses"] == []
+
+
+def test_duplicate_course_with_different_grade_returns_409(
+    client, profile_headers, course_id
+):
+    first = client.post(
+        "/mentors/courses",
+        json={"course_id": course_id, "letter_grade": "AA"},
+        headers=profile_headers,
+    )
+    second = client.post(
+        "/mentors/courses",
+        json={"course_id": course_id, "letter_grade": "BA"},
+        headers=profile_headers,
+    )
+
+    assert first.status_code == 201
+    assert second.status_code == 409
+
+    profile = client.get("/mentors/profile", headers=profile_headers).json()
+    assert len(profile["courses"]) == 1
+    assert profile["courses"][0]["letter_grade"] == "AA"
+
