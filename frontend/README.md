@@ -4,10 +4,10 @@ React + Vite (JavaScript), React Router ve sade CSS.
 
 ## Gereksinimler
 
-- **Node.js 20.19+ veya 22.12+** (Vite 8'in şartı). Kontrol: `node -v`
+- **Node.js 22.22.2+, 24.15+ veya 26+** (test paketi jsdom'un şartı; Vite 8 için 20.19+ yeterliydi). Kontrol: `node -v`
 - npm (Node ile birlikte gelir)
 
-Eski bir Node sürümünde `npm ci` uyarı verir ve `npm run dev` çalışmayabilir.
+Eski bir Node sürümünde `npm ci` uyarı verir; `npm run dev` ve `npm test` çalışmayabilir.
 
 ## Kurulum
 
@@ -28,6 +28,9 @@ Uygulama: http://localhost:5173 — API adresi `.env` içindeki `VITE_API_URL` (
 | `npm run build`                   | Üretim derlemesi (`dist/`)           |
 | `npm run lint`                    | oxlint ile kod kontrolü              |
 | `npm run format` / `format:check` | Prettier ile biçimlendirme / kontrol |
+| `npm test`                        | Testleri bir kez çalıştırır (Vitest) |
+| `npm run test:watch`              | Dosya değiştikçe testleri çalıştırır |
+| `npm run test:coverage`           | Kapsam raporu (`coverage/`)          |
 
 ## Klasör yapısı ve kurallar
 

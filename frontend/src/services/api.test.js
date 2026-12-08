@@ -108,6 +108,21 @@ describe('apiRequest: başarılı istekler', () => {
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer gizli-token')
   })
 
+  it("iptal sinyalini (signal) fetch'e iletir", async () => {
+    const fetchMock = mockResponse(200, {})
+    const controller = new AbortController()
+    await api.get('/mentors/search', { signal: controller.signal })
+    expect(fetchMock.mock.calls[0][1].signal).toBe(controller.signal)
+  })
+
+  it('özel başlıkları korur, Accept varsayılanını ezebilir', async () => {
+    const fetchMock = mockResponse(200, {})
+    await api.get('/x', { headers: { 'X-Ornek': 'evet', Accept: 'text/plain' } })
+    const { headers } = fetchMock.mock.calls[0][1]
+    expect(headers['X-Ornek']).toBe('evet')
+    expect(headers.Accept).toBe('text/plain')
+  })
+
   it('put ve patch doğru metodu kullanır', async () => {
     let fetchMock = mockResponse(200, {})
     await api.put('/x', { a: 1 })
@@ -249,7 +264,11 @@ describe('formatWait', () => {
     [40, '40 sn'],
     [60, '1 dk'],
     [75, '1 dk 15 sn'],
-    [3600, '60 dk'],
+    [3599, '59 dk 59 sn'],
+    [3600, '1 sa'],
+    [5400, '1 sa 30 dk'],
+    [86370, '23 sa 59 dk'],
+    [86400, '24 sa'],
   ])('%i saniye → "%s"', (seconds, text) => {
     expect(formatWait(seconds)).toBe(text)
   })
