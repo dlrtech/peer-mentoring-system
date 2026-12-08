@@ -4,19 +4,7 @@
 
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext.jsx'
-
-function VerificationNotice({ isVerified }) {
-  if (isVerified === true) return null
-  if (isVerified === false) {
-    return (
-      <div className="alert alert-warning" role="status">
-        <strong>Hesabın henüz doğrulanmadı.</strong> Mentor profili oluşturma ve mentor arama
-        hesabın doğrulandıktan sonra açılır.
-      </div>
-    )
-  }
-  return null // Doğrulama durumu bilinmiyor (/auth/me henüz yok)
-}
+import VerificationNotice from '../components/VerificationNotice.jsx'
 
 export default function Home() {
   const { user, isAuthenticated } = useAuth()
@@ -48,7 +36,7 @@ export default function Home() {
   return (
     <main className="container">
       <h1>Merhaba, {greetingName}</h1>
-      <VerificationNotice isVerified={user.is_verified} />
+      <VerificationNotice />
       <p className="text-muted">Bugün ne yapmak istersin?</p>
 
       <div className="choice-grid">

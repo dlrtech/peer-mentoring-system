@@ -6,6 +6,7 @@ import Login from './pages/Login.jsx'
 import MentorProfile from './pages/MentorProfile.jsx'
 import MentorSearch from './pages/MentorSearch.jsx'
 import Register from './pages/Register.jsx'
+import VerifyEmail from './pages/VerifyEmail.jsx'
 
 // Sayfa rotaları bu dosyada toplanır (sorumlu: Berat).
 // Kural: bir sayfa yalnızca ilgili modülü develop'a merge edildikten sonra buraya import edilir.
@@ -37,6 +38,8 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/register" element={<Register />} />
           <Route path="/login" element={<Login />} />
+          {/* E-postadaki doğrulama bağlantısı; giriş gerektirmez (Dilara, PR #17) */}
+          <Route path="/verify-email" element={<VerifyEmail />} />
           <Route element={<RequireAuth />}>
             {/* Giriş gerektiren sayfalar (Miraç, PR #3) */}
             <Route path="/mentor/profile" element={<MentorProfile />} />
