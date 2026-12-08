@@ -152,3 +152,16 @@ def test_search_response_does_not_include_letter_grade(client, session_factory, 
     for course in result["courses"]:
         assert set(course) == {"id", "code", "name"}
         assert "letter_grade" not in course
+
+
+# Sınır değer analizi: 1 ve 100 karakterlik aramalar kabul edilmeli.
+def test_one_character_query_is_accepted(client, data):
+    response = search(client, data["mehmet"], "m")
+    assert response.status_code == 200
+    assert [r["full_name"] for r in response.json()] == ["Ayşe Test"]
+
+
+def test_hundred_character_query_is_accepted(client, data):
+    response = search(client, data["mehmet"], "m" + "x" * 99)
+    assert response.status_code == 200
+    assert response.json() == []
