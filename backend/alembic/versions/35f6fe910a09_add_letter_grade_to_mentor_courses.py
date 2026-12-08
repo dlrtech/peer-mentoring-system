@@ -1,7 +1,7 @@
 """add letter grade to mentor courses
 
 Revision ID: 35f6fe910a09
-Revises: 64c9b382985b
+Revises: a1f3c5d7e9b2
 Create Date: 2026-12-08 17:09:02.343224
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = '35f6fe910a09'
-down_revision: Union[str, Sequence[str], None] = '64c9b382985b'
+down_revision: Union[str, Sequence[str], None] = 'a1f3c5d7e9b2'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
