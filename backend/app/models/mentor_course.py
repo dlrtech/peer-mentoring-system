@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, ForeignKey, UniqueConstraint
+from sqlalchemy import Column, Integer, String, ForeignKey, UniqueConstraint, CheckConstraint
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -12,6 +12,10 @@ class MentorCourse(Base):
             "mentor_id",
             "course_id",
             name="uq_mentor_course"
+        ),
+        CheckConstraint(
+            "letter_grade IN ('AA','BA','BB','CB','CC')",
+            name="ck_mentor_course_letter_grade"
         ),
     )
 
@@ -30,6 +34,8 @@ class MentorCourse(Base):
         nullable=False,
         index=True
     )
+
+    letter_grade = Column(String(2), nullable=True)
 
     mentor = relationship(
         "MentorProfile",
