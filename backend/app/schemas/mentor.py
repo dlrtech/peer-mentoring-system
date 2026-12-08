@@ -1,6 +1,14 @@
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.course import CourseSummary
+
+LetterGrade = Literal["AA", "BA", "BB", "CB", "CC"]
+
+
+class MentorCourseItem(CourseSummary):
+    letter_grade: str | None = None
 
 
 class MentorProfileCreate(BaseModel):
@@ -36,13 +44,14 @@ class MentorProfileResponse(BaseModel):
     user_id: int
     bio: str
     department: str
-    courses: list[CourseSummary] = Field(default_factory=list)
+    courses: list[MentorCourseItem] = Field(default_factory=list)
 
 
 class MentorCourseCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     course_id: int = Field(gt=0, strict=True)
+    letter_grade: LetterGrade | None = None
 
 
 class MentorCourseResponse(BaseModel):
@@ -51,3 +60,4 @@ class MentorCourseResponse(BaseModel):
     id: int
     mentor_id: int
     course_id: int
+    letter_grade: str | None = None
