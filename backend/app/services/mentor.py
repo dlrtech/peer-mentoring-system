@@ -175,14 +175,19 @@ def update_profile(
             detail="Mentör profili bulunamadı."
         )
 
-    if data.bio is not None:
+    changed = False
+
+    if data.bio is not None and data.bio != profile.bio:
         profile.bio = data.bio
+        changed = True
 
-    if data.department is not None:
+    if data.department is not None and data.department != profile.department:
         profile.department = data.department
+        changed = True
 
-    db.commit()
-    db.refresh(profile)
+    if changed:
+        db.commit()
+        db.refresh(profile)
 
     return profile_response(profile)
 

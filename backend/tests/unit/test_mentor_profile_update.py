@@ -11,7 +11,7 @@ os.environ.setdefault("DATABASE_URL", "sqlite://")
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
@@ -181,7 +181,9 @@ def test_update_profile_empty_body_returns_422(client, auth_headers):
         {"bio": ""},
         {"bio": "   "},
         {"bio": "a" * 501},
+        {"bio": 123},
         {"department": "A"},
+        {"department": " a "},
         {"department": "d" * 101},
         {"extra_field": "yasak"},
     ],
@@ -206,6 +208,44 @@ def test_update_profile_boundary_values_are_accepted(client, auth_headers):
     high = client.patch("/mentors/profile", json={"bio": "a" * 500, "department": "AB"}, headers=auth_headers)
     assert high.status_code == 200
 
+
+def test_update_profile_same_values_does_not_commit(client, auth_headers, monkeypatch):
+    create_profile(client, auth_headers)
+
+    commits = []
+    original_commit = Session.commit
+
+    def counting_commit(self):
+        commits.append(1)
+        return original_commit(self)
+
+    monkeypatch.setattr(Session, "commit", counting_commit)
+
+    res = client.patch("/mentors/profile", json=PROFILE, headers=auth_headers)
+
+    assert res.status_code == 200
+    assert res.json()["bio"] == PROFILE["bio"]
+    assert res.json()["department"] == PROFILE["department"]
+    assert commits == []
+
+
+def test_update_profile_changed_value_commits_once(client, auth_headers, monkeypatch):
+    create_profile(client, auth_headers)
+
+    commits = []
+    original_commit = Session.commit
+
+    def counting_commit(self):
+        commits.append(1)
+        return original_commit(self)
+
+    monkeypatch.setattr(Session, "commit", counting_commit)
+
+    res = client.patch("/mentors/profile", json={"bio": "Yeni tanıtım"}, headers=auth_headers)
+
+    assert res.status_code == 200
+    assert res.json()["bio"] == "Yeni tanıtım"
+    assert len(commits) == 1
 
 def test_update_profile_requires_auth(client):
     res = client.patch("/mentors/profile", json={"bio": "Tanıtım"})
@@ -286,6 +326,13 @@ def test_remove_course_requires_auth(client):
     res = client.delete("/mentors/courses/1")
 
     assert res.status_code == 401
+
+def test_remove_course_unverified_user_returns_403(client, session_factory):
+    headers = make_headers(session_factory, "dogrulanmamis@university.edu.tr", verified=False)
+
+    res = client.delete("/mentors/courses/1", headers=headers)
+
+    assert res.status_code == 403
 
 
 def test_remove_course_of_another_mentor_returns_404(client, auth_headers, other_headers, sample_courses):
