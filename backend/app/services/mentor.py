@@ -64,7 +64,7 @@ def create_profile(
     if find_profile(db, user_id) is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Mentor profile already exists."
+            detail="Mentör profili zaten mevcut."
         )
 
     profile = MentorProfile(
@@ -81,7 +81,7 @@ def create_profile(
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Mentor profile could not be created."
+            detail="Mentör profili oluşturulamadı."
         )
 
     db.refresh(profile)
@@ -99,7 +99,7 @@ def get_profile(
     if profile is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Mentor profile not found."
+            detail="Mentör profili bulunamadı."
         )
 
     return profile_response(profile)
@@ -116,7 +116,7 @@ def add_course(
     if profile is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Mentor profile not found."
+            detail="Mentör profili bulunamadı."
         )
 
     course = db.get(Course, data.course_id)
@@ -124,7 +124,7 @@ def add_course(
     if course is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Course not found."
+            detail="Ders bulunamadı."
         )
 
     existing = db.scalar(
@@ -137,7 +137,7 @@ def add_course(
     if existing is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Course already added to mentor profile."
+            detail="Bu ders mentör profiline zaten eklenmiş."
         )
 
     mentor_course = MentorCourse(
@@ -154,7 +154,7 @@ def add_course(
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Course could not be added."
+            detail="Ders eklenemedi."
         )
 
     db.refresh(mentor_course)

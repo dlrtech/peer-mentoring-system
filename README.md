@@ -82,7 +82,13 @@ Testlerde çıkan `httpx` uyarısı (StarletteDeprecationWarning) FastAPI test a
 
 Doğrulama hatası (422) yanıtlarında gönderilen değer (ör. parola) geri döndürülmez.
 
-Yeni kayıtlar doğrulanmamış (`is_verified=false`) açılır; e-posta doğrulaması Faz 4'e bırakılmıştır.
+Yeni kayıtlar doğrulanmamış (`is_verified=false`) açılır; kayıt sonrası doğrulama e-postası gönderilir (`POST /auth/verify-email`, `POST /auth/resend-verification`).
+
+**E-posta ayarları** (`backend/.env.example`): `EMAIL_BACKEND`, `EMAIL_FROM`, `FRONTEND_URL`, `EMAIL_VERIFICATION_EXPIRE_HOURS`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`.
+- `EMAIL_BACKEND=console` (varsayılan): e-posta gönderilmez; doğrulama bağlantısı sunucunun çıktısına (terminal) yazılır. Demo/geliştirme içindir.
+- `EMAIL_BACKEND=smtp`: gerçek gönderim; sertifika doğrulamalı STARTTLS kullanılır.
+- **Canlıya alırken `EMAIL_BACKEND=smtp` zorunludur.** Console modunda token açık hâliyle log'a düştüğü için log'u okuyan herkes her hesabı doğrulayabilir.
+- Merge sonrası yeni tablo için `alembic upgrade head` çalıştırılmalıdır.
 Bu tablo geliştirme ilerledikçe güncellenir.
 
 Mentör, derse isteğe bağlı harf notu (AA, BA, BB, CB, CC) ekleyebilir. Yeni bir migration gerektirir: `python -m alembic upgrade head`.

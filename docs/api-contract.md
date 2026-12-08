@@ -174,6 +174,31 @@ Geçerli JWT gerektirir. Güncel yanıt şeması auth router ve Swagger üzerind
 
 Parola veya parola hash bilgisi API yanıtlarında paylaşılmaz.
 
+### POST /auth/verify-email (Faz 4)
+
+Kayıt sonrası e-postayla gelen bağlantıdaki token ile hesabı doğrular. JWT gerektirmez.
+
+```json
+{ "token": "<e-postadaki token>" }
+```
+
+- 200: `{ "id", "full_name", "email", "is_verified": true }`
+- 400: `{ "detail": "Invalid or expired verification token" }` (yanlış, süresi dolmuş veya daha önce kullanılmış token)
+- 422: token eksik/çok kısa ya da fazladan alan gönderildi.
+
+Token tek kullanımlıdır ve varsayılan 24 saat geçerlidir (`EMAIL_VERIFICATION_EXPIRE_HOURS`). Veritabanında yalnızca SHA-256 özeti saklanır. Frontend doğrulama bağlantısı: `{FRONTEND_URL}/verify-email?token=...`
+
+### POST /auth/resend-verification (Faz 4)
+
+Giriş yapmış ama doğrulanmamış kullanıcıya yeni doğrulama e-postası gönderir. JWT gerekir, gövde yoktur. Yeni token öncekileri geçersiz kılar.
+
+- 200: `{ "detail": "Verification email sent" }`
+- 401: oturum yok veya geçersiz.
+- 409: `{ "detail": "Email already verified" }`
+- 429: `{ "detail": "Please wait before requesting another verification email" }`. İki gönderim arası en az 60 sn; ayrıca kullanıcı başına son 24 saatte en fazla 5 doğrulama e-postası (kayıttaki dahil) gönderilir. `Retry-After` başlığı kalan saniyeyi verir.
+
+`POST /auth/register` artık kayıttan sonra doğrulama e-postasını da gönderir. E-posta gönderilemese bile kayıt 201 döner; kullanıcı yeniden gönderme isteyebilir. Geliştirmede `EMAIL_BACKEND=console` ile e-posta içeriği (ve bağlantı) sunucu günlüğüne yazılır.
+
 ## 10. Mentör Profili Oluşturma
 
 ### POST /mentors/profile
