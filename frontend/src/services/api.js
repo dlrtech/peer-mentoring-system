@@ -52,8 +52,14 @@ function defaultMessage(status, hadToken, retryAfter) {
   return status >= 500 ? DEFAULT_MESSAGES[500] : DEFAULT_MESSAGES[400]
 }
 
-// 75 → "1 dk 15 sn", 40 → "40 sn"
+// 40 → "40 sn", 75 → "1 dk 15 sn", 3600 → "1 sa"
+// Bir saatten uzun süreler saniyesiz yazılır: 86370 → "23 sa 59 dk" (günlük gönderim sınırı).
 export function formatWait(seconds) {
+  if (seconds >= 3600) {
+    const hours = Math.floor(seconds / 3600)
+    const restMinutes = Math.floor((seconds % 3600) / 60)
+    return restMinutes === 0 ? `${hours} sa` : `${hours} sa ${restMinutes} dk`
+  }
   const minutes = Math.floor(seconds / 60)
   const rest = seconds % 60
   if (minutes === 0) return `${rest} sn`

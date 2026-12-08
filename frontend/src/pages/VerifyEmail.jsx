@@ -16,10 +16,9 @@ const inFlight = new Map() // token → Promise
 
 function verifyOnce(token) {
   if (!inFlight.has(token)) {
-    const request = verifyEmail(token).finally(() => {
-      // Kısa süre sonra temizle; aynı token tekrar denenirse sunucu yine karar versin.
-      setTimeout(() => inFlight.delete(token), 1000)
-    })
+    // Yalnızca bekleyen istek paylaşılır; sonuçlanınca kayıt silinir.
+    // Böylece ağ hatasından sonra "Tekrar dene" hemen yeni istek gönderir.
+    const request = verifyEmail(token).finally(() => inFlight.delete(token))
     inFlight.set(token, request)
   }
   return inFlight.get(token)
