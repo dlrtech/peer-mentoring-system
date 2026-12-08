@@ -91,6 +91,8 @@ Yeni kayıtlar doğrulanmamış (`is_verified=false`) açılır; kayıt sonrası
 - Merge sonrası yeni tablo için `alembic upgrade head` çalıştırılmalıdır.
 Bu tablo geliştirme ilerledikçe güncellenir.
 
+Mentör, derse isteğe bağlı harf notu (AA, BA, BB, CB, CC) ekleyebilir. Yeni bir migration gerektirir: `python -m alembic upgrade head`.
+
 ## Klasör yapısı
 
 ```

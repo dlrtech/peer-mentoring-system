@@ -44,7 +44,8 @@ def profile_response(
             {
                 "id": item.course.id,
                 "code": item.course.code,
-                "name": item.course.name
+                "name": item.course.name,
+                "letter_grade": item.letter_grade
             }
             for item in sorted(
                 profile.mentor_courses,
@@ -141,7 +142,8 @@ def add_course(
 
     mentor_course = MentorCourse(
         mentor_id=profile.id,
-        course_id=data.course_id
+        course_id=data.course_id,
+        letter_grade=data.letter_grade
     )
 
     db.add(mentor_course)

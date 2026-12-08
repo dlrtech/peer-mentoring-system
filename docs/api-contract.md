@@ -251,13 +251,16 @@ Başarılı yanıt: HTTP 200 OK
     {
       "id": 29,
       "code": "BIL302",
-      "name": "İşletim Sistemleri"
+      "name": "İşletim Sistemleri",
+      "letter_grade": "BA"
     }
   ]
 }
 ```
 
 Kullanıcının mentör profili yoksa 404 döndürülür.
+
+Dersin letter_grade alanı not girilmemişse null olur.
 
 ### PATCH /mentors/profile
 
@@ -287,11 +290,12 @@ Doğrulama kuralları:
 
 ### POST /mentors/courses
 
-İstek:
+İstek (letter_grade isteğe bağlıdır):
 
 ```json
 {
-  "course_id": 29
+  "course_id": 29,
+  "letter_grade": "BA"
 }
 ```
 
@@ -301,7 +305,8 @@ Başarılı yanıt: HTTP 201 Created
 {
   "id": 1,
   "mentor_id": 1,
-  "course_id": 29
+  "course_id": 29,
+  "letter_grade": "BA"
 }
 ```
 
@@ -313,6 +318,7 @@ Doğrulama kuralları:
 - Aynı ders aynı profile ikinci kez eklenemez.
 - mentor_id, kullanıcı kimliğini değil mentör profili kimliğini ifade eder.
 - Kullanıcı yalnızca kendi profiline ders ekleyebilir.
+- letter_grade isteğe bağlıdır. Gönderilirse yalnızca AA, BA, BB, CB veya CC olabilir; başka değer 422 döndürür. Gönderilmezse null kalır.
 
 ### DELETE /mentors/courses/{course_id}
 
