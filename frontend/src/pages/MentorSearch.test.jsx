@@ -1,0 +1,235 @@
+// MentorSearch ekranı testleri (sorumlu: Miraç).
+// Kara kutu: kullanıcı ne yazar, ekranda ne görür. API katmanı (searchMentors) sahte fonksiyonla değiştirilir.
+// Testler sadeleştirmeden önce yazıldı; sadeleştirmeden sonra değiştirilmeden geçmelidir.
+
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../services/api.js'
+import { searchMentors } from '../services/mentorApi.js'
+import MentorSearch from './MentorSearch.jsx'
+
+vi.mock('../services/mentorApi.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  searchMentors: vi.fn(),
+}))
+
+const ZEYNEP = {
+  mentor_id: 2,
+  full_name: 'Zeynep Arslan',
+  department: 'Yazılım Mühendisliği',
+  bio: 'Matematik ve algoritma dersi verebilirim.',
+  courses: [
+    { id: 1, code: 'BYM105', name: 'Matematik I' },
+    { id: 3, code: 'BYM302', name: 'Algoritma Analizi' },
+  ],
+}
+
+const CAN = {
+  mentor_id: 3,
+  full_name: 'Can Demir',
+  department: 'Bilgisayar Mühendisliği',
+  bio: 'Veri yapıları konusunda yardımcı olurum.',
+  courses: [{ id: 2, code: 'BYM224', name: 'Veri Yapıları ve Algoritmalar' }],
+}
+
+const input = () => screen.getByLabelText('Ders adı')
+const searchButton = () => screen.getByRole('button', { name: /^(Ara|Aranıyor…)$/ })
+
+async function search(text) {
+  const user = userEvent.setup()
+  await user.clear(input())
+  if (text) await user.type(input(), text)
+  await user.click(searchButton())
+}
+
+beforeEach(() => {
+  searchMentors.mockReset()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('MentorSearch: başlangıç', () => {
+  it('arama yapılmadan sonuç, hata veya "bulunamadı" mesajı göstermez', () => {
+    render(<MentorSearch />)
+    expect(screen.getByRole('heading', { name: 'Mentor ara' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByText('Sonuç bulunamadı')).not.toBeInTheDocument()
+    expect(input()).toHaveAttribute('aria-invalid', 'false')
+  })
+})
+
+describe('MentorSearch: girdi doğrulama (istek gönderilmez)', () => {
+  it.each([
+    ['boş', ''],
+    ['yalnız boşluk', '   '],
+  ])('%s arama → hata mesajı, odak kutuda', async (_, text) => {
+    render(<MentorSearch />)
+    await search(text)
+    expect(screen.getByText('Aramak için bir ders adı yaz.')).toBeInTheDocument()
+    expect(input()).toHaveAttribute('aria-invalid', 'true')
+    expect(input()).toHaveAttribute('aria-describedby', 'course-name-error')
+    expect(input()).toHaveFocus()
+    expect(searchMentors).not.toHaveBeenCalled()
+  })
+
+  it('101 karakter (üst sınırın bir fazlası) → hata mesajı, istek yok', async () => {
+    render(<MentorSearch />)
+    // maxLength klavyeyle fazlasını yazdırmaz; yapıştırma vb. durumlar için değer doğrudan verilir.
+    fireEvent.change(input(), { target: { value: 'a'.repeat(101) } })
+    fireEvent.submit(input().closest('form'))
+    expect(screen.getByText('Ders adı en fazla 100 karakter olabilir.')).toBeInTheDocument()
+    expect(input()).toHaveFocus()
+    expect(searchMentors).not.toHaveBeenCalled()
+  })
+
+  it('kutuda en fazla 100 karakter yazılabilir', () => {
+    render(<MentorSearch />)
+    expect(input()).toHaveAttribute('maxLength', '100')
+  })
+
+  it('hata mesajı geçerli bir aramadan sonra kalkar', async () => {
+    searchMentors.mockResolvedValue([])
+    render(<MentorSearch />)
+    await search('')
+    expect(screen.getByText('Aramak için bir ders adı yaz.')).toBeInTheDocument()
+    await search('Fizik')
+    expect(screen.queryByText('Aramak için bir ders adı yaz.')).not.toBeInTheDocument()
+    expect(input()).toHaveAttribute('aria-invalid', 'false')
+  })
+})
+
+describe('MentorSearch: geçerli arama', () => {
+  it.each([
+    ['1 karakter (alt sınır)', 'a', 'a'],
+    ['100 karakter (üst sınır)', 'b'.repeat(100), 'b'.repeat(100)],
+    ['baştaki ve sondaki boşluklar', '  Matematik  ', 'Matematik'],
+  ])('%s → kırpılmış metinle istek gönderilir', async (_, text, sent) => {
+    searchMentors.mockResolvedValue([])
+    render(<MentorSearch />)
+    await search(text)
+    expect(searchMentors).toHaveBeenCalledTimes(1)
+    expect(searchMentors).toHaveBeenCalledWith(sent, { signal: expect.any(AbortSignal) })
+  })
+
+  it('sonuçları sayı ve "KOD · Ad" biçimindeki derslerle listeler', async () => {
+    searchMentors.mockResolvedValue([ZEYNEP, CAN])
+    render(<MentorSearch />)
+    await search('algoritma')
+    expect(await screen.findByText('“algoritma” için 2 mentor bulundu.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Zeynep Arslan' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Can Demir' })).toBeInTheDocument()
+    expect(screen.getByText('BYM302 · Algoritma Analizi')).toBeInTheDocument()
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+  })
+
+  it('boş liste → "Sonuç bulunamadı" ve aranan metin', async () => {
+    searchMentors.mockResolvedValue([])
+    render(<MentorSearch />)
+    await search('Fizik')
+    expect(await screen.findByText('Sonuç bulunamadı')).toBeInTheDocument()
+    expect(screen.getByText(/“Fizik” dersini veren başka bir mentor yok/)).toBeInTheDocument()
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
+  })
+
+  it('liste olmayan yanıt boş sonuç gibi gösterilir', async () => {
+    searchMentors.mockResolvedValue(null)
+    render(<MentorSearch />)
+    await search('Fizik')
+    expect(await screen.findByText('Sonuç bulunamadı')).toBeInTheDocument()
+  })
+
+  it('yeni arama önceki sonuçların yerini alır', async () => {
+    searchMentors.mockResolvedValueOnce([ZEYNEP]).mockResolvedValueOnce([CAN])
+    render(<MentorSearch />)
+    await search('mat')
+    expect(await screen.findByText('Zeynep Arslan')).toBeInTheDocument()
+    await search('veri')
+    expect(await screen.findByText('Can Demir')).toBeInTheDocument()
+    expect(screen.queryByText('Zeynep Arslan')).not.toBeInTheDocument()
+    expect(screen.getByText('“veri” için 1 mentor bulundu.')).toBeInTheDocument()
+  })
+
+  it('istek sürerken düğme "Aranıyor…" yazar ve kapalıdır', async () => {
+    let finish
+    searchMentors.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    render(<MentorSearch />)
+    await search('mat')
+    expect(searchButton()).toHaveTextContent('Aranıyor…')
+    expect(searchButton()).toBeDisabled()
+    await act(async () => finish([]))
+    expect(searchButton()).toHaveTextContent('Ara')
+    expect(searchButton()).toBeEnabled()
+  })
+})
+
+describe('MentorSearch: hatalar', () => {
+  it('422 → kutunun altında Türkçe mesaj, odak kutuda, hata kutusu yok', async () => {
+    searchMentors.mockRejectedValue(new ApiError(422, [{ loc: ['query', 'course_name'] }]))
+    render(<MentorSearch />)
+    await search('mat')
+    expect(await screen.findByText('Ders adı 1–100 karakter olmalı.')).toBeInTheDocument()
+    expect(input()).toHaveFocus()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(searchButton()).toBeEnabled()
+  })
+
+  it.each([
+    [
+      'sunucuya ulaşılamadı (status 0)',
+      0,
+      'Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene.',
+    ],
+    ['sunucu hatası (500)', 500, 'Sunucuda bir hata oluştu. Lütfen daha sonra tekrar dene.'],
+    [
+      'doğrulanmamış hesap (403)',
+      403,
+      'Hesabın henüz doğrulanmadı. Doğrulama tamamlanınca bu işlemi yapabilirsin.',
+    ],
+  ])('%s → hata kutusunda api.js mesajı', async (_, status, message) => {
+    searchMentors.mockRejectedValue(new ApiError(status, null))
+    render(<MentorSearch />)
+    await search('mat')
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+  })
+
+  it('mesajı olmayan hata → "Arama yapılamadı."', async () => {
+    searchMentors.mockRejectedValue({})
+    render(<MentorSearch />)
+    await search('mat')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Arama yapılamadı.')
+  })
+
+  it('hatadan sonra yapılan başarılı arama hata kutusunu kaldırır', async () => {
+    searchMentors.mockRejectedValueOnce(new ApiError(500, null)).mockResolvedValueOnce([ZEYNEP])
+    render(<MentorSearch />)
+    await search('mat')
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    await search('mat')
+    expect(await screen.findByText('Zeynep Arslan')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe('MentorSearch: istek iptali', () => {
+  it('iptal edilen istek (AbortError) ekranda hata göstermez', async () => {
+    searchMentors.mockRejectedValue(new DOMException('İptal', 'AbortError'))
+    render(<MentorSearch />)
+    await search('mat')
+    await act(async () => {})
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByText('Sonuç bulunamadı')).not.toBeInTheDocument()
+  })
+
+  it('sayfadan çıkılınca süren istek iptal edilir', async () => {
+    searchMentors.mockReturnValue(new Promise(() => {}))
+    const { unmount } = render(<MentorSearch />)
+    await search('mat')
+    const { signal } = searchMentors.mock.calls[0][1]
+    expect(signal.aborted).toBe(false)
+    unmount()
+    expect(signal.aborted).toBe(true)
+  })
+})
