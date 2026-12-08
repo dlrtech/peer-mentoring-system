@@ -148,6 +148,9 @@ describe('örnek veri modu', () => {
   it.each([
     ['küçük harf', 'görüntü', ['Can Demir']],
     ['Türkçe büyük İ', 'GÖRÜNTÜ İŞLEME', ['Can Demir']],
+    // Aşağıdaki ikisi yalnız Türkçe küçültmeyle eşleşir (toLowerCase "I"yı "i", "İ"yi "i̇" yapar).
+    ['Türkçe büyük I → ı', 'YAPILARI', ['Can Demir']],
+    ['ders adındaki İ, aramadaki i ile', 'işleme', ['Can Demir']],
     ['iki mentorda ortak ders', 'algoritma', ['Zeynep Arslan', 'Can Demir']],
     ['baştaki ve sondaki boşluk', '  matematik ', ['Zeynep Arslan']],
     ['eşleşme yok', 'fizik', []],
