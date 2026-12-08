@@ -110,35 +110,46 @@ async function readJson(response) {
   }
 }
 
-export async function apiRequest(path, { method = 'GET', body, headers = {}, signal } = {}) {
-  const finalHeaders = { Accept: 'application/json', ...headers }
-  if (body !== undefined) finalHeaders['Content-Type'] = 'application/json'
-  const hadToken = Boolean(accessToken)
-  if (hadToken) finalHeaders.Authorization = `Bearer ${accessToken}`
+// Accept, gövde varsa Content-Type, token varsa Authorization başlıklarını ekler.
+function buildHeaders(headers, hasBody) {
+  const result = { Accept: 'application/json', ...headers }
+  if (hasBody) result['Content-Type'] = 'application/json'
+  if (accessToken) result.Authorization = `Bearer ${accessToken}`
+  return result
+}
 
-  let response
+// fetch'i çağırır; sunucuya hiç ulaşılamazsa status 0 ile ApiError fırlatır.
+// İptal edilen istek (AbortError) olduğu gibi iletilir.
+async function send(url, options) {
   try {
-    response = await fetch(`${API_URL}${path}`, {
-      method,
-      headers: finalHeaders,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal,
-    })
+    return await fetch(url, options)
   } catch (error) {
     if (error?.name === 'AbortError') throw error
     throw new ApiError(0, null)
   }
+}
+
+// Başarısız yanıttan ApiError üretir; oturumlu istek 401 aldıysa oturum kapatma çağrılır.
+function toApiError(response, data, hadToken) {
+  if (response.status === 401 && hadToken) unauthorizedHandler?.()
+  return new ApiError(response.status, data?.detail ?? null, {
+    hadToken,
+    retryAfter: parseRetryAfter(response.headers.get('Retry-After')),
+  })
+}
+
+export async function apiRequest(path, { method = 'GET', body, headers = {}, signal } = {}) {
+  const hasBody = body !== undefined
+  const hadToken = Boolean(accessToken)
+  const response = await send(`${API_URL}${path}`, {
+    method,
+    headers: buildHeaders(headers, hasBody),
+    body: hasBody ? JSON.stringify(body) : undefined,
+    signal,
+  })
 
   const data = await readJson(response)
-
-  if (!response.ok) {
-    if (response.status === 401 && hadToken && unauthorizedHandler) unauthorizedHandler()
-    throw new ApiError(response.status, data?.detail ?? null, {
-      hadToken,
-      retryAfter: parseRetryAfter(response.headers.get('Retry-After')),
-    })
-  }
-
+  if (!response.ok) throw toApiError(response, data, hadToken)
   return data
 }
 
