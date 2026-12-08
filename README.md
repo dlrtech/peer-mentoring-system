@@ -85,6 +85,8 @@ Doğrulama hatası (422) yanıtlarında gönderilen değer (ör. parola) geri d�
 Yeni kayıtlar doğrulanmamış (`is_verified=false`) açılır; e-posta doğrulaması Faz 4'e bırakılmıştır.
 Bu tablo geliştirme ilerledikçe güncellenir.
 
+Mentör, derse isteğe bağlı harf notu (AA, BA, BB, CB, CC) ekleyebilir. Yeni bir migration gerektirir: `python -m alembic upgrade head`.
+
 ## Klasör yapısı
 
 ```
