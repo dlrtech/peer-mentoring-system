@@ -66,6 +66,8 @@ python -m pytest tests/unit
 
 `tests/integration` canlı PostgreSQL veritabanına bağlanır; önce migration ve seed çalıştırılmış olmalıdır.
 
+Testlerde çıkan `httpx` uyarısı (StarletteDeprecationWarning) FastAPI test aracından gelir, uygulamayı etkilemez.
+
 > `.env` dosyaları ve gerçek parolalar GitHub'a yüklenmez; yalnızca `.env.example` paylaşılır.
 > Her geliştirici kendi yerel PostgreSQL veritabanını kullanır.
 
@@ -75,6 +77,7 @@ python -m pytest tests/unit
 |---|---|
 | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` | Hazır |
 | `GET /courses`, `POST /mentors/profile`, `GET /mentors/profile`, `POST /mentors/courses` | Hazır |
+| `PATCH /mentors/profile`, `DELETE /mentors/courses/{course_id}` | Hazır |
 | `GET /mentors/search` | Hazır |
 
 Doğrulama hatası (422) yanıtlarında gönderilen değer (ör. parola) geri döndürülmez.

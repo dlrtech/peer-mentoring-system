@@ -9,6 +9,7 @@ from app.models.mentor_course import MentorCourse
 from app.schemas.mentor import (
     MentorProfileCreate,
     MentorProfileResponse,
+    MentorProfileUpdate,
     MentorCourseCreate,
 )
 
@@ -157,3 +158,64 @@ def add_course(
     db.refresh(mentor_course)
 
     return mentor_course
+
+def update_profile(
+    db: Session,
+    user_id: int,
+    data: MentorProfileUpdate
+) -> MentorProfileResponse:
+
+    profile = find_profile(db, user_id)
+
+    if profile is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Mentör profili bulunamadı."
+        )
+
+    changed = False
+
+    if data.bio is not None and data.bio != profile.bio:
+        profile.bio = data.bio
+        changed = True
+
+    if data.department is not None and data.department != profile.department:
+        profile.department = data.department
+        changed = True
+
+    if changed:
+        db.commit()
+        db.refresh(profile)
+
+    return profile_response(profile)
+
+
+def remove_course(
+    db: Session,
+    user_id: int,
+    course_id: int
+) -> None:
+
+    profile = find_profile(db, user_id)
+
+    if profile is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Mentör profili bulunamadı."
+        )
+
+    mentor_course = db.scalar(
+        select(MentorCourse).where(
+            MentorCourse.mentor_id == profile.id,
+            MentorCourse.course_id == course_id
+        )
+    )
+
+    if mentor_course is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Bu ders mentör profilinde bulunamadı."
+        )
+
+    db.delete(mentor_course)
+    db.commit()
