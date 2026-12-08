@@ -330,3 +330,19 @@ def test_me_for_deleted_user_returns_401(client, session_factory):
     response = client.get("/auth/me", headers=auth_header(token))
 
     assert response.status_code == 401
+
+
+# --- Geçerli sınır değerleri ---
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"password": "x" * 8},
+        {"password": "x" * 128},
+        {"full_name": "Al"},
+        {"full_name": "x" * 100},
+    ],
+)
+def test_register_boundary_values_are_accepted(client, overrides):
+    assert register(client, **overrides).status_code == 201

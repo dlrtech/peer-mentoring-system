@@ -240,3 +240,23 @@ def test_resend_for_verified_user_returns_409(client, outbox):
 
     assert response.status_code == 409
     assert len(outbox) == 1
+
+
+@pytest.mark.parametrize("length, expected", [(19, 422), (20, 400), (128, 400), (129, 422)])
+def test_verify_email_token_length_boundaries(client, length, expected):
+    response = client.post("/auth/verify-email", json={"token": "x" * length})
+
+    assert response.status_code == expected
+
+
+def test_resend_without_previous_email_is_allowed(client, outbox, session_factory):
+    headers = register_and_login(client)
+    with session_factory() as db:
+        for row in db.scalars(select(EmailVerificationToken)):
+            db.delete(row)
+        db.commit()
+
+    response = client.post("/auth/resend-verification", headers=headers)
+
+    assert response.status_code == 200
+    assert len(outbox) == 2
