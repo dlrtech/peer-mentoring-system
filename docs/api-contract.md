@@ -356,3 +356,147 @@ Kimlik doğrulama, profil sahipliği, mükerrer kayıt, olmayan ders ve geçersi
 Arama API'si ve gerçek frontend entegrasyonu, ilgili ekip üyelerinin geliştirmeleri tamamlandıktan sonra yeniden doğrulanacaktır.
 
 Bu dokümandaki örnek kimlikler ve ders kodları temsilidir.
+
+## 16. Bildirimler (Faz 4)
+
+Veri modeli ve migration: Tuğba. Uç noktalar ve bildirim oluşturma servisi: Yusuf.
+
+Tüm uç noktalar `get_verified_user` ister: token yoksa veya geçersizse 401, hesap doğrulanmamışsa 403. Kullanıcı yalnızca kendisine gönderilen bildirimleri görür ve değiştirebilir.
+
+### Bildirim nesnesi
+
+```json
+{
+  "id": 42,
+  "type": "appointment_approved",
+  "message": "Ayşe Yılmaz randevu talebinizi onayladı.",
+  "actor": { "id": 7, "full_name": "Ayşe Yılmaz" },
+  "appointment_id": 15,
+  "is_read": false,
+  "created_at": "2026-12-10T11:00:00Z"
+}
+```
+
+- `actor`: İşlemi yapan kullanıcı `{id, full_name}`. Bulunmuyorsa `null`.
+- `appointment_id`: İlgili randevu. Bulunmuyorsa `null`.
+- `message`: Bildirim oluşturulduğu andaki metin olarak saklanır; kullanıcı adı sonradan değişse de eski bildirim değişmez.
+- `is_read`: Veritabanındaki `read_at` alanından türetilir (`read_at` doluysa `true`).
+- Tarihler ISO 8601 biçiminde ve UTC olarak döner.
+
+### Bildirim türleri
+
+| `type` | Tetikleyen olay | Alıcı |
+|---|---|---|
+| `appointment_requested` | Öğrenci randevu talebi oluşturdu | Mentör |
+| `appointment_approved` | Mentör talebi onayladı | Öğrenci |
+| `appointment_rejected` | Mentör talebi reddetti | Öğrenci |
+| `appointment_cancelled` | Bir taraf randevuyu iptal etti | Diğer taraf |
+| `appointment_completed` | Mentör randevuyu tamamladı | Öğrenci |
+| `new_message` | Randevu mesajlaşmasında yeni mesaj | Diğer taraf |
+
+Oluşturma kuralları:
+
+- Bildirim, randevu durumunu değiştiren veya mesajı kaydeden işlemle aynı veritabanı transaction'ı içinde oluşturulur. İşlem geri alınırsa bildirim de oluşmaz.
+- İşlemi yapan kullanıcıya bildirim gönderilmez; yalnızca karşı taraf bildirim alır.
+
+### GET /notifications?limit=20&offset=0
+
+Bildirimleri en yeniden eskiye listeler. Sıralama: `created_at DESC, id DESC`.
+
+Parametreler:
+
+- `limit`: 1-50 arası, varsayılan 20.
+- `offset`: En az 0, varsayılan 0.
+
+Aralık dışı değerler 422 döner.
+
+Başarılı yanıt: HTTP 200 OK
+
+```json
+{
+  "items": [
+    {
+      "id": 42,
+      "type": "appointment_approved",
+      "message": "Ayşe Yılmaz randevu talebinizi onayladı.",
+      "actor": { "id": 7, "full_name": "Ayşe Yılmaz" },
+      "appointment_id": 15,
+      "is_read": false,
+      "created_at": "2026-12-10T11:00:00Z"
+    }
+  ],
+  "limit": 20,
+  "offset": 0,
+  "has_more": true
+}
+```
+
+- `has_more`, sonraki sayfada kayıt olup olmadığını gösterir (`limit + 1` kayıt okunarak hesaplanır).
+- Bildirim yoksa `items` boş dizi, `has_more` false döner.
+- Bilinen sınırlama: Liste açıkken yeni bildirim gelirse sonraki sayfada bir kayıt tekrar görünebilir. Bu ölçekte kabul edilmiştir.
+
+### GET /notifications/unread-count
+
+Başarılı yanıt: HTTP 200 OK
+
+```json
+{
+  "unread_count": 3
+}
+```
+
+### PATCH /notifications/{id}/read
+
+Tek bildirimi okundu olarak işaretler.
+
+Başarılı yanıt: HTTP 200 OK, güncel bildirim nesnesi.
+
+- Bildirim zaten okunmuşsa yine 200 döner; `read_at` değişmez.
+- Bildirim bulunamazsa veya başka bir kullanıcıya aitse 404 döner. Başka kullanıcının bildiriminin var olduğu bilgisi sızdırılmaz.
+
+### PATCH /notifications/read-all
+
+Kullanıcının okunmamış tüm bildirimlerini okundu olarak işaretler.
+
+Başarılı yanıt: HTTP 200 OK
+
+```json
+{
+  "updated": 5
+}
+```
+
+Okunmamış bildirim yoksa `updated` 0 döner.
+
+### Veri modeli notları
+
+- `notification_type` yukarıdaki altı değerle `CHECK` kısıtı ile sınırlandırılır.
+- Listeleme indeksi: `(recipient_user_id, created_at DESC, id DESC)`.
+- Okunmamış sayısı indeksi: `(recipient_user_id) WHERE read_at IS NULL`.
+
+## 17. Mentör Arama: Saat Filtresi (Faz 4)
+
+13. bölümdeki `GET /mentors/search` uç noktasına isteğe bağlı iki parametre eklenir. Yanıt biçimi değişmez; `course_name` zorunlu olmaya devam eder.
+
+### GET /mentors/search?course_name=Matematik&available_from=...&available_to=...
+
+Örnek:
+
+```
+GET /mentors/search?course_name=Matematik&available_from=2026-12-10T09:00:00%2B03:00&available_to=2026-12-10T18:00:00%2B03:00
+```
+
+Kurallar:
+
+- `available_from` ve `available_to` birlikte verilmelidir. Yalnızca biri gönderilirse 422 döner.
+- İkisi de gönderilmezse arama Faz 3'teki gibi çalışır.
+- Tarihler saat dilimiyle gönderilmelidir (`Z` veya `+03:00`). Saat dilimi olmayan tarih 422 döner.
+- `available_to`, `available_from`'dan sonra olmalıdır; aksi halde 422 döner.
+- Mentör, verilen aralığın tamamen içine düşen en az bir boş slotu varsa listelenir. Boş slot:
+  - `starts_at >= available_from` ve `ends_at <= available_to`,
+  - `is_active = true`,
+  - başlangıç zamanı gelecekte,
+  - üzerinde `pending`, `approved` veya `completed` durumunda randevu bulunmayan slottur.
+- Faz 3 arama kuralları (kendi profilinin hariç tutulması, doğrulanmamış hesapların listelenmemesi, mentörün tekrarlanmaması) aynen geçerlidir.
+
+Veri modeli notu: `mentor_availability_slots` tablosunda `(mentor_user_id, starts_at)` indeksi bulunur.
