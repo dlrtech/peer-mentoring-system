@@ -136,3 +136,17 @@ def test_case_insensitive_including_turkish_i(client, data, course_name):
 @pytest.mark.parametrize("course_name", ["%", "_"])
 def test_like_wildcards_are_literal(client, data, course_name):
     assert search(client, data["mehmet"], course_name).json() == []
+
+
+# Sınır değer analizi (Faz 4): geçersiz sınırlar (0 ve 101 karakter) yukarıda 422 ile test ediliyor;
+# burada geçerli aralığın iki ucu (1 ve 100 karakter) kabul ediliyor mu kontrol edilir.
+def test_one_character_query_is_accepted(client, data):
+    response = search(client, data["mehmet"], "m")
+    assert response.status_code == 200
+    assert [r["full_name"] for r in response.json()] == ["Ayşe Test"]
+
+
+def test_hundred_character_query_is_accepted(client, data):
+    response = search(client, data["mehmet"], "m" + "x" * 99)
+    assert response.status_code == 200
+    assert response.json() == []

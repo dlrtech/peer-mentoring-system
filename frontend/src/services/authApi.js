@@ -111,7 +111,7 @@ const mockApi = {
   async verifyEmail(token) {
     await delay()
     const user = mockUsers.find((item) => item.id === mockTokens.get(token))
-    if (!user) throw new ApiError(400, 'Invalid or expired verification token')
+    if (!user) throw new ApiError(400, 'Doğrulama bağlantısı geçersiz veya süresi dolmuş.')
     mockTokens.delete(token)
     user.is_verified = true
     return publicUser(user)
@@ -120,15 +120,15 @@ const mockApi = {
     await delay()
     const user = mockUsers.find((item) => item.id === mockCurrentUserId)
     if (!user) throw new ApiError(401, 'Not authenticated', { hadToken: true })
-    if (user.is_verified) throw new ApiError(409, 'Email already verified')
+    if (user.is_verified) throw new ApiError(409, 'E-posta adresi zaten doğrulanmış.')
     const elapsed = (Date.now() - (mockLastSent.get(user.id) ?? 0)) / 1000
     if (elapsed < MOCK_RESEND_WAIT_SECONDS) {
-      throw new ApiError(429, 'Please wait', {
+      throw new ApiError(429, 'Yeni doğrulama e-postası istemeden önce lütfen bekleyin.', {
         retryAfter: Math.ceil(MOCK_RESEND_WAIT_SECONDS - elapsed),
       })
     }
     mockSendVerification(user)
-    return { detail: 'Verification email sent' }
+    return { detail: 'Doğrulama e-postası gönderildi.' }
   },
 }
 
