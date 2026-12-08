@@ -154,6 +154,16 @@ def test_token_with_non_integer_sub_returns_401(client, data, sub):
     assert me(client, token).status_code == 401
 
 
+@pytest.mark.parametrize("token", ["abc.def", "abc.def.ghi", "a.b.c.d", "...", "Bearer"])
+def test_malformed_token_returns_401_not_500(client, data, token):
+    assert me(client, token).status_code == 401
+
+
+def test_valid_token_for_nonexistent_user_returns_401(client, data):
+    """İmzası geçerli ama DB'de karşılığı olmayan kullanıcı (ör. silinmiş hesap): 500 değil 401."""
+    assert me(client, create_access_token(99999)).status_code == 401
+
+
 def test_token_claims_do_not_grant_verification(client, data):
     """Token'a is_verified/is_admin eklemek işe yaramaz: durum her istekte DB'den okunur (T02 → 403)."""
     token = jwt.encode(_payload(data["can"], is_verified=True, is_admin=True), SECRET, algorithm="HS256")
@@ -211,6 +221,28 @@ def test_login_sqli_in_email_returns_422(client, data, session_factory, payload)
     assert response.status_code == 422
     _assert_no_leak(response)
     assert _user_count(session_factory) == before
+
+
+# Biçimi geçerli e-postalar: Pydantic'ten geçip SQL sorgusuna kadar ulaşır.
+SQLI_VALID_EMAILS = [
+    "admin'--@example.com",
+    "mehmet'--@example.com",
+    "x'or'1'='1@example.com",
+    "a';DROP/**/TABLE/**/users;--@example.com",
+    "\"admin'--\"@example.com",
+]
+
+
+@pytest.mark.parametrize("email", SQLI_VALID_EMAILS)
+def test_login_sqli_in_valid_format_email_returns_401(client, data, session_factory, email):
+    """Girdi sorguya parametre olarak gider: böyle bir kullanıcı yok → sıradan 401, token yok, tablo duruyor."""
+    before = _user_count(session_factory)
+    response = client.post("/auth/login", json={"email": email, "password": PASSWORD})
+    assert response.status_code == 401
+    assert "access_token" not in response.json()
+    _assert_no_leak(response)
+    assert _user_count(session_factory) == before
+    assert "users" in inspect(session_factory.kw["bind"]).get_table_names()
 
 
 @pytest.mark.parametrize("payload", SQLI_PAYLOADS)
