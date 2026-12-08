@@ -113,6 +113,8 @@ değiştirilmemelidir.
 | GET | /mentors/profile | 200 | Doğrulanmış kullanıcı |
 | GET | /courses | 200 | Doğrulanmış kullanıcı |
 | POST | /mentors/courses | 201 | Doğrulanmış kullanıcı |
+| PATCH | /mentors/profile | 200 | Doğrulanmış kullanıcı |
+| DELETE | /mentors/courses/{course_id} | 204 | Doğrulanmış kullanıcı |
 | GET | /mentors/search | 200 | Doğrulanmış kullanıcı |
 
 Korumalı endpoint'lerde kullanıcı kimliği JWT üzerinden belirlenir. Kullanıcı kimliği istemciden alınmaz.
@@ -232,6 +234,30 @@ Başarılı yanıt: HTTP 200 OK
 
 Kullanıcının mentör profili yoksa 404 döndürülür.
 
+### PATCH /mentors/profile
+
+Giriş yapan kullanıcının kendi mentör profilini kısmen günceller. Yalnızca gönderilen alanlar değişir.
+
+İstek (alanlardan en az biri gönderilmelidir):
+
+```json
+{
+  "bio": "Veri yapıları ve algoritmalarda yardımcı olabilirim.",
+  "department": "Bilgisayar Mühendisliği"
+}
+```
+
+Başarılı yanıt: HTTP 200 OK. Güncellenmiş profil, GET /mentors/profile ile aynı biçimde döndürülür.
+
+Doğrulama kuralları:
+
+- bio en az 1, en çok 500 karakter olmalıdır.
+- department en az 2, en çok 100 karakter olmalıdır.
+- En az bir alan gönderilmelidir; boş istek 422 döndürür.
+- Tanımlı olmayan alanlar kabul edilmez (422).
+- Kullanıcı yalnızca kendi profilini güncelleyebilir.
+- Kullanıcının mentör profili yoksa 404 döndürülür.
+
 ## 12. Mentör Profiline Ders Ekleme
 
 ### POST /mentors/courses
@@ -262,6 +288,19 @@ Doğrulama kuralları:
 - Aynı ders aynı profile ikinci kez eklenemez.
 - mentor_id, kullanıcı kimliğini değil mentör profili kimliğini ifade eder.
 - Kullanıcı yalnızca kendi profiline ders ekleyebilir.
+
+### DELETE /mentors/courses/{course_id}
+
+Giriş yapan kullanıcının mentör profilinden bir dersi çıkarır. Dersin kendisi silinmez, yalnızca profil ile ilişkisi kaldırılır.
+
+Başarılı yanıt: HTTP 204 No Content (yanıt gövdesi yoktur).
+
+Doğrulama kuralları:
+
+- course_id yol parametresi pozitif bir tam sayı olmalıdır (422).
+- Kullanıcının mentör profili yoksa 404 döndürülür.
+- Ders kullanıcının profilinde yoksa 404 döndürülür.
+- Kullanıcı yalnızca kendi profilinden ders çıkarabilir.
 
 ## 13. Mentör Arama API Sözleşmesi
 
@@ -304,6 +343,7 @@ Bu bölüm Faz 3 ortak arama sözleşmesini tanımlar. Yusuf'un geliştirmesi ta
 |---|---|
 | 200 | Başarılı sorgulama veya giriş |
 | 201 | Başarılı kayıt oluşturma |
+| 204 | Başarılı silme (yanıt gövdesi yok) |
 | 401 | Eksik/geçersiz token veya hatalı giriş |
 | 403 | Doğrulanmamış veya yetkisiz kullanıcı |
 | 404 | Profil veya ders bulunamadı |
