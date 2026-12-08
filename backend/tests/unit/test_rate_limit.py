@@ -126,7 +126,7 @@ def test_login_blocked_after_too_many_failures(client):
     response = login(client)
     assert response.status_code == 429
     assert int(response.headers["Retry-After"]) > 0
-    assert response.json() == {"detail": "Too many requests, please try again later"}
+    assert response.json() == {"detail": "Çok fazla deneme yapıldı. Lütfen daha sonra tekrar deneyin."}
 
 
 def test_correct_password_also_blocked_while_limited(client):

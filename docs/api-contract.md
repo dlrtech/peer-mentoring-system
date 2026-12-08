@@ -144,8 +144,8 @@ Başarılı yanıt: HTTP 201 Created
 }
 ```
 
-İstek sınırı (QR-10, T16): aynı IP'den saatte en fazla 5 kayıt. Aşılırsa 429 + `Retry-After` (saniye) başlığı:
-`{ "detail": "Too many requests, please try again later" }`
+İstek sınırı (QR-10, T16): aynı IP'den saatte en fazla 20 kayıt (kampüs ağında bir sınıfın aynı IP'yi paylaşabilmesi için). Aşılırsa 429 + `Retry-After` (saniye) başlığı:
+`{ "detail": "Çok fazla deneme yapıldı. Lütfen daha sonra tekrar deneyin." }`
 
 ### POST /auth/login
 
@@ -170,7 +170,7 @@ Başarılı yanıt: HTTP 200 OK
 İstek sınırı (QR-10, T16), Argon2 doğrulamasından önce uygulanır:
 
 - Aynı IP + e-posta çifti: 15 dakikada en fazla 5 deneme. Başarılı giriş bu sayacı sıfırlar.
-- Aynı IP: 15 dakikada en fazla 20 deneme (farklı e-postalar dahil).
+- Aynı IP: 15 dakikada en fazla 100 deneme (farklı e-postalar dahil; NAT arkasındaki kampüs ağları için geniş tutuldu).
 - Aşılırsa doğru parolayla da 429 + `Retry-After` döner; gövde register ile aynıdır.
 - Sayaçlar sunucu belleğindedir; sunucu yeniden başlayınca sıfırlanır.
 

@@ -15,7 +15,7 @@ from typing import Callable, Deque, Dict
 
 from fastapi import HTTPException, Request, status
 
-TOO_MANY_REQUESTS = "Too many requests, please try again later"
+TOO_MANY_REQUESTS = "Çok fazla deneme yapıldı. Lütfen daha sonra tekrar deneyin."
 
 
 class RateLimiter:
@@ -52,9 +52,13 @@ class RateLimiter:
 
 # Login: aynı IP'den toplam deneme ve aynı IP + e-posta çiftinden deneme ayrı sınırlanır.
 # Çift anahtar, saldırganın kurbanın hesabını başka IP'lerden kilitlemesini önler.
-LOGIN_PER_IP = RateLimiter(max_calls=20, window_seconds=15 * 60)
+# Asıl koruma hesap sınırıdır (parola tahmini). IP sınırları kampüs Wi-Fi'ı gibi tek dış IP'yi
+# paylaşan ağlarda (NAT) bir sınıfın aynı anda giriş/kayıt yapabileceği kadar geniş tutuldu.
+# shortcut: NAT arkasındaki kullanıcıları ayırt etmiyoruz; kötüye kullanım görülürse CAPTCHA
+# veya kullanıcı başına kalıcı kilit eklenmeli.
+LOGIN_PER_IP = RateLimiter(max_calls=100, window_seconds=15 * 60)
 LOGIN_PER_ACCOUNT = RateLimiter(max_calls=5, window_seconds=15 * 60)
-REGISTER_PER_IP = RateLimiter(max_calls=5, window_seconds=60 * 60)
+REGISTER_PER_IP = RateLimiter(max_calls=20, window_seconds=60 * 60)
 
 ALL_LIMITERS = (LOGIN_PER_IP, LOGIN_PER_ACCOUNT, REGISTER_PER_IP)
 
