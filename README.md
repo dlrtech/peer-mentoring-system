@@ -18,7 +18,7 @@ tarayıcıda çalışan tek bir web uygulaması. Yazılım Kalite dersi proje ç
 | Backend | Python 3.12, FastAPI, SQLAlchemy, Alembic |
 | Veritabanı | PostgreSQL |
 | Güvenlik | Argon2id parola hash'i, JWT |
-| Test | Pytest |
+| Test | Pytest (backend), Vitest + React Testing Library (frontend), Playwright (duman testi) |
 
 ## Hızlı başlangıç
 
@@ -36,6 +36,7 @@ cp .env.example .env          # DATABASE_URL, SECRET_KEY ve DEMO_USER_PASSWORD'�
 python -m alembic upgrade head
 python -m scripts.seed_courses
 python -m scripts.seed_demo_users
+python -m scripts.seed_demo_data   # isteğe bağlı: sunum için mentörler, dersler ve uygun saatler
 python -m uvicorn app.main:app --reload
 ```
 
@@ -44,6 +45,7 @@ Windows'ta sanal ortam için `.\.venv\Scripts\Activate.ps1`, kopyalama için `Co
 `.env` ayarları:
 - `SECRET_KEY` en az 32 bayt olmalıdır; `YOUR_SECRET_KEY` olarak bırakılırsa giriş sırasında token üretilemez. Rastgele bir anahtar için: `python -c "import secrets; print(secrets.token_hex(32))"`
 - `DEMO_USER_PASSWORD` (8–128 karakter): `seed_demo_users` komutunun oluşturduğu iki doğrulanmış demo hesabının parolasıdır. Ayrıntı: [backend/README.md](backend/README.md).
+- `seed_demo_data` aynı parolayla üç demo mentör daha ekler, Ayşe Yılmaz'a mentör profili verir ve önümüzdeki 5 gün için uygun saatler oluşturur. Tekrar çalıştırılabilir; var olan kayıtlara dokunmaz. Sunum adımları: [docs/demo-senaryosu.md](docs/demo-senaryosu.md).
 
 - Swagger: http://localhost:8000/docs
 - Sağlık kontrolü: http://localhost:8000/health
@@ -58,29 +60,60 @@ npm run dev
 
 Uygulama: http://localhost:5173
 
-**3. Testler** (`backend/` klasöründe)
+**3. Testler**
 
 ```bash
+# backend/ klasöründe
 python -m pytest tests/unit
+python -m pytest tests/integration   # canlı PostgreSQL; önce migration ve seed_courses
+
+# frontend/ klasöründe
+npm test
+npm run lint
 ```
 
-`tests/integration` canlı PostgreSQL veritabanına bağlanır; önce migration ve seed çalıştırılmış olmalıdır.
+`tests/integration` canlı PostgreSQL veritabanına bağlanır; önce migration ve seed çalıştırılmış olmalıdır. Testler kendi verilerini transaction içinde geri alır.
 
 Testlerde çıkan `httpx` uyarısı (StarletteDeprecationWarning) FastAPI test aracından gelir, uygulamayı etkilemez.
 
 > `.env` dosyaları ve gerçek parolalar GitHub'a yüklenmez; yalnızca `.env.example` paylaşılır.
 > Her geliştirici kendi yerel PostgreSQL veritabanını kullanır.
 
-## Proje durumu (Faz 3)
+## Proje durumu (Faz 4)
 
-| API | Durum |
+### Backend API'leri
+
+| Alan | Uç noktalar | Sözleşme |
+|---|---|---|
+| Kayıt, giriş, e-posta doğrulama | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `POST /auth/verify-email`, `POST /auth/resend-verification` | §8–9 |
+| Ders kataloğu | `GET /courses` | §3 |
+| Mentör profili ve dersler | `GET/POST/PATCH /mentors/profile`, `POST /mentors/courses` (isteğe bağlı harf notu), `DELETE /mentors/courses/{course_id}` | §10–12 |
+| Mentör arama | `GET /mentors/search?course_name=...` (isteğe bağlı `available_from` / `available_to` saat filtresi) | §13, §17 |
+| Uygunluk takvimi | `GET/POST /availability-slots`, `PATCH /availability-slots/{id}`, `PATCH /availability-slots/{id}/deactivate` | §20 |
+| Randevular | `GET /mentors/{mentor_id}/available-slots`, `POST/GET /appointments`, `GET /appointments/{id}`, `PATCH /appointments/{id}/approve\|reject\|cancel\|complete` | §18 |
+| Bildirimler | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/{id}/read`, `PATCH /notifications/read-all` | §16 |
+| Sağlık kontrolü | `GET /health` | — |
+
+Randevu mesajlaşması (§19) için veri modeli hazırdır; uç noktalar ve ekran sonraki adımdır.
+
+### Ekranlar
+
+| Ekran | Rota |
 |---|---|
-| `POST /auth/register`, `POST /auth/login`, `GET /auth/me` | Hazır |
-| `GET /courses`, `POST /mentors/profile`, `GET /mentors/profile`, `POST /mentors/courses` | Hazır |
-| `PATCH /mentors/profile`, `DELETE /mentors/courses/{course_id}` | Hazır |
-| `GET /mentors/search` | Hazır |
+| Kayıt, giriş, e-posta doğrulama | `/register`, `/login`, `/verify-email` |
+| Mentor profilim: oluşturma, düzenleme, ders ekleme/çıkarma, harf notu | `/mentor/profile` |
+| Mentor arama ve randevu talebi | `/mentor/search`, `/mentors/{id}/randevu-talebi` |
+| Randevularım (öğrenci) | `/randevularim` |
+| Mentör takvimi: gelen talepler ve uygun saatler | `/mentor/randevular` |
+| Bildirimler ve menüdeki okunmamış sayacı | `/notifications` |
 
-Doğrulama hatası (422) yanıtlarında gönderilen değer (ör. parola) geri döndürülmez.
+Ekranlar backend olmadan da denenebilir: `frontend/.env` içinde `VITE_USE_MOCK=true` örnek veriyle çalışır.
+
+### Güvenlik ve doğrulama notları
+
+- Doğrulama hatası (422) yanıtlarında gönderilen değer (ör. parola) geri döndürülmez.
+- Giriş ve kayıtta istek sınırı vardır (çok sayıda hatalı denemede 429 ve `Retry-After`).
+- Randevu, takvim ve bildirim uçları e-postası doğrulanmış kullanıcı ister (aksi 403). Kullanıcı kimliği her zaman token'dan alınır.
 
 Yeni kayıtlar doğrulanmamış (`is_verified=false`) açılır; kayıt sonrası doğrulama e-postası gönderilir (`POST /auth/verify-email`, `POST /auth/resend-verification`).
 
@@ -88,10 +121,7 @@ Yeni kayıtlar doğrulanmamış (`is_verified=false`) açılır; kayıt sonrası
 - `EMAIL_BACKEND=console` (varsayılan): e-posta gönderilmez; doğrulama bağlantısı sunucunun çıktısına (terminal) yazılır. Demo/geliştirme içindir.
 - `EMAIL_BACKEND=smtp`: gerçek gönderim; sertifika doğrulamalı STARTTLS kullanılır.
 - **Canlıya alırken `EMAIL_BACKEND=smtp` zorunludur.** Console modunda token açık hâliyle log'a düştüğü için log'u okuyan herkes her hesabı doğrulayabilir.
-- Merge sonrası yeni tablo için `alembic upgrade head` çalıştırılmalıdır.
-Bu tablo geliştirme ilerledikçe güncellenir.
-
-Mentör, derse isteğe bağlı harf notu (AA, BA, BB, CB, CC) ekleyebilir. Yeni bir migration gerektirir: `python -m alembic upgrade head`.
+- Merge sonrası yeni tablolar için `python -m alembic upgrade head` çalıştırılmalıdır.
 
 ## Klasör yapısı
 
@@ -105,6 +135,9 @@ docs/       Mimari, API sözleşmesi ve karar kayıtları
 
 - [Sistem mimarisi](docs/architecture.md)
 - [API sözleşmesi](docs/api-contract.md)
+- [Test sonuçları](docs/test-results.md)
+- [Kalite raporları](docs/quality/) (modül bazında McCabe, kapsam, beyaz/kara kutu testleri)
+- [Sunum (demo) senaryosu](docs/demo-senaryosu.md)
 
 ## Git iş akışı
 
@@ -125,12 +158,12 @@ git push -u origin feature/<kendi-branch-adi>
 
 ## Ekip
 
-| Üye | Sorumluluk (Faz 3) |
-|---|---|
-| Dilara Kılıç | Proje yönetimi, kayıt/giriş |
-| Tuğba Korkut | Mimari, veritabanı, profil ve ders API'leri |
-| Yusuf Deligöz | Mentor arama |
-| Berat Serçe | Frontend altyapısı, kayıt/giriş ekranları |
-| Miraç Arda Seçkin | Profil ve arama ekranları |
-| Hilal Zeynep Karaca | Test altyapısı ve testler |
-| Mert Mak | Güvenlik (parola, JWT, yetki), güvenlik review'ları |
+| Üye | Faz 3 | Faz 4 |
+|---|---|---|
+| Dilara Kılıç | Proje yönetimi, kayıt/giriş | Proje yönetimi, e-posta doğrulama, kimlik modülü kalite raporu |
+| Tuğba Korkut | Mimari, veritabanı, profil ve ders API'leri | Profil düzenleme, harf notu, uygunluk takvimi API'si, randevu/bildirim veri modeli |
+| Yusuf Deligöz | Mentor arama | Randevu motoru, bildirim API'si, arama saat filtresi, kalite raporları |
+| Berat Serçe | Frontend altyapısı, kayıt/giriş ekranları | E-posta doğrulama ekranları, frontend test altyapısı, randevu talebi ve Randevularım ekranları |
+| Miraç Arda Seçkin | Profil ve arama ekranları | Profil düzenleme/harf notu, bildirim ve mentör takvimi ekranları, ekran kalite raporları |
+| Hilal Zeynep Karaca | Test altyapısı ve testler | Randevu motoru sınır ve güvenlik testleri, test raporu |
+| Mert Mak | Güvenlik (parola, JWT, yetki), güvenlik review'ları | İstek sınırlama, saldırı testleri, engelleme/şikâyet, McCabe raporu |
