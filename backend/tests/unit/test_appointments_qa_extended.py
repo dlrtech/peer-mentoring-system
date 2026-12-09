@@ -94,6 +94,7 @@ def world(session_factory):
     ids = {
         "mat": mat.id,
         "ayse": ayse.id,
+        "ayse_profile": ayse_profile.id,
         "mehmet": mehmet.id,
         "selin": selin.id,
         "can": can.id,
@@ -132,7 +133,8 @@ def test_slot_reopens_after_pending_cancellation(client, world):
     assert cancelled.status_code == 200
     assert cancelled.json()["status"] == "cancelled"
 
-    slots_res = client.get(f"/mentors/{world['ayse']}/available-slots", headers=_auth(world["selin"]))
+    slots_res = client.get(f"/mentors/{world['ayse_profile']}/available-slots", headers=_auth(world["selin"]))
+
     assert slots_res.status_code == 200
     assert any(s["id"] == world["slot_10"] for s in slots_res.json())
 
@@ -231,7 +233,8 @@ def test_unauthenticated_requests_return_401(client, world):
 def test_unverified_user_cannot_list_or_view_appointments(client, world):
     """E-postası doğrulanmamış kullanıcı (Can) randevu uç noktalarından 403 almalı."""
     assert client.get("/appointments", headers=_auth(world["can"])).status_code == 403
-    assert client.get(f"/mentors/{world['ayse']}/available-slots", headers=_auth(world["can"])).status_code == 403
+    assert client.get(f"/mentors/{world['ayse_profile']}/available-slots", headers=_auth(world["can"])).status_code == 403
+
 
 
 def test_nonexistent_appointment_returns_404(client, world):
