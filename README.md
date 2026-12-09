@@ -92,9 +92,11 @@ Testlerde çıkan `httpx` uyarısı (StarletteDeprecationWarning) FastAPI test a
 | Uygunluk takvimi | `GET/POST /availability-slots`, `PATCH /availability-slots/{id}`, `PATCH /availability-slots/{id}/deactivate` | §20 |
 | Randevular | `GET /mentors/{mentor_id}/available-slots`, `POST/GET /appointments`, `GET /appointments/{id}`, `PATCH /appointments/{id}/approve\|reject\|cancel\|complete` | §18 |
 | Bildirimler | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/{id}/read`, `PATCH /notifications/read-all` | §16 |
+| Engelleme | `POST /blocks`, `GET /blocks`, `DELETE /blocks/{user_id}` | §21 |
+| Şikâyet | `POST /appointments/{appointment_id}/complaints`, `GET /complaints` | §22 |
 | Sağlık kontrolü | `GET /health` | — |
 
-Randevu mesajlaşması (§19) için veri modeli hazırdır; uç noktalar ve ekran sonraki adımdır.
+Randevu mesajlaşması (§19) için veri modeli hazırdır; uç noktalar ve ekran sonraki adımdır. Engelleme ve şikâyet için API hazırdır; ekranları sonraki adımdır.
 
 ### Ekranlar
 

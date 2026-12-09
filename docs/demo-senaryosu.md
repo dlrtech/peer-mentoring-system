@@ -95,6 +95,7 @@ python -m uvicorn app.main:app
 ## Bilinen sınırlamalar (sorulursa)
 
 - Randevu mesajlaşması (§19): veri modeli hazır, uç noktalar ve ekran sonraki adım.
+- Engelleme ve şikâyet (§21–22): API hazır ve testli, ekranı yok. İstenirse `/docs` (Swagger) üzerinden gösterilebilir.
 - Başka bir mentörün ayrı profil sayfası yok; bilgiler arama kartından taşınır.
 - Bildirimler anlık değil (WebSocket yok); sayaç en geç 1 dakikada güncellenir.
 - Sayfa yenilenince oturum kapanır (token bilinçli olarak tarayıcıda saklanmaz).
