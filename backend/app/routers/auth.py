@@ -2,6 +2,8 @@
 
 POST /auth/register -> 201  yeni hesap, is_verified=false
 POST /auth/login    -> 200  { access_token, token_type }
+POST /auth/verify-email        -> 200  e-postadaki token ile hesabı doğrular (Faz 4)
+POST /auth/resend-verification -> 200  giriş yapmış kullanıcıya yeni doğrulama e-postası (Faz 4)
 
 Parola hash'leme ve token üretimi Mert'in app.security modüllerinden gelir.
 """
@@ -15,9 +17,16 @@ from app.database import get_db
 from app.models import User
 from app.schemas.auth import (
     LoginRequest,
+    MessageResponse,
     RegisterRequest,
     TokenResponse,
     UserResponse,
+    VerifyEmailRequest,
+)
+from app.services.email_verification import (
+    seconds_until_resend,
+    send_verification,
+    verify_token,
 )
 from app.security.dependencies import get_current_user
 from app.security.password import hash_password, verify_password
@@ -29,8 +38,11 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 # yanıt süresinden hesabın var olup olmadığı anlaşılmaz.
 _DUMMY_HASH = hash_password("dummy-password-for-timing")
 
-DUPLICATE_EMAIL = "Email already registered"
-INVALID_CREDENTIALS = "Incorrect email or password"
+DUPLICATE_EMAIL = "Bu e-posta adresi zaten kayıtlı."
+INVALID_CREDENTIALS = "E-posta veya parola hatalı."
+INVALID_VERIFICATION_TOKEN = "Doğrulama bağlantısı geçersiz veya süresi dolmuş."
+ALREADY_VERIFIED = "E-posta adresi zaten doğrulanmış."
+TOO_MANY_RESENDS = "Yeni doğrulama e-postası istemeden önce lütfen bekleyin."
 
 
 @router.post(
@@ -68,6 +80,8 @@ def register_user(payload: RegisterRequest, db: Session = Depends(get_db)):
 
     db.refresh(user)
 
+    send_verification(db, user)
+
     return user
 
 
@@ -98,3 +112,40 @@ def read_current_user(user: User = Depends(get_current_user)):
     # get_verified_user değil get_current_user: doğrulanmamış hesap da kendi
     # bilgisini görebilmeli, frontend "hesap doğrulanmadı" uyarısını bundan gösterir.
     return user
+
+
+@router.post("/verify-email", response_model=UserResponse)
+def verify_email(payload: VerifyEmailRequest, db: Session = Depends(get_db)):
+    user = verify_token(db, payload.token)
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=INVALID_VERIFICATION_TOKEN,
+        )
+
+    return user
+
+
+@router.post("/resend-verification", response_model=MessageResponse)
+def resend_verification(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if user.is_verified:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=ALREADY_VERIFIED,
+        )
+
+    wait = seconds_until_resend(db, user)
+    if wait > 0:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=TOO_MANY_RESENDS,
+            headers={"Retry-After": str(wait)},
+        )
+
+    send_verification(db, user)
+
+    return MessageResponse(detail="Doğrulama e-postası gönderildi.")
