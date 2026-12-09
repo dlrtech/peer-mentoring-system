@@ -143,3 +143,39 @@ def test_postgresql_allows_slot_reuse_after_inactive_appointment_status(
         previous_status,
         "pending",
     }
+
+
+def test_postgresql_prevents_slot_reuse_after_completed_appointment(db):
+    mentor, mentee, course = create_test_records(db)
+
+    starts_at = datetime.now(timezone.utc) + timedelta(days=5)
+    slot = create_slot(db, mentor.id, starts_at)
+
+    completed_appointment = Appointment(
+        slot_id=slot.id,
+        mentee_user_id=mentee.id,
+        course_id=course.id,
+        status="completed",
+    )
+    db.add(completed_appointment)
+    db.commit()
+
+    new_appointment = Appointment(
+        slot_id=slot.id,
+        mentee_user_id=mentee.id,
+        course_id=course.id,
+        status="pending",
+    )
+    db.add(new_appointment)
+
+    with pytest.raises(IntegrityError):
+        db.commit()
+
+    db.rollback()
+
+    appointments = db.scalars(
+        select(Appointment).where(Appointment.slot_id == slot.id)
+    ).all()
+
+    assert len(appointments) == 1
+    assert appointments[0].status == "completed"

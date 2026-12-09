@@ -634,6 +634,7 @@ Doğrulama kuralları:
 - slot_id pozitif bir tam sayı olmalıdır.
 - Kullanıcı yalnızca kendi uygunluk aralığını pasifleştirebilir.
 - Bekleyen veya onaylanmış randevusu bulunan aralık pasifleştirilemez.
+- Tamamlanmış randevular geçmiş kaydı olarak korunur ve ilgili slotun yeniden rezerve edilmesini engeller. Ancak tamamlanmış randevu, slotun pasifleştirilmesine engel değildir.
 - Zaten pasif olan aralık tekrar pasifleştirildiğinde mevcut kayıt döndürülür.
 - Randevu geçmişi bulunan uygunluk aralığı silinmez.
 

@@ -36,13 +36,18 @@ class AvailabilitySlotUpdate(BaseModel):
         if not self.model_fields_set:
             raise ValueError("En az bir alan göndermelisiniz.")
 
+        field_labels = {
+            "starts_at": "Başlangıç zamanı",
+            "ends_at": "Bitiş zamanı",
+        }
+
         for field_name in self.model_fields_set:
             value = getattr(self, field_name)
 
             if value is None:
                 raise ValueError("Tarih ve saat alanları boş bırakılamaz.")
 
-            validate_timezone(value, field_name)
+            validate_timezone(value, field_labels[field_name])
 
         return self
 
