@@ -7,15 +7,24 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../services/api.js'
-import { addCourse, createProfile, getCourses, getMyProfile } from '../services/mentorApi.js'
+import {
+  addCourse,
+  createProfile,
+  getCourses,
+  getMyProfile,
+  removeCourse,
+  updateProfile,
+} from '../services/mentorApi.js'
 import MentorProfile from './MentorProfile.jsx'
 
 vi.mock('../services/mentorApi.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getMyProfile: vi.fn(),
   createProfile: vi.fn(),
+  updateProfile: vi.fn(),
   getCourses: vi.fn(),
   addCourse: vi.fn(),
+  removeCourse: vi.fn(),
 }))
 
 const COURSES = [
@@ -62,6 +71,9 @@ const bio = () => screen.getByLabelText('Kendini tanıt')
 const createButton = () => screen.getByRole('button', { name: /Profili oluştur|Kaydediliyor…/ })
 const courseSelect = () => screen.getByLabelText('Ders ekle')
 const addButton = () => screen.getByRole('button', { name: /Dersi ekle|Ekleniyor…/ })
+// Ders satırlarında "KOD · Ad" metni (satırda not rozeti ve "Çıkar" düğmesi de var).
+const courseLabels = () =>
+  screen.getAllByRole('listitem').map((item) => item.querySelector('.course-label').textContent)
 
 async function fillForm(dept, text) {
   const user = userEvent.setup()
@@ -295,11 +307,9 @@ describe('MentorProfile: ders ekleme', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(
       'BYM452 · Görüntü İşleme profiline eklendi.',
     )
-    expect(addCourse).toHaveBeenCalledWith(7)
-    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'BYM105 · Matematik I',
-      'BYM452 · Görüntü İşleme',
-    ])
+    // Faz 4: ikinci parametre harf notu; seçilmediyse undefined (alan gönderilmez).
+    expect(addCourse).toHaveBeenCalledWith(7, undefined)
+    expect(courseLabels()).toEqual(['BYM105 · Matematik I', 'BYM452 · Görüntü İşleme'])
     expect(courseSelect()).toHaveValue('')
     expect(within(courseSelect()).queryByText('BYM452 · Görüntü İşleme')).not.toBeInTheDocument()
   })
@@ -360,5 +370,258 @@ describe('MentorProfile: sayfadan erken çıkış', () => {
     unmount()
     await act(async () => settle(resolve, reject))
     expect(errorSpy).not.toHaveBeenCalled()
+  })
+})
+
+// --- Faz 4: profil düzenleme (PATCH), ders çıkarma (DELETE), harf notu -----------------
+
+const editButton = () => screen.getByRole('button', { name: 'Profili düzenle' })
+const saveButton = () => screen.getByRole('button', { name: /^(Kaydet|Kaydediliyor…)$/ })
+const gradeSelect = () => screen.getByLabelText('Harf notun (isteğe bağlı)')
+
+async function openEditForm(profile = PROFILE) {
+  await openProfile(profile)
+  await userEvent.setup().click(editButton())
+  await screen.findByRole('heading', { name: 'Profili düzenle' })
+}
+
+describe('MentorProfile: profil düzenleme', () => {
+  it('form mevcut değerlerle dolu açılır', async () => {
+    await openEditForm()
+    expect(department()).toHaveValue('Yazılım Mühendisliği')
+    expect(bio()).toHaveValue('Matematik dersi verebilirim.')
+    expect(screen.getByText(`${PROFILE.bio.length}/500`)).toBeInTheDocument()
+  })
+
+  it('yalnız değişen alan (kırpılmış) gönderilir ve profil güncellenir', async () => {
+    updateProfile.mockResolvedValueOnce({ ...PROFILE, department: 'Bilgisayar Mühendisliği' })
+    await openEditForm()
+    const user = userEvent.setup()
+    await user.clear(department())
+    await user.type(department(), '  Bilgisayar Mühendisliği ')
+    await user.click(saveButton())
+    expect(await screen.findByText('Profilin güncellendi.')).toBeInTheDocument()
+    expect(updateProfile).toHaveBeenCalledWith({ department: 'Bilgisayar Mühendisliği' })
+    expect(screen.getByText('Bilgisayar Mühendisliği')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Profili düzenle' })).not.toBeInTheDocument()
+  })
+
+  it('iki alan da değişirse ikisi gönderilir', async () => {
+    updateProfile.mockResolvedValueOnce({ ...PROFILE, department: 'Fizik', bio: 'Yeni' })
+    await openEditForm()
+    fireEvent.change(department(), { target: { value: 'Fizik' } })
+    fireEvent.change(bio(), { target: { value: 'Yeni' } })
+    fireEvent.submit(saveButton().closest('form'))
+    expect(await screen.findByText('Profilin güncellendi.')).toBeInTheDocument()
+    expect(updateProfile).toHaveBeenCalledWith({ department: 'Fizik', bio: 'Yeni' })
+  })
+
+  it('değişiklik yoksa istek gönderilmez, form kapanır', async () => {
+    await openEditForm()
+    // Yalnız baştaki/sondaki boşluk eklemek değişiklik sayılmaz (kırpılır).
+    fireEvent.change(bio(), { target: { value: `  ${PROFILE.bio}  ` } })
+    fireEvent.submit(saveButton().closest('form'))
+    expect(await screen.findByRole('button', { name: 'Profili düzenle' })).toBeInTheDocument()
+    expect(updateProfile).not.toHaveBeenCalled()
+    expect(screen.queryByText('Profilin güncellendi.')).not.toBeInTheDocument()
+  })
+
+  it('Vazgeç → değişiklikler atılır, istek yok', async () => {
+    await openEditForm()
+    const user = userEvent.setup()
+    await user.type(bio(), ' ek metin')
+    await user.click(screen.getByRole('button', { name: 'Vazgeç' }))
+    expect(screen.getByText(PROFILE.bio)).toBeInTheDocument()
+    expect(updateProfile).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['bölüm 1 karakter', { department: 'a' }, 'Bölüm adı en az 2 karakter olmalı.'],
+    ['tanıtım boş', { bio: '   ' }, 'Kısa bir tanıtım yaz.'],
+  ])('istemci doğrulaması (%s) → hata, istek yok', async (_, values, message) => {
+    await openEditForm()
+    for (const [field, value] of Object.entries(values)) {
+      fireEvent.change(screen.getByLabelText(field === 'bio' ? 'Kendini tanıt' : 'Bölüm'), {
+        target: { value },
+      })
+    }
+    fireEvent.submit(saveButton().closest('form'))
+    expect(screen.getByText(message)).toBeInTheDocument()
+    expect(updateProfile).not.toHaveBeenCalled()
+  })
+
+  it('422 → Türkçe alan mesajı ve odak', async () => {
+    updateProfile.mockRejectedValueOnce(
+      new ApiError(422, [
+        { loc: ['body', 'bio'], msg: 'String should have at most 500 characters' },
+      ]),
+    )
+    await openEditForm()
+    fireEvent.change(bio(), { target: { value: 'Değişti' } })
+    fireEvent.submit(saveButton().closest('form'))
+    expect(await screen.findByText('Tanıtım 1–500 karakter olmalı.')).toBeInTheDocument()
+    expect(bio()).toHaveFocus()
+  })
+
+  it('diğer hatalarda form açık kalır, api.js mesajı gösterilir', async () => {
+    updateProfile.mockRejectedValueOnce(new ApiError(404, null, { hadToken: true }))
+    await openEditForm()
+    fireEvent.change(bio(), { target: { value: 'Değişti' } })
+    fireEvent.submit(saveButton().closest('form'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Aradığın kayıt bulunamadı.')
+    expect(screen.getByRole('heading', { name: 'Profili düzenle' })).toBeInTheDocument()
+    expect(saveButton()).toBeEnabled()
+  })
+
+  it('güncelleme mesajı yeniden düzenlemeye başlayınca kalkar', async () => {
+    updateProfile.mockResolvedValueOnce({ ...PROFILE, bio: 'Yeni' })
+    await openEditForm()
+    fireEvent.change(bio(), { target: { value: 'Yeni' } })
+    fireEvent.submit(saveButton().closest('form'))
+    await screen.findByText('Profilin güncellendi.')
+    await userEvent.setup().click(editButton())
+    expect(screen.queryByText('Profilin güncellendi.')).not.toBeInTheDocument()
+  })
+})
+
+describe('MentorProfile: ders çıkarma', () => {
+  const TWO_COURSES = {
+    ...PROFILE,
+    courses: [
+      { id: 1, code: 'BYM105', name: 'Matematik I', letter_grade: 'AA' },
+      { id: 6, code: 'BYM222', name: 'Görüntü İşleme', letter_grade: null },
+    ],
+  }
+  const removeButtonFor = (label) => screen.getByRole('button', { name: `${label} dersini çıkar` })
+
+  it('"Çıkar" önce onay ister; Vazgeç ile istek gönderilmez', async () => {
+    await openProfile(TWO_COURSES)
+    const user = userEvent.setup()
+    await user.click(removeButtonFor('BYM105 · Matematik I'))
+    const group = screen.getByRole('group', {
+      name: 'BYM105 · Matematik I dersini çıkarmayı onayla',
+    })
+    await user.click(within(group).getByRole('button', { name: 'Vazgeç' }))
+    expect(removeCourse).not.toHaveBeenCalled()
+    expect(courseLabels()).toHaveLength(2)
+  })
+
+  it('onaylanınca ders listeden çıkar ve tekrar eklenebilir hâle gelir', async () => {
+    removeCourse.mockResolvedValueOnce(null)
+    await openProfile(TWO_COURSES)
+    const user = userEvent.setup()
+    await user.click(removeButtonFor('BYM105 · Matematik I'))
+    await user.click(screen.getByRole('button', { name: 'Evet, çıkar' }))
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'BYM105 · Matematik I profilinden çıkarıldı.',
+    )
+    expect(removeCourse).toHaveBeenCalledWith(1)
+    expect(courseLabels()).toEqual(['BYM222 · Görüntü İşleme'])
+    expect(
+      within(courseSelect()).getByRole('option', { name: 'BYM105 · Matematik I' }),
+    ).toBeInTheDocument()
+  })
+
+  it('istek sürerken düğme "Çıkarılıyor…" yazar ve kapalıdır', async () => {
+    removeCourse.mockReturnValueOnce(new Promise(() => {}))
+    await openProfile(TWO_COURSES)
+    const user = userEvent.setup()
+    await user.click(removeButtonFor('BYM105 · Matematik I'))
+    await user.click(screen.getByRole('button', { name: 'Evet, çıkar' }))
+    expect(screen.getByRole('button', { name: 'Çıkarılıyor…' })).toBeDisabled()
+  })
+
+  it('404 (ders zaten yok) → listeden kaldırılır, bilgi mesajı', async () => {
+    removeCourse.mockRejectedValueOnce(new ApiError(404, null, { hadToken: true }))
+    await openProfile(TWO_COURSES)
+    const user = userEvent.setup()
+    await user.click(removeButtonFor('BYM222 · Görüntü İşleme'))
+    await user.click(screen.getByRole('button', { name: 'Evet, çıkar' }))
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'BYM222 · Görüntü İşleme zaten profilinde değildi.',
+    )
+    expect(courseLabels()).toEqual(['BYM105 · Matematik I'])
+  })
+
+  it.each([
+    [422, 'Geçersiz ders. Sayfayı yenileyip tekrar dene.'],
+    [500, 'Sunucuda bir hata oluştu. Lütfen daha sonra tekrar dene.'],
+  ])('%i → hata mesajı, ders listede kalır', async (status, message) => {
+    removeCourse.mockRejectedValueOnce(new ApiError(status, null, { hadToken: true }))
+    await openProfile(TWO_COURSES)
+    const user = userEvent.setup()
+    await user.click(removeButtonFor('BYM105 · Matematik I'))
+    await user.click(screen.getByRole('button', { name: 'Evet, çıkar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(courseLabels()).toHaveLength(2)
+  })
+
+  it('son ders çıkarılınca "henüz ders eklemedin" görünür', async () => {
+    removeCourse.mockResolvedValueOnce(null)
+    await openProfile()
+    const user = userEvent.setup()
+    await user.click(removeButtonFor('BYM105 · Matematik I'))
+    await user.click(screen.getByRole('button', { name: 'Evet, çıkar' }))
+    expect(
+      await screen.findByText('Henüz ders eklemedin. Aşağıdan ilk dersini ekle.'),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('MentorProfile: harf notu', () => {
+  it('derslerin harf notu rozet olarak görünür; notu olmayanda rozet yok', async () => {
+    await openProfile({
+      ...PROFILE,
+      courses: [
+        { id: 1, code: 'BYM105', name: 'Matematik I', letter_grade: 'BA' },
+        { id: 6, code: 'BYM222', name: 'Görüntü İşleme', letter_grade: null },
+      ],
+    })
+    const [withGrade, withoutGrade] = screen.getAllByRole('listitem')
+    expect(within(withGrade).getByText('Not: BA')).toBeInTheDocument()
+    expect(within(withoutGrade).queryByText(/Not:/)).not.toBeInTheDocument()
+  })
+
+  it('not listesi: "Not girmeden ekle" + sözleşmedeki 5 not', async () => {
+    await openProfile()
+    const options = within(gradeSelect())
+      .getAllByRole('option')
+      .map((option) => option.textContent)
+    expect(options).toEqual(['Not girmeden ekle', 'AA', 'BA', 'BB', 'CB', 'CC'])
+  })
+
+  it('notla eklenen ders notuyla listeye girer, not seçimi sıfırlanır', async () => {
+    addCourse.mockResolvedValueOnce({ id: 10, mentor_id: 1, course_id: 6, letter_grade: 'CB' })
+    await openProfile()
+    const user = userEvent.setup()
+    await user.selectOptions(courseSelect(), '6')
+    await user.selectOptions(gradeSelect(), 'CB')
+    await user.click(addButton())
+    await screen.findByText('BYM222 · Görüntü İşleme profiline eklendi.')
+    expect(addCourse).toHaveBeenCalledWith(6, 'CB')
+    expect(within(screen.getAllByRole('listitem')[1]).getByText('Not: CB')).toBeInTheDocument()
+    expect(gradeSelect()).toHaveValue('')
+  })
+
+  it('422 (geçersiz not) → not için Türkçe mesaj', async () => {
+    addCourse.mockRejectedValueOnce(
+      new ApiError(422, [{ loc: ['body', 'letter_grade'], msg: "Input should be 'AA'..." }]),
+    )
+    await openProfile()
+    const user = userEvent.setup()
+    await user.selectOptions(courseSelect(), '6')
+    await user.selectOptions(gradeSelect(), 'AA')
+    await user.click(addButton())
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Geçersiz harf notu. Listeden bir not seç.',
+    )
+  })
+
+  it('tüm dersler ekliyse not seçimi de kapanır', async () => {
+    await openProfile({
+      ...PROFILE,
+      courses: COURSES.map(({ id, code, name }) => ({ id, code, name })),
+    })
+    expect(gradeSelect()).toBeDisabled()
   })
 })
