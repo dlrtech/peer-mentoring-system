@@ -44,13 +44,19 @@ class UserSummary(BaseModel):
     full_name: str
 
 
+class MentorSummary(UserSummary):
+    # id kullanıcı kimliğidir (users.id); mentor_id ise arama ve boş slot uç noktalarındaki
+    # mentör profili kimliğidir (mentor_profiles.id). "Bu mentörden yeni randevu al" için gerekir.
+    mentor_id: int | None
+
+
 class AppointmentResponse(BaseModel):
     id: int
     status: AppointmentStatus
     request_note: str | None
     slot: SlotSummary
     course: CourseSummary
-    mentor: UserSummary
+    mentor: MentorSummary
     mentee: UserSummary
     my_role: Literal["mentor", "mentee"]
     allowed_actions: list[AppointmentAction]
