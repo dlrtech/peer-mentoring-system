@@ -7,6 +7,8 @@ import os
 
 os.environ.setdefault("DATABASE_URL", "sqlite://")
 
+from datetime import datetime, timedelta, timezone
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -16,6 +18,8 @@ from sqlalchemy.pool import StaticPool
 from app.database import Base, get_db
 from app.main import app
 from app.models import Course, MentorCourse, MentorProfile, User
+from app.models.appointment import Appointment
+from app.models.mentor_availability_slot import MentorAvailabilitySlot
 from app.security.token import create_access_token
 
 
@@ -137,9 +141,24 @@ def test_case_insensitive_including_turkish_i(client, data, course_name):
 def test_like_wildcards_are_literal(client, data, course_name):
     assert search(client, data["mehmet"], course_name).json() == []
 
+def test_search_response_does_not_include_letter_grade(client, session_factory, data):
+    db = session_factory()
+    mentor_course = db.query(MentorCourse).filter_by(mentor_id=data["ayse_profile"]).first()
+    mentor_course.letter_grade = "AA"
+    db.commit()
+    db.close()
 
-# Sınır değer analizi (Faz 4): geçersiz sınırlar (0 ve 101 karakter) yukarıda 422 ile test ediliyor;
-# burada geçerli aralığın iki ucu (1 ve 100 karakter) kabul ediliyor mu kontrol edilir.
+    response = search(client, data["mehmet"], "matematik")
+
+    assert response.status_code == 200
+    result = response.json()[0]
+    assert set(result) == {"mentor_id", "full_name", "department", "bio", "courses"}
+    for course in result["courses"]:
+        assert set(course) == {"id", "code", "name"}
+        assert "letter_grade" not in course
+
+
+# Sınır değer analizi: 1 ve 100 karakterlik aramalar kabul edilmeli.
 def test_one_character_query_is_accepted(client, data):
     response = search(client, data["mehmet"], "m")
     assert response.status_code == 200
@@ -150,3 +169,96 @@ def test_hundred_character_query_is_accepted(client, data):
     response = search(client, data["mehmet"], "m" + "x" * 99)
     assert response.status_code == 200
     assert response.json() == []
+
+
+# --- Saat filtresi (Faz 4, docs/api-contract.md §17) ---------------------------------
+
+TOMORROW_10 = (datetime.now(timezone.utc) + timedelta(days=1)).replace(
+    hour=10, minute=0, second=0, microsecond=0
+)
+
+
+def add_slot(session_factory, mentor_user_id, starts_at, minutes=60, active=True):
+    db = session_factory()
+    slot = MentorAvailabilitySlot(
+        mentor_user_id=mentor_user_id,
+        starts_at=starts_at,
+        ends_at=starts_at + timedelta(minutes=minutes),
+        is_active=active,
+    )
+    db.add(slot)
+    db.commit()
+    slot_id = slot.id
+    db.close()
+    return slot_id
+
+
+def window(start_offset_minutes=-60, end_offset_minutes=180):
+    return {
+        "available_from": (TOMORROW_10 + timedelta(minutes=start_offset_minutes)).isoformat(),
+        "available_to": (TOMORROW_10 + timedelta(minutes=end_offset_minutes)).isoformat(),
+    }
+
+
+def search_in_window(client, user_id, params):
+    headers = {"Authorization": f"Bearer {create_access_token(user_id)}"}
+    return client.get(
+        "/mentors/search", params={"course_name": "matematik", **params}, headers=headers
+    )
+
+
+def test_time_filter_returns_mentor_with_free_slot_in_window(client, session_factory, data):
+    add_slot(session_factory, data["ayse"], TOMORROW_10)  # 10:00-11:00, aralık 09:00-13:00
+    response = search_in_window(client, data["mehmet"], window())
+    assert response.status_code == 200
+    assert [r["full_name"] for r in response.json()] == ["Ayşe Test"]
+
+
+def test_time_filter_requires_slot_fully_inside_window(client, session_factory, data):
+    add_slot(session_factory, data["ayse"], TOMORROW_10)  # 10:00-11:00
+    # Aralık 10:30-13:00: slot kısmen dışarıda kaldığı için eşleşmez.
+    assert search_in_window(client, data["mehmet"], window(30, 180)).json() == []
+
+
+def test_time_filter_ignores_taken_inactive_and_past_slots(client, session_factory, data):
+    taken = add_slot(session_factory, data["ayse"], TOMORROW_10)
+    add_slot(session_factory, data["ayse"], TOMORROW_10 + timedelta(hours=1), active=False)
+    db = session_factory()
+    db.add(Appointment(slot_id=taken, mentee_user_id=data["mehmet"], course_id=1, status="pending"))
+    db.commit()
+    db.close()
+    assert search_in_window(client, data["mehmet"], window()).json() == []
+
+    past = datetime.now(timezone.utc) - timedelta(hours=2)
+    add_slot(session_factory, data["ayse"], past)
+    params = {
+        "available_from": (past - timedelta(hours=1)).isoformat(),
+        "available_to": (past + timedelta(hours=2)).isoformat(),
+    }
+    assert search_in_window(client, data["mehmet"], params).json() == []
+
+
+def test_time_filter_slot_reopens_after_rejection(client, session_factory, data):
+    slot = add_slot(session_factory, data["ayse"], TOMORROW_10)
+    db = session_factory()
+    db.add(Appointment(slot_id=slot, mentee_user_id=data["mehmet"], course_id=1, status="rejected"))
+    db.commit()
+    db.close()
+    assert [r["full_name"] for r in search_in_window(client, data["mehmet"], window()).json()] == ["Ayşe Test"]
+
+
+def test_without_time_filter_search_is_unchanged(client, session_factory, data):
+    # Hiç slotu olmayan mentör, filtre verilmeyince Faz 3'teki gibi listelenir.
+    headers = {"Authorization": f"Bearer {create_access_token(data['mehmet'])}"}
+    response = client.get("/mentors/search", params={"course_name": "matematik"}, headers=headers)
+    assert [r["full_name"] for r in response.json()] == ["Ayşe Test"]
+
+
+@pytest.mark.parametrize("params", [
+    {"available_from": "2030-01-10T09:00:00+03:00"},                                   # yalnız biri
+    {"available_to": "2030-01-10T18:00:00+03:00"},                                     # yalnız diğeri
+    {"available_from": "2030-01-10T09:00:00", "available_to": "2030-01-10T18:00:00"},   # saat dilimi yok
+    {"available_from": "2030-01-10T18:00:00Z", "available_to": "2030-01-10T09:00:00Z"}, # ters aralık
+])
+def test_time_filter_invalid_params_return_422(client, data, params):
+    assert search_in_window(client, data["mehmet"], params).status_code == 422
