@@ -48,6 +48,9 @@
   --space-8: 32px;
 
   /* Köşe hiyerarşisi: küçük öğe < düğme/alan < kart < hap */
+  /* Menü ve sayfa içeriği aynı genişlikte; kenarlar hizalı. */
+  --page-width: 1120px;
+
   --radius-sm: 6px;
   --radius: 10px;
   --radius-card: 16px;
@@ -56,7 +59,7 @@
   /* Gölge yalnız sayfanın üstünde yüzen öğelerde (açılır menü, yapışkan menü) */
   --shadow-float: 0 12px 32px -8px rgb(27 25 52 / 0.18), 0 2px 6px rgb(27 25 52 / 0.06);
 
-  --font-display: 'Bricolage Grotesque', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --text-sm: 0.875rem;
   --text-lg: 1.125rem;
@@ -167,7 +170,7 @@ a:hover {
 }
 
 .container {
-  max-width: 960px;
+  max-width: var(--page-width);
   margin: 0 auto;
   padding: var(--space-8) var(--space-4);
 }
@@ -189,6 +192,13 @@ a:hover {
   flex-direction: column;
   gap: var(--space-1);
   margin-bottom: var(--space-4);
+  /* Sayfa geniş olsa da form alanı okunabilir genişlikte kalır. */
+  max-width: 640px;
+}
+
+/* Kart içi düz metin satırları ~75 karakteri geçmesin. */
+.card > p {
+  max-width: 75ch;
 }
 
 .field label {
@@ -338,7 +348,7 @@ a.btn-primary:hover {
 
 /* Giriş / kayıt: solda açık indigo panel (iki daire + maddeler), sağda form. */
 .auth-layout {
-  max-width: 1040px;
+  max-width: var(--page-width);
   margin: 0 auto;
   padding: var(--space-8) var(--space-4);
   display: grid;
@@ -545,7 +555,7 @@ a.btn-primary:hover {
 /* --- Ana sayfa: tanıtım (Berat) --- */
 
 .landing {
-  max-width: 1120px;
+  max-width: var(--page-width);
   margin: 0 auto;
   padding: var(--space-8) var(--space-4) 64px;
 }
@@ -905,7 +915,7 @@ a.btn-primary:hover {
 
 .navbar-inner {
   position: relative;
-  max-width: 1120px;
+  max-width: var(--page-width);
   margin: 0 auto;
   min-height: 64px;
   padding: var(--space-2) var(--space-4);
@@ -1573,6 +1583,7 @@ a.btn-primary:hover {
 
 .search-field {
   margin-bottom: 0;
+  max-width: none;
 }
 
 .search-row {
