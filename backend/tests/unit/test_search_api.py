@@ -137,9 +137,24 @@ def test_case_insensitive_including_turkish_i(client, data, course_name):
 def test_like_wildcards_are_literal(client, data, course_name):
     assert search(client, data["mehmet"], course_name).json() == []
 
+def test_search_response_does_not_include_letter_grade(client, session_factory, data):
+    db = session_factory()
+    mentor_course = db.query(MentorCourse).filter_by(mentor_id=data["ayse_profile"]).first()
+    mentor_course.letter_grade = "AA"
+    db.commit()
+    db.close()
 
-# Sınır değer analizi (Faz 4): geçersiz sınırlar (0 ve 101 karakter) yukarıda 422 ile test ediliyor;
-# burada geçerli aralığın iki ucu (1 ve 100 karakter) kabul ediliyor mu kontrol edilir.
+    response = search(client, data["mehmet"], "matematik")
+
+    assert response.status_code == 200
+    result = response.json()[0]
+    assert set(result) == {"mentor_id", "full_name", "department", "bio", "courses"}
+    for course in result["courses"]:
+        assert set(course) == {"id", "code", "name"}
+        assert "letter_grade" not in course
+
+
+# Sınır değer analizi: 1 ve 100 karakterlik aramalar kabul edilmeli.
 def test_one_character_query_is_accepted(client, data):
     response = search(client, data["mehmet"], "m")
     assert response.status_code == 200

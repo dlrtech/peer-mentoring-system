@@ -66,6 +66,8 @@ python -m pytest tests/unit
 
 `tests/integration` canlı PostgreSQL veritabanına bağlanır; önce migration ve seed çalıştırılmış olmalıdır.
 
+Testlerde çıkan `httpx` uyarısı (StarletteDeprecationWarning) FastAPI test aracından gelir, uygulamayı etkilemez.
+
 > `.env` dosyaları ve gerçek parolalar GitHub'a yüklenmez; yalnızca `.env.example` paylaşılır.
 > Her geliştirici kendi yerel PostgreSQL veritabanını kullanır.
 
@@ -75,6 +77,7 @@ python -m pytest tests/unit
 |---|---|
 | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` | Hazır |
 | `GET /courses`, `POST /mentors/profile`, `GET /mentors/profile`, `POST /mentors/courses` | Hazır |
+| `PATCH /mentors/profile`, `DELETE /mentors/courses/{course_id}` | Hazır |
 | `GET /mentors/search` | Hazır |
 
 Doğrulama hatası (422) yanıtlarında gönderilen değer (ör. parola) geri döndürülmez.
@@ -87,6 +90,8 @@ Yeni kayıtlar doğrulanmamış (`is_verified=false`) açılır; kayıt sonrası
 - **Canlıya alırken `EMAIL_BACKEND=smtp` zorunludur.** Console modunda token açık hâliyle log'a düştüğü için log'u okuyan herkes her hesabı doğrulayabilir.
 - Merge sonrası yeni tablo için `alembic upgrade head` çalıştırılmalıdır.
 Bu tablo geliştirme ilerledikçe güncellenir.
+
+Mentör, derse isteğe bağlı harf notu (AA, BA, BB, CB, CC) ekleyebilir. Yeni bir migration gerektirir: `python -m alembic upgrade head`.
 
 ## Klasör yapısı
 
