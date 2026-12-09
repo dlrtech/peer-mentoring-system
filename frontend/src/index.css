@@ -274,6 +274,94 @@ a.btn-primary:hover {
   font-size: 0.875rem;
 }
 
+/* Giriş / kayıt: solda açık indigo panel (iki daire + maddeler), sağda form. */
+.auth-layout {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-4);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+  gap: var(--space-8);
+  align-items: start;
+}
+
+.auth-aside {
+  position: sticky;
+  top: 96px;
+  padding: var(--space-8);
+  border-radius: var(--radius-card);
+  background: var(--color-primary-soft);
+}
+
+.auth-aside-title {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  max-width: 16ch;
+  margin: var(--space-6) 0 var(--space-4);
+}
+
+.auth-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+  max-width: 40ch;
+}
+
+/* Madde imi: görseldeki iki dairenin küçük kopyası */
+.auth-points li {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: var(--space-3);
+}
+
+.auth-points li::before {
+  content: '';
+  width: 20px;
+  height: 12px;
+  margin-top: 6px;
+  background:
+    radial-gradient(circle at 6px 6px, var(--color-primary) 5.5px, transparent 6px),
+    radial-gradient(circle at 14px 6px, var(--color-accent) 5.5px, transparent 6px);
+}
+
+.venn.venn-small {
+  max-width: 340px;
+  justify-self: start;
+  margin: 0;
+}
+
+.venn-small .venn-circle.venn-circle {
+  font-size: 1rem;
+}
+
+.venn-small .venn-teach.venn-teach {
+  padding-right: 9%;
+}
+
+.venn-small .venn-overlap.venn-overlap {
+  font-size: 0.875rem;
+}
+
+.auth-card h1 {
+  font-size: var(--text-xl);
+}
+
+@media (max-width: 879px) {
+  .auth-layout {
+    grid-template-columns: minmax(0, 480px);
+    justify-content: center;
+  }
+
+  .auth-aside {
+    display: none;
+  }
+}
+
 .form-footer {
   margin: var(--space-6) 0 0;
   text-align: center;
@@ -999,6 +1087,25 @@ a.btn-primary:hover {
 @media (max-width: 420px) {
   .navbar-inner > .badge-warning {
     display: none;
+  }
+
+  /* Misafir menüsü (marka + Giriş yap + Kayıt ol) 375 px'e sığsın. */
+  .navbar-inner {
+    gap: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+
+  .navbar-brand {
+    font-size: 1.0625rem;
+  }
+
+  .navbar-mark {
+    width: 26px;
+    height: 26px;
+  }
+
+  .navbar-guest .navbar-link {
+    padding-inline: var(--space-2);
   }
 }
 

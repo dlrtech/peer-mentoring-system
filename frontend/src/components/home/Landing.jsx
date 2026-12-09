@@ -3,6 +3,7 @@
 // Altında iki yol adım adım anlatılır; adımlar gerçekten sıralı olduğu için numaralıdır.
 
 import { Link } from 'react-router-dom'
+import PeerVenn from '../PeerVenn.jsx'
 
 const PATHS = [
   {
@@ -24,23 +25,6 @@ const PATHS = [
     ],
   },
 ]
-
-// Kesişim rengi CSS'te mix-blend-mode ile oluşur (indigo × safran = koyu mürdüm).
-function PeerVenn() {
-  return (
-    <figure className="venn" role="img" aria-label="Ders al ve Ders ver tek hesapta birleşir">
-      <span className="venn-circle venn-learn" aria-hidden="true">
-        <span>Ders al</span>
-      </span>
-      <span className="venn-circle venn-teach" aria-hidden="true">
-        <span>Ders ver</span>
-      </span>
-      <span className="venn-overlap" aria-hidden="true">
-        Tek hesap
-      </span>
-    </figure>
-  )
-}
 
 export default function Landing() {
   return (
