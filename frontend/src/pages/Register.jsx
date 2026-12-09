@@ -117,8 +117,9 @@ export default function Register() {
         <section className="card" aria-labelledby="register-done">
           <h1 id="register-done">Kaydın alındı</h1>
           <div className="alert alert-info" role="status">
-            <strong>Hesabın henüz doğrulanmadı.</strong> Giriş yapabilirsin; mentor profili ve arama
-            gibi işlemler hesabın doğrulandıktan sonra açılır.
+            <strong>Hesabın henüz doğrulanmadı.</strong> E-posta adresine bir doğrulama bağlantısı
+            gönderdik. Bağlantıya tıklayınca mentor profili ve arama gibi işlemler açılır. Bu arada
+            giriş yapabilirsin.
           </div>
           <p className="text-muted">
             {createdUser.full_name}, {createdUser.email} adresiyle kaydoldun.

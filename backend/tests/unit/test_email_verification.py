@@ -139,7 +139,7 @@ def test_token_cannot_be_reused(client, outbox):
     second = client.post("/auth/verify-email", json={"token": token})
 
     assert second.status_code == 400
-    assert second.json() == {"detail": "Invalid or expired verification token"}
+    assert second.json() == {"detail": "Doğrulama bağlantısı geçersiz veya süresi dolmuş."}
 
 
 def test_unknown_token_returns_400(client, outbox):
@@ -240,3 +240,23 @@ def test_resend_for_verified_user_returns_409(client, outbox):
 
     assert response.status_code == 409
     assert len(outbox) == 1
+
+
+@pytest.mark.parametrize("length, expected", [(19, 422), (20, 400), (128, 400), (129, 422)])
+def test_verify_email_token_length_boundaries(client, length, expected):
+    response = client.post("/auth/verify-email", json={"token": "x" * length})
+
+    assert response.status_code == expected
+
+
+def test_resend_without_previous_email_is_allowed(client, outbox, session_factory):
+    headers = register_and_login(client)
+    with session_factory() as db:
+        for row in db.scalars(select(EmailVerificationToken)):
+            db.delete(row)
+        db.commit()
+
+    response = client.post("/auth/resend-verification", headers=headers)
+
+    assert response.status_code == 200
+    assert len(outbox) == 2
