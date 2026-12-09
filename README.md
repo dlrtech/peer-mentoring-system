@@ -22,7 +22,7 @@ tarayıcıda çalışan tek bir web uygulaması. Yazılım Kalite dersi proje ç
 
 ## Hızlı başlangıç
 
-Önkoşullar: Python 3.12, Node.js 20.19+ (veya 22.12+), PostgreSQL.
+Önkoşullar: Python 3.12, Node.js 22.22.2+ (veya 24.15+ / 26+), PostgreSQL.
 
 Ayrıntılar için: [backend/README.md](backend/README.md) ve [frontend/README.md](frontend/README.md).
 

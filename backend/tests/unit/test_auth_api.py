@@ -125,7 +125,7 @@ def test_register_duplicate_email_returns_409(client):
     response = register(client)
 
     assert response.status_code == 409
-    assert response.json() == {"detail": "Email already registered"}
+    assert response.json() == {"detail": "Bu e-posta adresi zaten kayıtlı."}
 
 
 def test_register_duplicate_email_ignores_case(client):
@@ -214,7 +214,7 @@ def test_login_wrong_password_returns_401(client):
     response = login(client, password="YanlisParola999")
 
     assert response.status_code == 401
-    assert response.json() == {"detail": "Incorrect email or password"}
+    assert response.json() == {"detail": "E-posta veya parola hatalı."}
     assert response.headers["www-authenticate"] == "Bearer"
 
 
@@ -330,3 +330,19 @@ def test_me_for_deleted_user_returns_401(client, session_factory):
     response = client.get("/auth/me", headers=auth_header(token))
 
     assert response.status_code == 401
+
+
+# --- Geçerli sınır değerleri ---
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"password": "x" * 8},
+        {"password": "x" * 128},
+        {"full_name": "Al"},
+        {"full_name": "x" * 100},
+    ],
+)
+def test_register_boundary_values_are_accepted(client, overrides):
+    assert register(client, **overrides).status_code == 201
