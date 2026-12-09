@@ -1,10 +1,9 @@
-// Randevu talebinin özeti (UC-4, sorumlu: Berat). 2. adımda ("Kontrol et") ve gönderimden sonra
-// aynı biçimde gösterilir. Kullanıcı notu düz metin olarak basılır (React kaçışlar, XSS yok).
+// Randevu talebinin özeti (UC-4, sorumlu: Berat). 2. adımda ("Kontrol et") gösterilir. Kullanıcı notu düz metin olarak basılır (React kaçışlar, XSS yok).
 
 import { courseLabel } from '../../services/mentorApi.js'
 import { formatDay, formatTimeRange } from '../../utils/dateTime.js'
 
-export default function RequestSummary({ mentorName, course, slot, note, status }) {
+export default function RequestSummary({ mentorName, course, slot, note }) {
   return (
     <dl className="request-summary">
       <dt>Mentör</dt>
@@ -17,12 +16,6 @@ export default function RequestSummary({ mentorName, course, slot, note, status 
       <dd>{formatTimeRange(slot.starts_at, slot.ends_at)}</dd>
       <dt>Not</dt>
       <dd>{note?.trim() ? note.trim() : <span className="text-muted">Not eklenmedi</span>}</dd>
-      {status && (
-        <>
-          <dt>Durum</dt>
-          <dd>{status}</dd>
-        </>
-      )}
     </dl>
   )
 }

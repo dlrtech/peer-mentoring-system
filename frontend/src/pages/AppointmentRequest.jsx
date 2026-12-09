@@ -1,5 +1,5 @@
 // UC-4 Randevu talebi sayfası (sorumlu: Berat). Rota: /mentors/:mentorId/randevu-talebi
-// Akış (ekran-akisi-uc4.md): Adım 1 "Seç" → Adım 2 "Kontrol et ve gönder" → gönderildi.
+// Akış (ekran-akisi-uc4.md): Adım 1 "Seç" → Adım 2 "Kontrol et ve gönder" → Randevularım (T10).
 //
 // Mentör bilgisi arama kartından (MentorCard) rota durumuyla gelir; başka bir mentörün
 // profilini getiren uç nokta henüz yok. Sayfa yenilenirse kullanıcı aramaya yönlendirilir.
@@ -9,7 +9,7 @@
 // döner, saat listesi yenilenir (A3/A4).
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import RequestSummary from '../components/appointment/RequestSummary.jsx'
 import SlotPicker from '../components/appointment/SlotPicker.jsx'
 import {
@@ -18,7 +18,6 @@ import {
   getAvailableSlots,
   listAppointments,
   REQUEST_NOTE_MAX_LENGTH,
-  statusLabel,
 } from '../services/appointmentApi.js'
 import { courseLabel } from '../services/mentorApi.js'
 
@@ -269,32 +268,9 @@ function ReviewStep({ mentor, course, slot, form, onEdit, onCreated, onConflict 
   )
 }
 
-function DoneStep({ appointment }) {
-  return (
-    <>
-      <div className="alert alert-success" role="status">
-        Talebin gönderildi. Mentör onayladığında bildirim alacaksın.
-      </div>
-      <RequestSummary
-        mentorName={appointment.mentor.full_name}
-        course={appointment.course}
-        slot={appointment.slot}
-        note={appointment.request_note}
-        status={statusLabel(appointment.status)}
-      />
-      <div className="booking-actions">
-        <Link to="/mentor/search" className="btn btn-secondary">
-          Başka mentör ara
-        </Link>
-      </div>
-    </>
-  )
-}
-
 const STEP_TITLES = {
   select: 'Adım 1 / 2 · Ders ve saat seç',
   review: 'Adım 2 / 2 · Kontrol et ve gönder',
-  done: 'Talep gönderildi',
 }
 
 function RequestFlow({ mentor }) {
@@ -306,7 +282,7 @@ function RequestFlow({ mentor }) {
   }))
   const [step, setStep] = useState('select')
   const [notice, setNotice] = useState('')
-  const [created, setCreated] = useState(null)
+  const navigate = useNavigate()
   const headingRef = useFocusOnChange(`${step}:${notice}`)
 
   const course = mentor.courses.find((item) => String(item.id) === String(form.courseId))
@@ -319,9 +295,9 @@ function RequestFlow({ mentor }) {
     setStep('select')
   }
 
+  // T10: başarıdan sonra Randevularım'a gidilir; orada bildirim ve vurgulu kart gösterilir.
   function handleCreated(appointment) {
-    setCreated(appointment)
-    setStep('done')
+    navigate('/randevularim', { state: { createdId: appointment.id } })
   }
 
   return (
@@ -354,7 +330,6 @@ function RequestFlow({ mentor }) {
             onConflict={handleConflict}
           />
         )}
-        {step === 'done' && <DoneStep appointment={created} />}
       </section>
       <MentorAside mentor={mentor} showHint={step === 'select'} />
     </div>

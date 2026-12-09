@@ -3,7 +3,7 @@
 
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../services/api.js'
 import * as appointmentApi from '../services/appointmentApi.js'
@@ -46,11 +46,18 @@ const CREATED = {
   allowed_actions: ['cancel', 'message'],
 }
 
+// Yönlendirmeyi doğrulamak için Randevularım yerine basit bir sayfa: taşınan kimliği yazar.
+function MyAppointmentsProbe() {
+  const { state } = useLocation()
+  return <p>Randevularım sayfası (yeni: {state?.createdId})</p>
+}
+
 function renderPage({ mentor = MENTOR, path = '/mentors/2/randevu-talebi' } = {}) {
   return render(
     <MemoryRouter initialEntries={[{ pathname: path, state: mentor ? { mentor } : null }]}>
       <Routes>
         <Route path="/mentors/:mentorId/randevu-talebi" element={<AppointmentRequest />} />
+        <Route path="/randevularim" element={<MyAppointmentsProbe />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -223,7 +230,7 @@ describe('Adım 2 ve gönderim', () => {
     expect(screen.getByLabelText(/Mentöre not/)).toHaveValue('Türev')
   })
 
-  it('talebi sözleşmedeki verilerle gönderir ve "Onay Bekliyor" sonucunu gösterir', async () => {
+  it("talebi sözleşmedeki verilerle gönderir ve yeni randevuyla Randevularım'a yönlendirir (T10)", async () => {
     const user = userEvent.setup()
     renderPage()
     await goToReview(user)
@@ -234,9 +241,7 @@ describe('Adım 2 ve gönderim', () => {
       courseId: 1,
       requestNote: 'Türev',
     })
-    expect(await screen.findByText(/Talebin gönderildi/)).toBeInTheDocument()
-    expect(screen.getByText('Onay Bekliyor')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Talep gönderildi' })).toHaveFocus()
+    expect(await screen.findByText('Randevularım sayfası (yeni: 15)')).toBeInTheDocument()
   })
 
   it('gönderim sürerken düğme "Gönderiliyor…" olur; çift tıklama ikinci istek atmaz (T6)', async () => {
@@ -252,7 +257,7 @@ describe('Adım 2 ve gönderim', () => {
     expect(appointmentApi.createAppointment).toHaveBeenCalledTimes(1)
 
     finish(CREATED)
-    expect(await screen.findByText(/Talebin gönderildi/)).toBeInTheDocument()
+    expect(await screen.findByText(/Randevularım sayfası/)).toBeInTheDocument()
   })
 
   it('slot dolmuşsa (409) 1. adıma döner, backend mesajını gösterir, saati temizler ve listeyi yeniler (A3)', async () => {
@@ -283,7 +288,7 @@ describe('Adım 2 ve gönderim', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/Sunucuya ulaşılamadı/)
     await user.click(screen.getByRole('button', { name: 'Talebi gönder' }))
-    expect(await screen.findByText(/Talebin gönderildi/)).toBeInTheDocument()
+    expect(await screen.findByText(/Randevularım sayfası/)).toBeInTheDocument()
   })
 
   it('kullanıcı notunu HTML olarak değil düz metin olarak gösterir (XSS)', async () => {

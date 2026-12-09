@@ -38,6 +38,9 @@ export default function Navbar() {
               <li>
                 <NavLink to="/mentor/search">Mentor ara</NavLink>
               </li>
+              <li>
+                <NavLink to="/randevularim">Randevularım</NavLink>
+              </li>
               <li className="navbar-user" aria-label="Giriş yapan kullanıcı">
                 {user.full_name || user.email}
               </li>

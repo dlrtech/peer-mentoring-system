@@ -6,6 +6,7 @@ import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
 import MentorProfile from './pages/MentorProfile.jsx'
 import MentorSearch from './pages/MentorSearch.jsx'
+import MyAppointments from './pages/MyAppointments.jsx'
 import Register from './pages/Register.jsx'
 import VerifyEmail from './pages/VerifyEmail.jsx'
 
@@ -47,6 +48,7 @@ export default function App() {
             <Route path="/mentor/search" element={<MentorSearch />} />
             {/* UC-4 randevu talebi (Berat) */}
             <Route path="/mentors/:mentorId/randevu-talebi" element={<AppointmentRequest />} />
+            <Route path="/randevularim" element={<MyAppointments />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>
