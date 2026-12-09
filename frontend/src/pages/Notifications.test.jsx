@@ -198,6 +198,16 @@ describe('Notifications: liste', () => {
   })
 })
 
+describe('Notifications: randevu talebine bağlantı', () => {
+  it('yalnız randevu talebi bildiriminde "Talebi yanıtla" mentör takvimine gider', async () => {
+    await openList()
+    const links = within(list()).getAllByRole('link', { name: 'Talebi yanıtla' })
+    expect(links).toHaveLength(1)
+    expect(links[0]).toHaveAttribute('href', '/mentor/randevular')
+    expect(rows()[0]).toContainElement(links[0])
+  })
+})
+
 describe('Notifications: tek bildirimi okundu işaretleme', () => {
   const markButton = (message) =>
     screen.getByRole('button', { name: `Okundu işaretle: ${message}` })

@@ -43,6 +43,9 @@ export default function Navbar() {
                 <NavLink to="/mentor/search">Mentor ara</NavLink>
               </li>
               <li>
+                <NavLink to="/mentor/randevular">Mentör takvimi</NavLink>
+              </li>
+              <li>
                 <NavLink to="/notifications">
                   Bildirimler
                   {badge && (

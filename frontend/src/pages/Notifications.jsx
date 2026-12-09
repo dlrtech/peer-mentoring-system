@@ -4,6 +4,7 @@
 // - Menüdeki sayaç UnreadCountContext üzerinden aynı anda güncellenir.
 
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useUnreadCount } from '../notifications/UnreadCountContext.jsx'
 import { fullDateTime, relativeTime, typeLabel } from '../services/notificationFormat.js'
 import { listNotifications, markAllRead, markRead, PAGE_SIZE } from '../services/notificationApi.js'
@@ -65,6 +66,11 @@ function NotificationItem({ item, pending, focus, onMarkRead }) {
           {!item.is_read && <span className="visually-hidden">Okunmadı: </span>}
           {item.message}
         </p>
+        {item.type === 'appointment_requested' && (
+          <Link to="/mentor/randevular" className="notification-link">
+            Talebi yanıtla
+          </Link>
+        )}
       </div>
       {!item.is_read && (
         <button
