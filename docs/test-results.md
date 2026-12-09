@@ -1,7 +1,5 @@
 # Akran Mentörlük Sistemi - Test Sonuçları Raporu
 
-# Akran Mentörlük Sistemi - Test Sonuçları Raporu
-
 **Son Güncelleme:** 9 Aralık 2026  
 **Test Sorumlusu:** Hilal Zeynep Karaca (QA)  
 **Test Edilen Dal:** `feature/hilal-faz4-tests` (`develop` ile senkronize)
@@ -54,6 +52,7 @@ Tarayıcı matrisi: **Chromium, Firefox, WebKit** (3 senaryo × 3 tarayıcı = 9
 | **Backend Birim & Entegrasyon (PR #17 sonrası)** | E-posta doğrulama dahil çekirdek API ve model testleri | `pytest` | ✅ **98 / 98 Passed** |
 | **Güvenlik Testleri İncelemesi (PR #23 — `F3-03`, `T17`, `T18`)** | JWT manipülasyonu (`alg: none`, süresi dolmuş/bozuk token, silinmiş kullanıcı) ve SQL Injection senaryoları | `python -m pytest` | ✅ **44 / 44 Passed (Onaylandı)** |
 | **Güncel `develop` Backend Paketi (PR #20–#26 sonrası)** | E-posta doğrulama (`T01`, `T02`), profil güncelleme, harf notu, CORS ve arama API (`T04`) testleri | `python -m pytest` | ✅ **159 / 159 Passed** |
+| **Faz 4 Final Backend Paketi (PR #33, #35, #36, #37 + QA Testleri sonrası)** | Uygunluk takvimi, randevu motoru, bildirim API'si, arama saat filtresi ve QA sınır/güvenlik testleri (300 birim + 25 PostgreSQL entegrasyon) | `python -m pytest` | ✅ **325 / 325 Passed** |
 | **Playwright Uçtan Uca (E2E) Paketi** | Arayüz akış ve duman (smoke) testleri | `npx playwright test` | ✅ **9 / 9 Passed** |
 
 ### 2. Canlı API & PostgreSQL Entegrasyon Doğrulaması (PR #17)
@@ -74,11 +73,12 @@ Tarayıcı matrisi: **Chromium, Firefox, WebKit** (3 senaryo × 3 tarayıcı = 9
 | **T-23** | Daha önce kullanılmış doğrulama bağlantısının tekrar açılması | *"Doğrulama bağlantısı geçersiz veya süresi dolmuş"* uyarı ekranı gösterilir | ✅ **Geçti** |
 | **Regresyon-1** | Faz 4 öncesi açılan `test.mentee@example.com` ve `test.mentor@example.com` ile giriş | Migration sonrası eski hesaplar sorunsuz giriş yapar | ✅ **Geçti** |
 | **Regresyon-2 (`T04`)** | `test.mentee@example.com` hesabıyla mentör arama ekranında ders arama (`veri`) | Yeni doğrulanan mentör profili ve eklenen dersler arama sonuçlarında listelenir | ✅ **Geçti** |
+
 ### 4. Randevu Motoru Genişletilmiş QA Testleri (`pytest`)
 
-PR #35 (`GET /mentors/{mentor_id}/available-slots`, `POST /appointments`, `GET /appointments`, `PATCH /appointments/{id}/{approve|reject|cancel|complete}`) üzerine eklenen genişletilmiş sınır, güvenlik ve durum makinesi test sonuçlarıdır.
+PR #33, #35, #36 ve #37 (`GET /mentors/{mentor_id}/available-slots`, `POST /appointments`, `GET /appointments`, `PATCH /appointments/{id}/{approve|reject|cancel|complete}`, bildirimler ve arama saat filtresi) üzerine eklenen genişletilmiş sınır, güvenlik ve durum makinesi test sonuçlarıdır.
 
-- **Toplam Backend Test Sonucu:** **230 / 230 Passed** (`9.93s`)
+- **Toplam Backend Test Sonucu:** **325 / 325 Passed** (`19.39s` — 300 birim + 25 PostgreSQL entegrasyon testi)
 - **Yeni Eklenen QA Test Dosyası:** `backend/tests/unit/test_appointments_qa_extended.py` (**19 senaryo**)
 
 | Test Grubu / Fonksiyon | Doğrulanan Senaryo ve Beklenen Davranış | Senaryo Sayısı | Sonuç |

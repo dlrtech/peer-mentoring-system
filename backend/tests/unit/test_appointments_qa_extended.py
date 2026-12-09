@@ -199,18 +199,22 @@ def test_allowed_actions_matrix_for_mentor_and_mentee(client, world):
     created = _request(client, world["mehmet"], world["slot_10"], world["mat"]).json()
     appt_id = created["id"]
 
-    # Pending: mentee cancel + message yapabilir; mentör approve + reject + message yapabilir
-    assert set(created["allowed_actions"]) == {"cancel", "message"}
+    # Pending: mentee cancel yapabilir; mentör approve + reject yapabilir
+    assert set(created["allowed_actions"]) == {"cancel"}
     mentor_view = client.get(f"/appointments/{appt_id}", headers=_auth(world["ayse"])).json()
-    assert set(mentor_view["allowed_actions"]) == {"approve", "reject", "message"}
+    assert set(mentor_view["allowed_actions"]) == {"approve", "reject"}
 
-    # Approved: başlangıçtan önce her iki taraf da cancel ve message yapabilir
-    approved = _act(client, world["ayse"], appt_id, "approve").json()
-    assert set(approved["allowed_actions"]) == {"cancel", "message"}
+    # Approved (gelecek slot): henüz saati gelmediği için her iki taraf için yalnızca cancel açık
+    approved = client.patch(f"/appointments/{appt_id}/approve", headers=_auth(world["ayse"])).json()
+    assert set(approved["allowed_actions"]) == {"cancel"}
+    mentee_approved = client.get(f"/appointments/{appt_id}", headers=_auth(world["mehmet"])).json()
+    assert set(mentee_approved["allowed_actions"]) == {"cancel"}
 
-    # Cancelled: terminal durumda hiçbir aksiyon kalmamalı
-    cancelled = _act(client, world["mehmet"], appt_id, "cancel").json()
+    # Cancelled: terminal durum, hiçbir aksiyon kalmamalı
+    cancelled = client.patch(f"/appointments/{appt_id}/cancel", headers=_auth(world["mehmet"])).json()
     assert cancelled["allowed_actions"] == []
+
+
 
 
 
