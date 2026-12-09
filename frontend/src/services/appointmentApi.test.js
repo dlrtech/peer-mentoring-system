@@ -1,0 +1,266 @@
+// appointmentApi.js testleri (sorumlu: Berat).
+// 1) Gerçek API: istekler sözleşmedeki adres, yöntem ve gövdeyle mi gidiyor? (sahte fetch)
+// 2) Örnek veri modu: ekranlar backend olmadan denenirken kurallar sözleşmeyle uyumlu mu?
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from './api.js'
+import {
+  appointmentErrorMessage,
+  cancelAppointment,
+  createAppointment,
+  getAvailableSlots,
+  listAppointments,
+  statusLabel,
+  visibleActions,
+} from './appointmentApi.js'
+
+const API_URL = 'http://api.test' // vite.config.js → test.env.VITE_API_URL
+
+function mockFetch(status, body) {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status }))
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+const sentRequest = (fetchMock) => {
+  const [url, options] = fetchMock.mock.calls[0]
+  return { url, method: options.method, body: options.body && JSON.parse(options.body) }
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('gerçek API istekleri', () => {
+  it('boş saatleri mentör profili kimliğiyle ister', async () => {
+    const fetchMock = mockFetch(200, [])
+    await getAvailableSlots(7)
+    expect(sentRequest(fetchMock)).toMatchObject({
+      url: `${API_URL}/mentors/7/available-slots`,
+      method: 'GET',
+    })
+  })
+
+  it('talebi sözleşmedeki alan adlarıyla gönderir, notu kırpar', async () => {
+    const fetchMock = mockFetch(201, { id: 1 })
+    await createAppointment({ slotId: 3, courseId: 5, requestNote: '  Türev  ' })
+    expect(sentRequest(fetchMock)).toEqual({
+      url: `${API_URL}/appointments`,
+      method: 'POST',
+      body: { slot_id: 3, course_id: 5, request_note: 'Türev' },
+    })
+  })
+
+  it('boş notu hiç göndermez', async () => {
+    const fetchMock = mockFetch(201, { id: 1 })
+    await createAppointment({ slotId: 3, courseId: 5, requestNote: '   ' })
+    expect(sentRequest(fetchMock).body).toEqual({ slot_id: 3, course_id: 5 })
+  })
+
+  it('randevu listesini varsayılan parametrelerle ister', async () => {
+    const fetchMock = mockFetch(200, { items: [] })
+    await listAppointments()
+    expect(sentRequest(fetchMock).url).toBe(`${API_URL}/appointments?role=all&limit=20&offset=0`)
+  })
+
+  it('durum filtresini virgülle ayırarak gönderir', async () => {
+    const fetchMock = mockFetch(200, { items: [] })
+    await listAppointments({ role: 'mentee', statuses: ['pending', 'approved'], offset: 20 })
+    expect(sentRequest(fetchMock).url).toBe(
+      `${API_URL}/appointments?role=mentee&limit=20&offset=20&status=pending%2Capproved`,
+    )
+  })
+
+  it('iptali PATCH ile gönderir', async () => {
+    const fetchMock = mockFetch(200, { id: 15, status: 'cancelled' })
+    await cancelAppointment(15)
+    expect(sentRequest(fetchMock)).toMatchObject({
+      url: `${API_URL}/appointments/15/cancel`,
+      method: 'PATCH',
+    })
+  })
+
+  it('backend hatasını Türkçe detail metniyle iletir', async () => {
+    mockFetch(409, { detail: 'Bu uygunluk aralığı dolu.' })
+    await expect(createAppointment({ slotId: 3, courseId: 5 })).rejects.toMatchObject({
+      status: 409,
+      detail: 'Bu uygunluk aralığı dolu.',
+    })
+  })
+})
+
+describe('ekran yardımcıları', () => {
+  it('durumları Türkçe etiketlere çevirir', () => {
+    expect(statusLabel('pending')).toBe('Onay Bekliyor')
+    expect(statusLabel('approved')).toBe('Onaylandı')
+    expect(statusLabel('rejected')).toBe('Reddedildi')
+    expect(statusLabel('cancelled')).toBe('İptal Edildi')
+    expect(statusLabel('completed')).toBe('Tamamlandı')
+    expect(statusLabel('bilinmeyen')).toBe('bilinmeyen')
+  })
+
+  it('hata metni: backend metni varsa onu, yoksa genel mesajı gösterir', () => {
+    const conflict = new ApiError(409, 'Bu uygunluk aralığı dolu.')
+    expect(appointmentErrorMessage(conflict)).toBe('Bu uygunluk aralığı dolu.')
+
+    const validation = new ApiError(422, [{ loc: ['body', 'slot_id'], msg: 'invalid' }])
+    expect(appointmentErrorMessage(validation)).toBe(validation.message)
+
+    const network = new ApiError(0, null)
+    expect(appointmentErrorMessage(network)).toBe(network.message)
+
+    expect(appointmentErrorMessage(new ApiError(409, '   '))).toBe(conflict.message)
+    expect(appointmentErrorMessage(undefined)).toBe('Bir hata oluştu. Lütfen tekrar dene.')
+  })
+
+  it('mesaj uç noktaları gelene kadar "message" işlemini gizler', () => {
+    expect(visibleActions({ allowed_actions: ['cancel', 'message'] })).toEqual(['cancel'])
+    expect(visibleActions({ allowed_actions: [] })).toEqual([])
+    expect(visibleActions(undefined)).toEqual([])
+  })
+})
+
+// --- Örnek veri modu ---
+// USE_MOCK modül yüklenirken okunur; bu yüzden ortam değişkeni değiştirilip modül yeniden yüklenir.
+// Saat sabitlenir: örnek slotlar "bugünden N gün sonra" diye üretildiği için sonuçlar her gün aynı olur.
+
+const NOW = new Date('2027-01-04T09:00:00Z') // Pazartesi, Türkiye saatiyle 12:00
+
+async function loadMockApi() {
+  vi.stubEnv('VITE_USE_MOCK', 'true')
+  vi.resetModules()
+  return import('./appointmentApi.js')
+}
+
+// Örnek veri 300 ms bekler; sahte saat ilerletilir. Hata da sonuç olarak döner.
+async function run(promise) {
+  const settled = promise.then(
+    (value) => ({ value }),
+    (error) => ({ error }),
+  )
+  await vi.advanceTimersByTimeAsync(400)
+  return settled
+}
+
+describe('örnek veri modu', () => {
+  let mock
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ now: NOW })
+    mock = await loadMockApi()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+  })
+
+  it('mentörün boş saatlerini sırayla listeler, dolu slotu göstermez', async () => {
+    const { value } = await run(mock.getAvailableSlots(3))
+    expect(value.map((slot) => slot.id)).toEqual([5, 6, 7]) // 8 onaylı randevuya ait
+    expect(Object.keys(value[0])).toEqual(['id', 'starts_at', 'ends_at'])
+    expect(value[0].starts_at).toBe('2027-01-05T11:00:00.000Z') // yarın 14:00 TR
+  })
+
+  it('bilinmeyen mentör için 404 döner', async () => {
+    const { error } = await run(mock.getAvailableSlots(99))
+    expect(error).toMatchObject({ status: 404, detail: 'Mentör bulunamadı.' })
+  })
+
+  it('talep oluşturur: pending, öğrenci rolü, iptal edilebilir; slot listeden düşer', async () => {
+    const { value } = await run(
+      mock.createAppointment({ slotId: 1, courseId: 1, requestNote: 'Türev' }),
+    )
+    expect(value).toMatchObject({
+      status: 'pending',
+      my_role: 'mentee',
+      request_note: 'Türev',
+      course: { id: 1, code: 'BYM105' },
+      mentor: { full_name: 'Zeynep Arslan' },
+      allowed_actions: ['cancel', 'message'],
+    })
+
+    const slots = await run(mock.getAvailableSlots(2))
+    expect(slots.value.map((slot) => slot.id)).not.toContain(1)
+  })
+
+  it.each([
+    ['olmayan slot', { slotId: 999, courseId: 1 }, 404, 'Uygunluk aralığı bulunamadı.'],
+    [
+      'mentörün vermediği ders',
+      { slotId: 1, courseId: 2 },
+      409,
+      'Seçilen ders bu mentörün dersleri arasında değil.',
+    ],
+    ['dolu slot', { slotId: 8, courseId: 6 }, 409, 'Bu uygunluk aralığı dolu.'],
+    [
+      '500 karakteri aşan not',
+      { slotId: 1, courseId: 1, requestNote: 'a'.repeat(501) },
+      422,
+      'Not en fazla 500 karakter olabilir.',
+    ],
+  ])('%s için hata döner', async (_name, data, status, detail) => {
+    const { error } = await run(mock.createAppointment(data))
+    expect(error).toMatchObject({ status, detail })
+  })
+
+  it('500 karakterlik not kabul edilir (sınır değer)', async () => {
+    const { value } = await run(
+      mock.createAppointment({ slotId: 1, courseId: 1, requestNote: 'a'.repeat(500) }),
+    )
+    expect(value.status).toBe('pending')
+  })
+
+  it('aynı saatte ikinci aktif randevuya izin vermez (A4)', async () => {
+    await run(mock.createAppointment({ slotId: 2, courseId: 1 })) // Zeynep, yarın 14:00
+    const { error } = await run(mock.createAppointment({ slotId: 5, courseId: 2 })) // Can, aynı saat
+    expect(error).toMatchObject({
+      status: 409,
+      detail: 'Bu saatte başka bir aktif randevunuz var.',
+    })
+  })
+
+  it('başlamış slota talep kabul etmez', async () => {
+    vi.setSystemTime(new Date('2027-01-05T08:00:00Z')) // slot 1 başladı (07:00Z)
+    const { error } = await run(mock.createAppointment({ slotId: 1, courseId: 1 }))
+    expect(error).toMatchObject({ status: 409 })
+  })
+
+  it('randevuları başlangıç saatine göre sıralar ve durum filtresi uygular', async () => {
+    await run(mock.createAppointment({ slotId: 3, courseId: 3 })) // 2 gün sonra
+    const all = await run(mock.listAppointments())
+    expect(all.value.items.map((item) => item.status)).toEqual(['pending', 'approved'])
+    expect(all.value.has_more).toBe(false)
+
+    const approved = await run(mock.listAppointments({ statuses: ['approved'] }))
+    expect(approved.value.items).toHaveLength(1)
+  })
+
+  it('sayfalama: limit aşılırsa has_more true olur', async () => {
+    await run(mock.createAppointment({ slotId: 3, courseId: 3 }))
+    const { value } = await run(mock.listAppointments({ limit: 1 }))
+    expect(value.items).toHaveLength(1)
+    expect(value.has_more).toBe(true)
+  })
+
+  it('iptal eder; iptal edilen randevuda işlem kalmaz ve slot yeniden açılır', async () => {
+    const created = await run(mock.createAppointment({ slotId: 1, courseId: 1 }))
+    const { value } = await run(mock.cancelAppointment(created.value.id))
+    expect(value).toMatchObject({
+      status: 'cancelled',
+      cancelled_by_user_id: 1,
+      allowed_actions: [],
+    })
+
+    const slots = await run(mock.getAvailableSlots(2))
+    expect(slots.value.map((slot) => slot.id)).toContain(1)
+
+    const again = await run(mock.cancelAppointment(created.value.id))
+    expect(again.error).toMatchObject({ status: 409 })
+  })
+
+  it('olmayan randevuyu iptal etmeye çalışınca 404 döner', async () => {
+    const { error } = await run(mock.cancelAppointment(999))
+    expect(error).toMatchObject({ status: 404 })
+  })
+})
