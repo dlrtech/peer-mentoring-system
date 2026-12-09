@@ -18,21 +18,21 @@ Bu dosya projenin tamamı için ölçülen çevrimsel karmaşıklığın özetid
 - **Frontend:** ESLint 9 `complexity` kuralı. Radon'un saydıklarına ek olarak `?:`, `??`, optional chaining (`?.`), varsayılan parametre değerleri ve JSX içindeki koşullu render (`{x && <A/>}`) de sayılır. Bu yüzden frontend değerleri backend ile birebir karşılaştırılamaz; aynı mantık JS'de genelde birkaç puan yüksek çıkar.
 - **Derece ölçeği (radon):** A 1–5 · B 6–10 · C 11–20 · D 21–30 · E 31–40 · F 41+. Frontend için de aynı ölçek kullanıldı.
 - **Kalite kapısı (ekip önerisi):** yeni fonksiyonlarda CC ≤ 10. Aşan fonksiyon PR incelemesinde bölünme gerekçesiyle tartışılır.
-- **Ölçülen sürüm:** `develop` @ `c98a1b1` (9 Aralık 2026; takvim #33, randevu motoru #35, bildirim API'si #36, saat filtresi #37, hız sınırı #18 ve güvenlik testleri #23 dahil). İlk ölçüm `2556cdd` üzerindeydi; değişim §4'te.
+- **Ölçülen sürüm:** backend `develop` @ `f1e002e` (9 Aralık 2026; takvim #33, randevu motoru #35, bildirim API'si #36, saat filtresi #37, hız sınırı #18, güvenlik testleri #23, engelleme ve şikâyet #43 ve #47 dahil). Frontend `c98a1b1`'den bu yana değişmediği için değerleri aynıdır. İlk ölçüm `2556cdd` üzerindeydi; değişim §4'te.
 
 ## 2. Genel sonuç
 
 | | Backend (`backend/app`) | Frontend (`frontend/src`) |
 |---|---|---|
-| Ölçülen fonksiyon/metot | 118 (sınıflarla 160 blok) | 166 |
-| Ortalama CC | **2,42 (A)** | **2,44 (A)** |
-| A (1–5) | 110 | 147 |
+| Ölçülen fonksiyon/metot | 135 (sınıflarla 185 blok) | 166 |
+| Ortalama CC | **2,31 (A)** | **2,44 (A)** |
+| A (1–5) | 127 | 147 |
 | B (6–10) | 8 | 17 |
 | C (11–20) | **0** | **2** |
 | D ve üzeri | 0 | 0 |
 | En yüksek | 9, `services/availability_slot.py: update_slot` | 15, `pages/Login.jsx: Login` ve `pages/MentorSearch.jsx: handleSubmit` |
 
-Ortalamalar yalnızca fonksiyon ve metotlar üzerinden hesaplandı. Radon'un `--total-average` çıktısı sınıfları da saydığı için daha düşüktür (backend: 160 blok, **2,15**). Test dosyaları ölçüme dahil değildir.
+Ortalamalar yalnızca fonksiyon ve metotlar üzerinden hesaplandı. Radon'un `--total-average` çıktısı sınıfları da saydığı için daha düşüktür (backend: 185 blok, **2,05**). Test dosyaları ölçüme dahil değildir.
 
 ## 3. Backend: modül bazında
 
@@ -45,6 +45,8 @@ Yalnızca fonksiyon ve metotlar sayıldı. Pydantic ve SQLAlchemy sınıfların�
 | `services/mentor.py` | Tuğba | 7 | 3,29 | 7 (B) | `update_profile` |
 | `services/email_verification.py` | Dilara | 7 | 2,57 | 5 | `seconds_until_resend`, `verify_token` |
 | `services/notification.py` | Yusuf | 7 | 1,86 | 3 | `mark_read` |
+| `services/block.py` | Mert | 9 | 1,89 | 4 | `other_party` |
+| `services/complaint.py` | Mert | 3 | 1,67 | 2 | `create_complaint`, `list_my_complaints` |
 | `services/email.py` | Dilara | 2 | 2,00 | 3 | `send_email` |
 | `services/course.py` | Tuğba | 1 | 1,00 | 1 | — |
 | `security/errors.py` | Mert | 1 | 4,00 | 4 | `validation_exception_handler` |
@@ -57,6 +59,7 @@ Yalnızca fonksiyon ve metotlar sayıldı. Pydantic ve SQLAlchemy sınıfların�
 | `routers/appointments.py` | Yusuf | 5 | 1,00 | 1 | — |
 | `routers/availability_slots.py` | Tuğba | 4 | 1,00 | 1 | — |
 | `routers/notifications.py` | Yusuf | 4 | 1,00 | 1 | — |
+| `routers/blocks.py`, `routers/complaints.py` | Mert | 5 | 1,00 | 1 | — |
 | `routers/mentors.py` | Tuğba | 5 | 1,00 | 1 | — |
 | `routers/courses.py` | Tuğba | 1 | 1,00 | 1 | — |
 | `schemas/availability_slot.py` | Tuğba | 3 | 3,00 | 4 | `validate_update` |
@@ -68,6 +71,8 @@ Yalnızca fonksiyon ve metotlar sayıldı. Pydantic ve SQLAlchemy sınıfların�
 **Not:** Bu tabloda yalnızca fonksiyon ve metotlar sayıldı. Modül raporlarındaki tablolar (ör. [appointment-module.md](appointment-module.md) §2.3) Pydantic/SQLAlchemy sınıflarını da blok olarak sayar. Bu yüzden şema dosyalarında sayılar farklı görünür: `schemas/appointment.py` burada 1 fonksiyon / 3,00, modül raporunda 8 blok / 1,63. İki ölçüm de doğrudur. Sınıf içermeyen `services/appointment.py` için değerler iki raporda aynıdır. Motorun ilk sürümünde üç fonksiyon kalite kapısını aşıyordu (14, 14, 11); davranış değiştirilmeden bölündü (bkz. [appointment-module.md](appointment-module.md) §2.2).
 
 #18 ve #23 develop'a girmeden önce güncel develop ile birleştirilip test edildi: 336 birim ve 25 PostgreSQL entegrasyon testi geçti, C veya üzeri blok eklenmedi.
+
+Engelleme ve şikâyet (#43, #47) 17 fonksiyon ve 8 sınıf ekledi; en yüksek değer 4 (`other_party`). Engelleme kontrolü randevu motoruna tek fonksiyon çağrısıyla (`ensure_not_blocked`) bağlandı, arama ve boş saat filtresi ise SQL koşulu (`blocked_by_viewer`) olarak eklendi. Bu yüzden `services/appointment.py` (27 fonksiyon, ort. 3,63, maks. 8) ve `search_mentors` (5) değişmedi. Ölçüm sonrası 378 birim ve 28 PostgreSQL entegrasyon testi geçti.
 
 ## 4. Frontend: dosya bazında
 
@@ -102,13 +107,13 @@ Yalnızca fonksiyon ve metotlar sayıldı. Pydantic ve SQLAlchemy sınıfların�
 
 ## 5. Yorum
 
-- **Backend'de C yok; 118 fonksiyonun 8'i B, en yüksek 9.** Randevu motoru, takvim, bildirim ve hız sınırı modülleri eklendikten sonra fonksiyon sayısı iki katından fazla arttı (49 → 118), ortalama ise yalnızca 2,14'ten 2,42'ye çıktı. Bunun nedeni katmanlı yapıdır (modüler monolit, bkz. `docs/architecture.md`). Router'lar ince tutulmuş, iş kuralları `services/`, kimlik ve yetki kontrolü `security/` altında. Örneğin `routers/mentors.py` içindeki bütün fonksiyonlar 1'dir; kararlar `services/mentor.py` içinde verilir.
+- **Backend'de C yok; 135 fonksiyonun 8'i B, en yüksek 9.** Randevu motoru, takvim, bildirim, hız sınırı, engelleme ve şikâyet modülleri eklendikten sonra fonksiyon sayısı yaklaşık üç katına çıktı (49 → 135), ortalama ise 2,14 ile 2,42 arasında kaldı (şimdi 2,31). Bunun nedeni katmanlı yapıdır (modüler monolit, bkz. `docs/architecture.md`). Router'lar ince tutulmuş, iş kuralları `services/`, kimlik ve yetki kontrolü `security/` altında. Örneğin `routers/mentors.py` içindeki bütün fonksiyonlar 1'dir; kararlar `services/mentor.py` içinde verilir.
 - **Karmaşıklığın toplandığı yerler doğru yerlerdir:** `update_profile` (profil var mı; her alan gönderilmiş ve gerçekten değişmiş mi; değişiklik yoksa gereksiz commit yapılmaz), `add_course` (profil var mı, ders var mı, ders zaten eklenmiş mi), `verify_token` (bilinmeyen, kullanılmış, süresi dolmuş token) ve `get_current_user` (token yok, geçersiz, kullanıcı DB'de yok). Bunlar iş kuralının ve güvenlik kontrolünün kendisidir. Bölmek okunabilirliği artırmadan yalnızca dolaylılık ekler.
-- **Düşük CC her zaman düşük risk demek değildir:** Arama modülünde kuralların çoğu SQL `WHERE` koşullarındadır ve radon bunları saymaz (bkz. [search-module.md](search-module.md)). Bu yüzden testler CC'ye göre değil iş kurallarına göre de yazıldı.
+- **Düşük CC her zaman düşük risk demek değildir:** Arama modülünde kuralların çoğu SQL `WHERE` koşullarındadır ve radon bunları saymaz (bkz. [search-module.md](search-module.md)). Engelleme modülü de böyledir: ortalaması 1,89 olsa da kuralları veritabanı kısıtlarında (tekil çift, kendini engelleme yasağı), `NOT EXISTS` alt sorgusunda ve satır kilitlerindedir. Bu yüzden testler CC'ye göre değil iş kurallarına göre de yazıldı. Engelleme ve şikâyet için 23 birim ve 3 PostgreSQL eşzamanlılık testi var. Engelleme kontrolleri ve arama/boş saat filtreleri tek tek kaldırıldığında ilgili test düştü (mutasyon kontrolü). Tek istisna `_lock_pair`: kaldırıldığında test düşmedi, çünkü yabancı anahtar ekleme zaten satır kilidi alıyor. Fonksiyon kilit sırasını randevu motoruyla aynı tutup kilitlenmeyi (deadlock) önlemek için bırakıldı.
 - **Frontend'deki C değerleri:** `apiRequest` bütün HTTP isteklerinin geçtiği tek noktaydı (token, ağ hatası, iptal, 401). #25'te bölünüp testle korundu. `MentorSearch.handleSubmit` doğrulama, istek iptali ve üç hata durumunu tek fonksiyonda topluyordu. #29'da doğrulama ayrıldı. `Login` bileşeninin değeri ise büyük ölçüde JSX'teki koşullu render ve `location.state?.from ?? '/'` gibi ifadelerden geliyor. Bu, ESLint ölçümünün React bileşenlerindeki bilinen yan etkisi; okunabilirlik açısından bölünmesi zorunlu değil.
 - **Test için anlamı:** CC, dal kapsamı için gereken en az senaryo sayısını verir. Örneğin `get_current_user` için en az 4 yol test edilmeli: geçerli token, token yok, bozuk veya süresi dolmuş token, silinmiş kullanıcı. Bu yolların hepsi `test_auth_api.py` ve `test_security_attacks.py` (#23) içinde var.
 - **Kalite kapısı işe yaradı:** Randevu motorunun ilk sürümü üç fonksiyonda kapıyı aştı (14, 14, 11). Kapı bu fonksiyonları PR aşamasında görünür kıldı ve merge'den önce bölündüler. Aynı ölçümün eşzamanlılık riskini göstermediği de not edildi: o risk PostgreSQL testleri ve mutasyon kontrolüyle ölçüldü ([appointment-module.md](appointment-module.md) §5).
-- **Sınırlılıklar:** CC yalnızca dallanmayı ölçer. Fonksiyon uzunluğunu, iç içe geçme derinliğini, kilitleri ve SQL sorgularının karmaşıklığını ölçmez. Mesajlaşma ve şikâyet/engelleme modülleri geldiğinde ölçüm tekrarlanmalıdır.
+- **Sınırlılıklar:** CC yalnızca dallanmayı ölçer. Fonksiyon uzunluğunu, iç içe geçme derinliğini, kilitleri ve SQL sorgularının karmaşıklığını ölçmez. Engelleme ve şikâyet modülleri ölçüme eklendi; mesajlaşma uç noktaları ve Faz 4 ekranları (#39, #41, #42, #44) develop'a girince ölçüm tekrarlanmalıdır.
 
 ## 6. Yeniden üretme
 
