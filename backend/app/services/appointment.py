@@ -255,6 +255,13 @@ def create_appointment(
 
     _lock_users(db, user.id, slot.mentor_user_id)
 
+    # Kilit beklenirken slot başlamış olabilir: zaman koşulu güncel saatle yeniden kontrol edilir.
+    if as_utc(slot.starts_at) <= utcnow():
+        raise _error(
+            status.HTTP_409_CONFLICT,
+            "Başlangıç saati geçmiş bir aralığa randevu talep edilemez.",
+        )
+
     slot_taken = db.scalar(
         select(Appointment.id).where(
             Appointment.slot_id == slot.id,
@@ -399,6 +406,11 @@ def transition(
 
     if action == "approve":
         _lock_users(db, mentor_id, mentee_id)
+        # Kilit beklenirken randevu başlamış olabilir: kurallar güncel saatle yeniden kontrol edilir.
+        now = utcnow()
+        problem = _rejection(action, appointment, role, now)
+        if problem is not None:
+            raise problem
         for party_id in (mentee_id, mentor_id):
             if _has_conflict(
                 db, party_id, slot.starts_at, slot.ends_at, appointment.id

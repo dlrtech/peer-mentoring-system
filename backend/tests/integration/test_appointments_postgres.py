@@ -9,6 +9,7 @@ Diğer bağlantının görebilmesi için test verisi commit'lenir ve her senaryo
 """
 
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
@@ -22,7 +23,7 @@ from app.models import Course, MentorCourse, MentorProfile, Notification, User
 from app.models.appointment import Appointment
 from app.models.mentor_availability_slot import MentorAvailabilitySlot
 from app.schemas.appointment import AppointmentCreate
-from app.services.appointment import create_appointment
+from app.services.appointment import create_appointment, transition
 
 REPEATS = 5
 BASE = datetime(2031, 3, 10, 10, 0, tzinfo=timezone.utc)
@@ -62,6 +63,24 @@ class World:
         ))
         self.slots.append(slot.id)
         return slot.id
+
+    def slot_at(self, mentor_id, starts_at, minutes=60):
+        slot = self._add(MentorAvailabilitySlot(
+            mentor_user_id=mentor_id, starts_at=starts_at,
+            ends_at=starts_at + timedelta(minutes=minutes),
+        ))
+        self.slots.append(slot.id)
+        return slot.id
+
+    def pending(self, slot_id, mentee_id):
+        """Servisi atlayarak doğrudan bekleyen talep yazar (yalnız test kurulumu için)."""
+        return self._add(Appointment(
+            slot_id=slot_id, mentee_user_id=mentee_id, course_id=self.course.id, status="pending",
+        )).id
+
+    def status_of(self, appointment_id):
+        self.db.rollback()
+        return self.db.scalar(select(Appointment.status).where(Appointment.id == appointment_id))
 
     def active_count(self, user_id):
         return self.db.scalar(
@@ -172,3 +191,66 @@ def test_same_mentee_concurrent_requests_to_overlapping_slots_only_one_succeeds(
 
     assert sorted(map(str, results)) == ["409", "ok"]
     assert world.active_count(p) == 1
+
+
+# --- Kilit beklenirken geçen zaman (Tuğba'nın #35 incelemesi) -----------------------
+
+LOCK_SECONDS = 3      # kilidin tutulduğu süre
+STARTS_IN_SECONDS = 2  # slot, kilit bırakılmadan önce başlar
+
+
+def run_while_user_locked(locked_user_id, action):
+    """locked_user_id satırını başka bir bağlantıda kilitler, işlemi başlatır;
+    işlem kilidi beklerken slot başlar, sonra kilit bırakılır. Sonucu döner."""
+    holder = SessionLocal()
+    holder.execute(select(User.id).where(User.id == locked_user_id).with_for_update())
+    result = {}
+
+    def worker():
+        session = SessionLocal()
+        try:
+            action(session)
+            result["value"] = "ok"
+        except HTTPException as exc:
+            session.rollback()
+            result["value"] = exc.status_code
+        except Exception as exc:
+            session.rollback()
+            result["value"] = repr(exc)
+        finally:
+            session.close()
+
+    thread = threading.Thread(target=worker)
+    thread.start()
+    time.sleep(LOCK_SECONDS)
+    holder.rollback()  # kilidi bırak
+    holder.close()
+    thread.join(timeout=30)
+    return result.get("value")
+
+
+def test_approve_rechecks_start_time_after_waiting_for_lock(world):
+    mentor = world.user("Mentor", mentor=True)
+    mentee = world.user("Ogrenci")
+    starts_at = datetime.now(timezone.utc) + timedelta(seconds=STARTS_IN_SECONDS)
+    appointment_id = world.pending(world.slot_at(mentor, starts_at), mentee)
+
+    def approve(session):
+        transition(session, session.get(User, mentor), appointment_id, "approve")
+
+    assert run_while_user_locked(mentee, approve) == 409
+    assert world.status_of(appointment_id) == "pending"
+
+
+def test_request_rechecks_start_time_after_waiting_for_lock(world):
+    mentor = world.user("Mentor", mentor=True)
+    mentee = world.user("Ogrenci")
+    starts_at = datetime.now(timezone.utc) + timedelta(seconds=STARTS_IN_SECONDS)
+    slot_id = world.slot_at(mentor, starts_at)
+
+    def request_slot(session):
+        create_appointment(session, session.get(User, mentee),
+                           AppointmentCreate(slot_id=slot_id, course_id=world.course.id))
+
+    assert run_while_user_locked(mentee, request_slot) == 409
+    assert world.active_count(mentor) == 0
