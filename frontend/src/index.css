@@ -1266,9 +1266,213 @@ a.btn-primary:hover {
   overflow-wrap: anywhere;
 }
 
-/* Arama kartındaki "Randevu talep et" düğmesi */
-.mentor-card-actions {
+/* --- Mentor arama ve mentor kartı (görünüm: Berat) --- */
+
+.search-panel {
+  margin-bottom: var(--space-6);
+}
+
+.search-field {
+  margin-bottom: 0;
+}
+
+.search-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.search-row input {
+  flex: 1 1 240px;
+  min-height: 48px;
+  font-size: var(--text-lg);
+}
+
+.search-row .btn {
+  min-height: 48px;
+  padding-inline: var(--space-6);
+}
+
+.course-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
   margin-top: var(--space-4);
+}
+
+.course-shortcuts-label {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.course-shortcuts ul {
+  display: contents;
+  list-style: none;
+}
+
+.chip {
+  font: inherit;
+  font-size: var(--text-sm);
+  min-height: 32px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.chip:hover:not(:disabled) {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+}
+
+.chip:disabled {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.search-count {
+  font-weight: 600;
+  margin-bottom: var(--space-3);
+}
+
+.search-empty h2 {
+  font-size: var(--text-lg);
+}
+
+.search-empty p {
+  margin-bottom: 0;
+}
+
+.mentor-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+
+.mentor-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.mentor-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.mentor-card-name {
+  margin: 0;
+}
+
+.mentor-card-department {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.mentor-card-bio {
+  margin-bottom: var(--space-3);
+}
+
+.avatar-large {
+  width: 52px;
+  height: 52px;
+  font-size: 1.125rem;
+  flex: none;
+}
+
+.avatar-primary {
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+.avatar-accent {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.course-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.course-tag {
+  font-size: var(--text-sm);
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+}
+
+/* Aranan ders: indigo açık zemin (#4338ca / #eceafd ~7:1) */
+.course-tag[data-match] {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary-hover);
+  font-weight: 600;
+}
+
+/* "Randevu talep et" kartın dibine oturur; kart yükseklikleri farklı olsa da hizalı. */
+.mentor-card-actions {
+  margin-top: auto;
+  padding-top: var(--space-4);
+}
+
+.skeleton-card {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.skeleton {
+  display: block;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--color-disabled-bg) 25%,
+    #f7f6fb 50%,
+    var(--color-disabled-bg) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.2s linear infinite;
+}
+
+.skeleton-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+}
+
+.skeleton-line {
+  height: 14px;
+}
+
+.skeleton-short {
+  width: 60%;
+}
+
+.skeleton-button {
+  height: 40px;
+  border-radius: var(--radius);
+  margin-top: var(--space-2);
+}
+
+@keyframes skeleton-shimmer {
+  to {
+    background-position: -200% 0;
+  }
 }
 
 /* --- UC-4 Randevularım (Berat) --- */
