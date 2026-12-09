@@ -566,10 +566,10 @@ Tüm uç noktalar `get_verified_user` ister: token yoksa veya geçersizse 401, h
     "ends_at": "2027-01-10T10:00:00Z"
   },
   "course": { "id": 5, "code": "MAT101", "name": "Matematik I" },
-  "mentor": { "id": 7, "full_name": "Ayşe Yılmaz" },
+  "mentor": { "id": 7, "full_name": "Ayşe Yılmaz", "mentor_id": 3 },
   "mentee": { "id": 12, "full_name": "Mehmet Kaya" },
   "my_role": "mentee",
-  "allowed_actions": ["cancel", "message"],
+  "allowed_actions": ["cancel"],
   "created_at": "2026-12-09T10:00:00Z",
   "updated_at": "2026-12-09T10:00:00Z",
   "responded_at": null,
@@ -579,9 +579,9 @@ Tüm uç noktalar `get_verified_user` ister: token yoksa veya geçersizse 401, h
 }
 ```
 
-- `mentor.id` ve `mentee.id` kullanıcı kimliğidir (`users.id`).
+- `mentor.id` ve `mentee.id` kullanıcı kimliğidir (`users.id`). `mentor.mentor_id` ise mentörün profil kimliğidir (`mentor_profiles.id`); arama sonucundaki ve `GET /mentors/{mentor_id}/available-slots` yolundaki `mentor_id` ile aynıdır. "Bu mentörden yeni randevu al" bağlantısı için bu alan kullanılır.
 - `my_role`: İsteği yapan kullanıcının bu randevudaki rolü, `mentor` veya `mentee`.
-- `allowed_actions`: İsteği yapan kullanıcının o anda yapabileceği işlemler. Değerler: `approve`, `reject`, `cancel`, `complete`, `message`. Frontend butonları bu listeye göre gösterir; iş kurallarını ayrıca tekrarlamaz. Liste o anki zamana göre hesaplanır (ör. başlangıç saati geçince `cancel` listeden çıkar).
+- `allowed_actions`: İsteği yapan kullanıcının o anda yapabileceği işlemler. Değerler: `approve`, `reject`, `cancel`, `complete`. `message` değeri, mesaj uç noktaları (§19) develop'a girdiğinde `pending` ve `approved` randevular için eklenecektir; o zamana kadar dönmez. Frontend butonları bu listeye göre gösterir; iş kurallarını ayrıca tekrarlamaz. Liste o anki zamana göre hesaplanır (ör. başlangıç saati geçince `cancel` listeden çıkar).
 
 ### Durumlar ve geçişler
 
@@ -645,15 +645,18 @@ Başarılı yanıt: HTTP 201 Created, randevu nesnesi (`status: "pending"`). Men
 
 Hatalar:
 
-| Kod | Durum |
-|---|---|
-| 404 | Slot bulunamadı veya pasif |
-| 409 | Slot dolu (aktif veya tamamlanmış randevusu var) |
-| 409 | Slotun başlangıç saati geçmiş |
-| 409 | Kendi slotuna talep |
-| 409 | Ders, mentörün profilindeki derslerden biri değil |
-| 409 | Kullanıcının çakışan aktif randevusu var |
-| 422 | Geçersiz istek gövdesi |
+| Kod | Durum | `detail` |
+|---|---|---|
+| 404 | Slot bulunamadı, pasif veya mentörü doğrulanmamış/profilsiz | "Uygunluk aralığı bulunamadı." |
+| 409 | Slot dolu (aktif veya tamamlanmış randevusu var) | "Bu uygunluk aralığı dolu." |
+| 409 | Slotun başlangıç saati geçmiş | "Başlangıç saati geçmiş bir aralığa randevu talep edilemez." |
+| 409 | Kendi slotuna talep | "Kendi uygunluk aralığınıza randevu talep edemezsiniz." |
+| 409 | Ders, mentörün profilindeki derslerden biri değil | "Seçilen ders bu mentörün dersleri arasında değil." |
+| 409 | Kullanıcının çakışan aktif randevusu var | "Bu saatte başka bir aktif randevunuz var." |
+| 409 | Mentörün çakışan aktif randevusu var (mentör başka bir randevuda öğrenci olabilir) | "Mentörün bu saatte başka bir aktif randevusu var." |
+| 422 | Geçersiz istek gövdesi | Doğrulama hata listesi |
+
+Frontend `detail` metnini kullanıcıya gösterir; "Bu uygunluk aralığı dolu." durumunda boş slot listesini yeniler.
 
 ### GET /appointments
 
@@ -665,7 +668,9 @@ Parametreler:
 - `status`: Virgülle ayrılmış durum listesi, ör. `pending,approved`. Verilmezse tüm durumlar.
 - `limit`: 1-50, varsayılan 20. `offset`: en az 0, varsayılan 0.
 
-Sıralama: slotun `starts_at` değerine göre artan, eşitlikte `id` artan.
+Sıralama: slotun `starts_at` değerine göre artan, eşitlikte `id` artan. Yaklaşan randevular için uygundur; geçmiş randevular (`completed`, `cancelled`, `rejected`) listelenirken en eski kayıt başta gelir. İleride bir `order` parametresi eklenebilir.
+
+Geçersiz `status` değeri: 422, "Geçersiz randevu durumu: <değerler>".
 
 Başarılı yanıt: HTTP 200 OK
 
@@ -696,13 +701,16 @@ Kullanıcı randevunun tarafı değilse veya randevu yoksa 404. Başka kullanıc
 
 Ortak hatalar:
 
-| Kod | Durum |
-|---|---|
-| 404 | Randevu yok veya kullanıcı taraf değil |
-| 403 | Kullanıcı taraf ama bu işlemi yapamaz (ör. öğrencinin onaylaması) |
-| 409 | Mevcut durumdan bu işleme geçilemez (ör. reddedilmiş randevuyu onaylamak) |
-| 409 | Zaman koşulu sağlanmıyor (başlangıç geçmişken onay veya iptal, bitiş gelmeden tamamlama) |
-| 409 | Onayda çakışan aktif randevu |
+| Kod | Durum | `detail` |
+|---|---|---|
+| 404 | Randevu yok veya kullanıcı taraf değil | "Randevu bulunamadı." |
+| 403 | Öğrenci onay, red veya tamamlama dener | "Bu işlemi yalnızca mentör yapabilir." |
+| 403 | Mentör bekleyen talebi iptal etmeye çalışır | "Bekleyen talebi mentör iptal edemez; reddedebilir." |
+| 409 | Mevcut durumdan bu işleme geçilemez (ör. reddedilmiş randevuyu onaylamak) | "Randevu bu işlem için uygun durumda değil." |
+| 409 | Başlangıç saati geçmiş randevuyu onaylama | "Başlangıç saati geçmiş randevu onaylanamaz." |
+| 409 | Başlamış onaylı randevuyu iptal | "Başlamış veya geçmiş randevu iptal edilemez." |
+| 409 | Bitişten önce tamamlama | "Randevu bitmeden tamamlanamaz." |
+| 409 | Onayda çakışan aktif randevu | "Bu saatte taraflardan birinin başka bir aktif randevusu var." |
 
 Oluşan bildirimler: `approve` → öğrenciye `appointment_approved`; `reject` → öğrenciye `appointment_rejected`; `cancel` → karşı tarafa `appointment_cancelled`; `complete` → öğrenciye `appointment_completed`.
 
@@ -764,3 +772,106 @@ Başarılı yanıt: HTTP 200 OK
 Başarılı yanıt: HTTP 201 Created, mesaj nesnesi.
 
 Hatalar: 404 (randevu yok veya taraf değil), 403 (engelleme), 409 (randevu durumu mesaja kapalı), 422 (geçersiz gövde).
+
+## 20. Mentör Uygunluk Takvimi API Sözleşmesi
+
+Bu bölüm, mentörlerin kendi uygunluk saatlerini yönetmesini sağlayan slot API'sini tanımlar.
+
+Tüm endpoint'ler JWT kimlik doğrulaması gerektirir. Yalnızca e-posta adresi doğrulanmış ve mentör profili bulunan kullanıcılar bu işlemleri gerçekleştirebilir. Kullanıcı kimliği token üzerinden belirlenir; istemciden mentor_user_id alınmaz.
+
+### GET /availability-slots
+
+Giriş yapan mentörün uygunluk aralıklarını listeler.
+
+İsteğe bağlı sorgu parametresi:
+
+- include_inactive: Boolean, varsayılan false. true gönderilirse pasif aralıklar da listelenir.
+- Kullanıcının mentör profili yoksa HTTP 404 döndürülür; boş liste dönülmez.
+
+Başarılı yanıt: HTTP 200 OK
+
+Yanıt, uygunluk aralıklarından oluşan JSON dizisidir:
+
+```json
+[
+  {
+    "id": 1,
+    "mentor_user_id": 10,
+    "starts_at": "2027-01-10T09:00:00Z",
+    "ends_at": "2027-01-10T10:00:00Z",
+    "is_active": true,
+    "created_at": "2026-12-09T10:00:00Z",
+    "updated_at": "2026-12-09T10:00:00Z"
+  }
+]
+```
+
+### POST /availability-slots
+
+Giriş yapan mentör için yeni bir uygunluk aralığı oluşturur.
+
+İstek gövdesi:
+
+```json
+{
+  "starts_at": "2027-01-10T09:00:00Z",
+  "ends_at": "2027-01-10T10:00:00Z"
+}
+```
+
+Başarılı yanıt: HTTP 201 Created
+
+Doğrulama kuralları:
+
+- starts_at ve ends_at saat dilimi bilgisi içermelidir.
+- ends_at, starts_at değerinden sonra olmalıdır.
+- Başlangıç zamanı gelecekte olmalıdır.
+- Aynı mentörün aktif uygunluk aralıklarıyla çakışmamalıdır.
+- Kullanıcının mentör profili bulunmalıdır.
+
+### PATCH /availability-slots/{slot_id}
+
+Giriş yapan mentörün kendi uygunluk aralığının tarih veya saat bilgilerini günceller.
+
+Başarılı yanıt: HTTP 200 OK
+
+Doğrulama kuralları:
+
+- slot_id pozitif bir tam sayı olmalıdır.
+- En az bir güncelleme alanı gönderilmelidir.
+- Tarih ve saat alanları boş olamaz ve saat dilimi içermelidir.
+- Bitiş zamanı başlangıç zamanından sonra olmalıdır.
+- Başlangıç zamanı gelecekte olmalıdır.
+- Başka bir aktif uygunluk aralığıyla çakışmamalıdır.
+- Randevu geçmişi bulunan uygunluk aralığının zamanı değiştirilemez.
+- Pasif uygunluk aralıklarının zamanı, randevu geçmişi bulunmaması koşuluyla güncellenebilir. Pasif aralıklar için aktif aralıklarla çakışma kontrolü yapılmaz.
+- Kullanıcı yalnızca kendi uygunluk aralığını güncelleyebilir.
+
+### PATCH /availability-slots/{slot_id}/deactivate
+
+Giriş yapan mentörün kendi uygunluk aralığını pasifleştirir.
+
+İstek gövdesi yoktur.
+
+Başarılı yanıt: HTTP 200 OK
+
+Doğrulama kuralları:
+
+- slot_id pozitif bir tam sayı olmalıdır.
+- Kullanıcı yalnızca kendi uygunluk aralığını pasifleştirebilir.
+- Bekleyen veya onaylanmış randevusu bulunan aralık pasifleştirilemez.
+- Tamamlanmış randevular geçmiş kaydı olarak korunur ve ilgili slotun yeniden rezerve edilmesini engeller. Ancak tamamlanmış randevu, slotun pasifleştirilmesine engel değildir.
+- Zaten pasif olan aralık tekrar pasifleştirildiğinde mevcut kayıt döndürülür.
+- Randevu geçmişi bulunan uygunluk aralığı silinmez.
+
+### Ortak hata durumları
+
+| HTTP kodu | Açıklama |
+|---|---|
+| 401 | Eksik veya geçersiz kimlik doğrulama token'ı |
+| 403 | E-posta doğrulaması tamamlanmamış kullanıcı |
+| 404 | Mentör profili veya kullanıcıya ait uygunluk aralığı bulunamadı |
+| 409 | Saat çakışması veya randevu nedeniyle işlemin yapılamaması |
+| 422 | Geçersiz tarih, saat, parametre veya istek gövdesi |
+
+Tüm kullanıcıya gösterilen hata mesajları Türkçe olmalıdır.
