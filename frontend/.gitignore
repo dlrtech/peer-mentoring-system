@@ -27,3 +27,6 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# Test kapsam raporu (npm run test:coverage)
+coverage
