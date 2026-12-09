@@ -10,7 +10,7 @@ Sorumlu: Yusuf Deligöz · Faz 4, Sistematik Test ve Kalite Güvencesi
 | `backend/app/schemas/search.py` | Yanıt şemaları (`SearchCourse`, `MentorSearchResult`) |
 | `backend/tests/unit/test_search_api.py` | Modülün birim/API testleri |
 
-Ölçüm ortamı: Python 3.13, radon 6.0.1, pytest 9.2, pytest-cov 7.1 (coverage 7.18), `develop` dalı (8 Aralık 2026).
+Ölçüm ortamı: Python 3.13, radon 6.0.1, pytest 9.2, pytest-cov 7.1 (coverage 7.18), `develop` dalı (8 Aralık 2026). Saat filtresi sonrası değerler 9 Aralık 2026'da yeniden ölçüldü.
 
 ## 2. McCabe çevrimsel karmaşıklığı
 
@@ -18,15 +18,17 @@ Komut: `python -m radon cc app/routers/search.py app/schemas/search.py -s -a`
 
 | Blok | Tür | McCabe (CC) | Derece |
 |---|---|---|---|
-| `search_mentors` | fonksiyon | 4 | A |
+| `search_mentors` | fonksiyon | 5 | A |
 | `_fold_i` | fonksiyon | 1 | A |
 | `_fold_i_column` | fonksiyon | 1 | A |
 | `_escape_like` | fonksiyon | 1 | A |
 | `SearchCourse` | sınıf (şema) | 1 | A |
 | `MentorSearchResult` | sınıf (şema) | 1 | A |
-| **Ortalama (6 blok)** | | **1,5** | **A** |
+| **Ortalama (6 blok)** | | **1,67** | **A** |
 
-**`search_mentors` neden 4:** temel değer 1; `if not query_text` (+1); sonuç listesini kuran `for profile in profiles` (+1); her mentorun derslerini sıralayan iç `for item in ...` (+1).
+**`search_mentors` neden 5:** temel değer 1; `if not query_text` (+1); saat filtresi verildiyse slot koşulunu ekleyen `if window_start is not None` (+1, Faz 4); sonuç listesini kuran `for profile in profiles` (+1); her mentorun derslerini sıralayan iç `for item in ...` (+1).
+
+*Faz 4 güncellemesi:* Saat filtresi eklenmeden önceki değer 4 (ortalama 1,5) idi. Filtrenin tarih doğrulaması ve "talep edilebilir slot" kuralı randevu motorundaki `validate_time_range` ve `free_slot_conditions` fonksiyonlarından gelir; kural iki yerde ayrı yazılmadığı için arama fonksiyonuna yalnız bir karar noktası eklenmiştir.
 
 **Yorum:** Değerler ekibin kalite kapısının (yeni fonksiyonlarda CC ≤ 10) çok altında. Ancak bu modülde McCabe gerçek mantık karmaşıklığını **olduğundan düşük gösterir**: aramanın asıl kuralları Python'da dal olarak değil, SQL sorgusunun `WHERE` koşullarında yazılıdır ve radon bunları saymaz:
 
@@ -44,7 +46,7 @@ Komut: `python -m radon mi app/routers/search.py app/schemas/search.py -s`
 
 | Dosya | MI | Derece |
 |---|---|---|
-| `routers/search.py` | 81,83 | A |
+| `routers/search.py` | 77,26 (Faz 4 filtre öncesi 81,83) | A |
 | `schemas/search.py` | 100,00 | A |
 
 ## 4. Beyaz kutu testi
@@ -55,10 +57,10 @@ Komut: `python -m pytest tests/unit/test_search_api.py --cov=app.routers.search 
 
 | Dosya | Satır | Eksik | Dal | Kısmi dal | Kapsam |
 |---|---|---|---|---|---|
-| `routers/search.py` | 28 | 0 | 2 | 0 | %100 |
+| `routers/search.py` | 34 | 0 | 4 | 0 | %100 |
 | `schemas/search.py` | 12 | 0 | 0 | 0 | %100 |
 
-### 4.2 Temel yollar (CC = 4 → en fazla 4 bağımsız yol)
+### 4.2 Temel yollar (CC = 5 → en fazla 5 bağımsız yol)
 
 | # | Yol | Test | Durum |
 |---|---|---|---|
@@ -66,6 +68,7 @@ Komut: `python -m pytest tests/unit/test_search_api.py --cov=app.routers.search 
 | Y2 | Geçerli girdi, sonuç yok → dış döngü 0 kez | `test_no_match_returns_empty_list`, `test_own_profile_is_excluded` | ✅ |
 | Y3 | Sonuç var → dış ve iç döngü çalışır | `test_match_returns_mentor_once_with_contract_fields` | ✅ |
 | Y4 | Sonuç var ama mentorun dersi yok → iç döngü 0 kez | — | **Ulaşılamaz**: sorgu en az bir eşleşen ders şartı koyduğu için dönen her mentorun en az bir dersi vardır |
+| Y5 | Saat filtresi verildi → `if window_start` doğru → slot koşulu eklenir | `test_time_filter_returns_mentor_with_free_slot_in_window`, `test_time_filter_ignores_taken_inactive_and_past_slots` | ✅ (Faz 4) |
 
 Not: Boş metin (`""`) ve 100 karakteri aşan girdi fonksiyona hiç girmez; FastAPI'nin `Query(min_length=1, max_length=100)` doğrulaması 422 döndürür.
 
@@ -88,8 +91,14 @@ Not: Boş metin (`""`) ve 100 karakteri aşan girdi fonksiyona hiç girmez; Fast
 | İş kuralı | Kendi profilini arama | `[]` | `test_own_profile_is_excluded` |
 | Hata tahmini | Büyük/küçük harf, Türkçe İ/I/ı (6 girdi) | eşleşir | `test_case_insensitive_including_turkish_i[...]` |
 | | `%`, `_` joker karakterleri | `[]` | `test_like_wildcards_are_literal[...]` |
+| Saat filtresi: denklik sınıfı (Faz 4) | Aralıkta boş slotu olan mentör | listelenir | `test_time_filter_returns_mentor_with_free_slot_in_window` |
+| | Dolu, pasif veya geçmiş slot | `[]` | `test_time_filter_ignores_taken_inactive_and_past_slots` |
+| | Reddedilen randevunun slotu | yeniden sayılır | `test_time_filter_slot_reopens_after_rejection` |
+| | Filtre verilmedi | Faz 3 davranışı | `test_without_time_filter_search_is_unchanged` |
+| Saat filtresi: sınır değer | Slot aralığa kısmen taşıyor | eşleşmez | `test_time_filter_requires_slot_fully_inside_window` |
+| Saat filtresi: geçersiz girdi | Yalnız biri, saat dilimsiz, ters aralık (4 girdi) | 422 | `test_time_filter_invalid_params_return_422[...]` |
 
-Toplam: 10 test fonksiyonu, 18 test vakası, hepsi geçiyor.
+Toplam: 17 test fonksiyonu, 28 test vakası, hepsi geçiyor (Faz 4 saat filtresiyle birlikte güncellendi).
 
 **Gerçek PostgreSQL ile elle test:** Birim testler SQLite kullanır. Veritabanına özgü davranışlar (ILIKE, locale, Türkçe İ) için 8 senaryo gerçek PostgreSQL üzerinde curl ile ayrıca denenmiş, sonuçlar PR #13 açıklamasına kaydedilmiştir.
 
