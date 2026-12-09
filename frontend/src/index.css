@@ -380,15 +380,341 @@ a.btn-primary:hover {
   }
 }
 
-.hero {
-  padding: var(--space-8) 0;
-  max-width: 640px;
-}
-
 .actions {
   display: flex;
   gap: var(--space-3);
   flex-wrap: wrap;
+}
+
+.btn-large {
+  min-height: 48px;
+  padding: var(--space-3) var(--space-6);
+  font-size: var(--text-lg);
+}
+
+/* --- Ana sayfa: tanıtım (Berat) --- */
+
+.landing {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-4) 64px;
+}
+
+.landing-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-8);
+  min-height: min(560px, 70vh);
+}
+
+.landing-title {
+  font-size: clamp(2.5rem, 5.5vw, 4.25rem);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  max-width: 12ch;
+  margin-bottom: var(--space-6);
+}
+
+.landing-lead {
+  font-size: var(--text-lg);
+  color: var(--color-text-muted);
+  max-width: 46ch;
+  margin-bottom: var(--space-8);
+}
+
+/* İki daire ve kesişim. Daireler yüklemede birbirine doğru kayar (tek hareket anı). */
+.venn {
+  position: relative;
+  margin: 0;
+  width: 100%;
+  max-width: 460px;
+  aspect-ratio: 1.45;
+  justify-self: center;
+}
+
+.venn-circle {
+  position: absolute;
+  top: 0;
+  width: 69%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.125rem, 2.2vw, 1.5rem);
+  letter-spacing: -0.02em;
+}
+
+.venn-learn {
+  left: 0;
+  background: var(--color-primary);
+  color: #ffffff;
+  padding-left: 13%;
+  animation: venn-in-left 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.venn-teach {
+  right: 0;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  mix-blend-mode: multiply;
+  justify-content: flex-end;
+  padding-right: 12%;
+  animation: venn-in-right 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Kesişim: indigo × safran ≈ #4c3237; beyaz metin ~11:1 */
+.venn-overlap {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: clamp(0.875rem, 1.4vw, 1rem);
+  text-align: center;
+  white-space: nowrap;
+  animation: venn-label 400ms ease 550ms both;
+}
+
+@keyframes venn-in-left {
+  from {
+    transform: translateX(-14%);
+  }
+}
+
+@keyframes venn-in-right {
+  from {
+    transform: translateX(14%);
+  }
+}
+
+@keyframes venn-label {
+  from {
+    opacity: 0;
+  }
+}
+
+.landing-paths {
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--color-border);
+}
+
+.path-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--space-8);
+}
+
+.path h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Başlığın önündeki küçük daire, görseldeki rengi tekrar eder. */
+.path h3::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--path-color);
+}
+
+.path-learn {
+  --path-color: var(--color-primary);
+}
+
+.path-teach {
+  --path-color: var(--color-accent);
+}
+
+.path-steps {
+  list-style: none;
+  counter-reset: step;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.path-steps li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: var(--space-3);
+  align-items: start;
+  max-width: 52ch;
+}
+
+.path-steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-border-strong);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 760px) {
+  .landing-hero {
+    grid-template-columns: 1fr;
+    min-height: 0;
+    gap: var(--space-6);
+  }
+
+  .venn {
+    max-width: 300px;
+    grid-row: 1;
+  }
+
+  .venn-circle {
+    font-size: 1rem;
+  }
+
+  .venn-learn {
+    padding-left: 10%;
+  }
+
+  .venn-teach {
+    padding-right: 8%;
+  }
+}
+
+/* --- Ana sayfa: giriş yapmış kullanıcı (Berat) --- */
+
+.dashboard > h1 {
+  margin-bottom: var(--space-6);
+}
+
+.dashboard-next {
+  margin-bottom: var(--space-4);
+}
+
+.dashboard-next h2 {
+  font-size: var(--text-lg);
+  margin-bottom: var(--space-3);
+}
+
+.next-appointment {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4) var(--space-6);
+  flex-wrap: wrap;
+}
+
+/* Takvim yaprağı: ay safran şeritte, gün büyük. */
+.date-leaf {
+  flex: none;
+  display: grid;
+  width: 88px;
+  margin: 0;
+  text-align: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--color-surface);
+}
+
+.date-leaf-month {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 700;
+  font-size: var(--text-sm);
+  padding: 2px 0;
+}
+
+.date-leaf-day {
+  font-family: var(--font-display);
+  font-size: 2.25rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  padding-top: var(--space-1);
+}
+
+.date-leaf-weekday {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  padding-bottom: var(--space-1);
+}
+
+.next-appointment-body {
+  flex: 1 1 160px;
+}
+
+.next-appointment-body p {
+  margin: 0;
+}
+
+.next-appointment-when {
+  font-weight: 600;
+}
+
+.next-appointment-course {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.next-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.next-empty p {
+  margin: 0;
+}
+
+.todo-list {
+  list-style: none;
+  margin: 0 0 var(--space-8);
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.todo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: var(--space-1) var(--space-4) var(--space-1) var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.todo:hover {
+  color: var(--color-text);
+  border-color: var(--color-primary);
+}
+
+.todo-count {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-on-accent);
+  font-weight: 700;
 }
 
 .choice-grid {
@@ -401,6 +727,15 @@ a.btn-primary:hover {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  border-top: 4px solid var(--choice-color);
+}
+
+.choice-learn {
+  --choice-color: var(--color-primary);
+}
+
+.choice-teach {
+  --choice-color: var(--color-accent);
 }
 
 .choice-card .btn {
@@ -519,6 +854,11 @@ a.btn-primary:hover {
 
 .navbar-guest {
   margin-left: auto;
+  gap: var(--space-1);
+}
+
+.navbar-guest .btn {
+  white-space: nowrap;
 }
 
 /* Kullanıcı menüsü: baş harfli avatar + açılır panel */
@@ -1075,6 +1415,11 @@ a.btn-primary:hover {
 
 /* Hareket azaltmayı tercih edenlerde geçişler kapalı. */
 @media (prefers-reduced-motion: reduce) {
+  .venn-circle,
+  .venn-overlap {
+    animation: none;
+  }
+
   *,
   *::before,
   *::after {
