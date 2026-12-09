@@ -1,11 +1,17 @@
 import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext.jsx'
 import Navbar from './components/Navbar.jsx'
+import { UnreadCountProvider } from './notifications/UnreadCountContext.jsx'
+import AppointmentRequest from './pages/AppointmentRequest.jsx'
 import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
+import MentorAppointments from './pages/MentorAppointments.jsx'
 import MentorProfile from './pages/MentorProfile.jsx'
 import MentorSearch from './pages/MentorSearch.jsx'
+import Notifications from './pages/Notifications.jsx'
+import MyAppointments from './pages/MyAppointments.jsx'
 import Register from './pages/Register.jsx'
+import VerifyEmail from './pages/VerifyEmail.jsx'
 
 // Sayfa rotaları bu dosyada toplanır (sorumlu: Berat).
 // Kural: bir sayfa yalnızca ilgili modülü develop'a merge edildikten sonra buraya import edilir.
@@ -30,21 +36,30 @@ function NotFound() {
 
 export default function App() {
   return (
-    <>
+    <UnreadCountProvider>
       <Navbar />
       <div id="main" tabIndex={-1}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/register" element={<Register />} />
           <Route path="/login" element={<Login />} />
+          {/* E-postadaki doğrulama bağlantısı; giriş gerektirmez (Dilara, PR #17) */}
+          <Route path="/verify-email" element={<VerifyEmail />} />
           <Route element={<RequireAuth />}>
             {/* Giriş gerektiren sayfalar (Miraç, PR #3) */}
             <Route path="/mentor/profile" element={<MentorProfile />} />
             <Route path="/mentor/search" element={<MentorSearch />} />
+            {/* Bildirimler (Miraç, Faz 4) */}
+            <Route path="/notifications" element={<Notifications />} />
+            {/* Mentör takvimi ve gelen talepler (Miraç, Faz 4) */}
+            <Route path="/mentor/randevular" element={<MentorAppointments />} />
+            {/* UC-4 randevu talebi (Berat) */}
+            <Route path="/mentors/:mentorId/randevu-talebi" element={<AppointmentRequest />} />
+            <Route path="/randevularim" element={<MyAppointments />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>
       </div>
-    </>
+    </UnreadCountProvider>
   )
 }

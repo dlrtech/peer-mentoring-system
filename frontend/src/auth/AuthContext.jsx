@@ -18,6 +18,13 @@ export function AuthProvider({ children }) {
     return me
   }, [])
 
+  // Kullanıcı bilgisini sunucudan yeniler (ör. e-posta doğrulandıktan sonra is_verified güncellensin).
+  const refreshUser = useCallback(async () => {
+    const me = await authApi.getCurrentUser()
+    setUser(me)
+    return me
+  }, [])
+
   const logout = useCallback(() => {
     authApi.logout()
     setUser(null)
@@ -34,8 +41,8 @@ export function AuthProvider({ children }) {
   }, [navigate])
 
   const value = useMemo(
-    () => ({ user, isAuthenticated: Boolean(user), login, logout }),
-    [user, login, logout],
+    () => ({ user, isAuthenticated: Boolean(user), login, logout, refreshUser }),
+    [user, login, logout, refreshUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

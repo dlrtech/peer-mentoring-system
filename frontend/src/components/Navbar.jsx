@@ -2,11 +2,15 @@
 
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext.jsx'
+import { useUnreadCount } from '../notifications/UnreadCountContext.jsx'
 import { isMockMode } from '../services/authApi.js'
+import { unreadBadgeText } from '../services/notificationFormat.js'
 
 export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuth()
   const navigate = useNavigate()
+  const { unreadCount } = useUnreadCount()
+  const badge = unreadBadgeText(unreadCount)
 
   function handleLogout() {
     logout()
@@ -37,6 +41,25 @@ export default function Navbar() {
               </li>
               <li>
                 <NavLink to="/mentor/search">Mentor ara</NavLink>
+              </li>
+              <li>
+                <NavLink to="/mentor/randevular">Mentör takvimi</NavLink>
+              </li>
+              <li>
+                <NavLink to="/notifications">
+                  Bildirimler
+                  {badge && (
+                    <>
+                      {' '}
+                      <span className="badge badge-count">
+                        {badge} <span className="visually-hidden">okunmamış</span>
+                      </span>
+                    </>
+                  )}
+                </NavLink>
+              </li>
+              <li>
+                <NavLink to="/randevularim">Randevularım</NavLink>
               </li>
               <li className="navbar-user" aria-label="Giriş yapan kullanıcı">
                 {user.full_name || user.email}
