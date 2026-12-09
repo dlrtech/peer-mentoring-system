@@ -38,11 +38,11 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 # yanıt süresinden hesabın var olup olmadığı anlaşılmaz.
 _DUMMY_HASH = hash_password("dummy-password-for-timing")
 
-DUPLICATE_EMAIL = "Email already registered"
-INVALID_CREDENTIALS = "Incorrect email or password"
-INVALID_VERIFICATION_TOKEN = "Invalid or expired verification token"
-ALREADY_VERIFIED = "Email already verified"
-TOO_MANY_RESENDS = "Please wait before requesting another verification email"
+DUPLICATE_EMAIL = "Bu e-posta adresi zaten kayıtlı."
+INVALID_CREDENTIALS = "E-posta veya parola hatalı."
+INVALID_VERIFICATION_TOKEN = "Doğrulama bağlantısı geçersiz veya süresi dolmuş."
+ALREADY_VERIFIED = "E-posta adresi zaten doğrulanmış."
+TOO_MANY_RESENDS = "Yeni doğrulama e-postası istemeden önce lütfen bekleyin."
 
 
 @router.post(
@@ -148,4 +148,4 @@ def resend_verification(
 
     send_verification(db, user)
 
-    return MessageResponse(detail="Verification email sent")
+    return MessageResponse(detail="Doğrulama e-postası gönderildi.")
