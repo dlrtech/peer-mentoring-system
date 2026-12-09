@@ -7,6 +7,8 @@ from app.models.mentor_availability_slot import MentorAvailabilitySlot
 from app.models.appointment import Appointment
 from app.models.appointment_message import AppointmentMessage
 from app.models.notification import Notification
+from app.models.user_block import UserBlock
+from app.models.complaint import Complaint
 
 __all__ = [
     "User",
@@ -18,4 +20,6 @@ __all__ = [
     "Appointment",
     "AppointmentMessage",
     "Notification",
+    "UserBlock",
+    "Complaint",
 ]

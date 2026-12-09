@@ -26,6 +26,7 @@ from app.schemas.appointment import (
     SlotSummary,
     UserSummary,
 )
+from app.services.block import ensure_not_blocked
 from app.services.notification import add_notification
 
 ACTIVE_STATUSES = ("pending", "approved")
@@ -310,8 +311,9 @@ def create_appointment(
     _ensure_course_taught(db, profile, data.course_id)
 
     _lock_users(db, user.id, slot.mentor_user_id)
-    # Kilit beklenirken slot başlamış olabilir: zaman koşulu güncel saatle yeniden kontrol edilir.
+    # Kilit beklenirken slot başlamış veya taraflardan biri engellemiş olabilir: kilitten sonra kontrol edilir.
     _ensure_not_started(slot, utcnow())
+    ensure_not_blocked(db, user.id, slot.mentor_user_id)
     _ensure_slot_available(db, user, slot)
 
     appointment = Appointment(
@@ -449,6 +451,8 @@ def _recheck_approval(db: Session, appointment: Appointment, role: str) -> datet
     problem = _rejection("approve", appointment, role, now)
     if problem is not None:
         raise problem
+    # Bekleyen talep engellemeden sonra onaylanamaz: onay yeni bir taahhüttür (Yusuf, #43).
+    ensure_not_blocked(db, appointment.mentee_user_id, slot.mentor_user_id)
     for party_id in (appointment.mentee_user_id, slot.mentor_user_id):
         if _has_conflict(db, party_id, slot.starts_at, slot.ends_at, appointment.id):
             raise _error(

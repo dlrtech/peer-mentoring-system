@@ -79,6 +79,8 @@ Testlerde çıkan `httpx` uyarısı (StarletteDeprecationWarning) FastAPI test a
 | `GET /courses`, `POST /mentors/profile`, `GET /mentors/profile`, `POST /mentors/courses` | Hazır |
 | `PATCH /mentors/profile`, `DELETE /mentors/courses/{course_id}` | Hazır |
 | `GET /mentors/search` | Hazır |
+| `POST /blocks`, `GET /blocks`, `DELETE /blocks/{user_id}` | Hazır |
+| `POST /appointments/{appointment_id}/complaints`, `GET /complaints` | Hazır |
 
 Doğrulama hatası (422) yanıtlarında gönderilen değer (ör. parola) geri döndürülmez.
 

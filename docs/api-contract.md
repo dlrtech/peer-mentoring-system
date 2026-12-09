@@ -616,7 +616,7 @@ Tüm uç noktalar `get_verified_user` ister: token yoksa veya geçersizse 401, h
 - Kullanıcının, öğrenci veya mentör rolünden bağımsız olarak, zaman aralığı çakışan iki aktif (`pending` veya `approved`) randevusu olamaz. Talep oluşturulurken ve onaylanırken kontrol edilir. Uç uca randevular (biri 10:00'da biter, diğeri 10:00'da başlar) çakışma sayılmaz.
 - Eşzamanlı isteklerin kontrolleri aşmaması için öğrenci ve mentör kullanıcı satırları transaction içinde kullanıcı kimliği sırasına göre `SELECT ... FOR UPDATE` ile kilitlenir; kontroller kilitten sonra yapılır.
 - Her durum değişikliğinde karşı tarafa bildirim, aynı transaction içinde oluşturulur (bkz. 16. bölüm).
-- Engelleme (Mert): Taraflardan biri diğerini engellediyse yeni talep oluşturulamaz. Engelleme modülü develop'a girdikten sonra uygulanır.
+- Engelleme (Mert, bkz. 21. bölüm): Taraflardan biri diğerini engellediyse yeni talep oluşturulamaz (403). Mevcut randevular otomatik iptal edilmez.
 
 ### GET /mentors/{mentor_id}/available-slots
 
@@ -663,6 +663,7 @@ Hatalar:
 | 409 | Slotun başlangıç saati geçmiş | "Başlangıç saati geçmiş bir aralığa randevu talep edilemez." |
 | 409 | Kendi slotuna talep | "Kendi uygunluk aralığınıza randevu talep edemezsiniz." |
 | 409 | Ders, mentörün profilindeki derslerden biri değil | "Seçilen ders bu mentörün dersleri arasında değil." |
+| 403 | Taraflardan biri diğerini engellemiş (21. bölüm) | "Bu kullanıcıyla yeni randevu veya mesaj oluşturulamaz." |
 | 409 | Kullanıcının çakışan aktif randevusu var | "Bu saatte başka bir aktif randevunuz var." |
 | 409 | Mentörün çakışan aktif randevusu var (mentör başka bir randevuda öğrenci olabilir) | "Mentörün bu saatte başka bir aktif randevusu var." |
 | 422 | Geçersiz istek gövdesi | Doğrulama hata listesi |
@@ -717,6 +718,7 @@ Ortak hatalar:
 | 404 | Randevu yok veya kullanıcı taraf değil | "Randevu bulunamadı." |
 | 403 | Öğrenci onay, red veya tamamlama dener | "Bu işlemi yalnızca mentör yapabilir." |
 | 403 | Mentör bekleyen talebi iptal etmeye çalışır | "Bekleyen talebi mentör iptal edemez; reddedebilir." |
+| 403 | Onayda taraflardan biri diğerini engellemiş (21. bölüm) | "Bu kullanıcıyla yeni randevu veya mesaj oluşturulamaz." |
 | 409 | Mevcut durumdan bu işleme geçilemez (ör. reddedilmiş randevuyu onaylamak) | "Randevu bu işlem için uygun durumda değil." |
 | 409 | Başlangıç saati geçmiş randevuyu onaylama | "Başlangıç saati geçmiş randevu onaylanamaz." |
 | 409 | Başlamış onaylı randevuyu iptal | "Başlamış veya geçmiş randevu iptal edilemez." |
@@ -729,13 +731,13 @@ Oluşan bildirimler: `approve` → öğrenciye `appointment_approved`; `reject` 
 
 ## 19. Randevu Mesajları (Faz 4)
 
-Bu bölüm frontend'in örnek veriyle çalışabilmesi için tanımlanmıştır. Uç noktalar, Mert'in engelleme modülü develop'a girdikten sonra kodlanacaktır; ondan önce mesajlaşma açılmaz.
+Bu bölüm frontend'in örnek veriyle çalışabilmesi için tanımlanmıştır. Engelleme modülü 21. bölümde tanımlıdır; mesaj gönderiminde `app.services.block.ensure_not_blocked()` çağrılır.
 
 Kurallar:
 
 - Yalnızca randevunun mentörü ve öğrencisi mesajları görebilir ve gönderebilir; diğer kullanıcılar için 404.
 - Yeni mesaj yalnızca `pending` ve `approved` durumlarında gönderilebilir. `rejected`, `cancelled` ve `completed` durumlarında eski mesajlar okunabilir, yeni mesaj 409 döner.
-- Taraflardan biri diğerini engellediyse yeni mesaj gönderilemez (403).
+- Taraflardan biri diğerini engellediyse yeni mesaj gönderilemez (403, "Bu kullanıcıyla yeni randevu veya mesaj oluşturulamaz."). Eski mesajlar okunabilir.
 - Her mesajda karşı tarafa `new_message` bildirimi aynı transaction içinde oluşturulur.
 
 ### Mesaj nesnesi
@@ -886,3 +888,111 @@ Doğrulama kuralları:
 | 422 | Geçersiz tarih, saat, parametre veya istek gövdesi |
 
 Tüm kullanıcıya gösterilen hata mesajları Türkçe olmalıdır.
+
+## 21. Engelleme (Faz 4)
+
+Sorumlu: Mert. Uygulama: `app/services/block.py`, `app/routers/blocks.py`.
+
+Randevu ekranındaki "Engelle" butonu içindir. Kullanıcı yalnızca randevu yaptığı (veya talep aldığı) bir kişiyi engelleyebilir. Engellenecek kişinin kimliği istemciden alınmaz; randevunun karşı tarafı sunucuda bulunur. Böylece rastgele kullanıcı kimlikleri denenerek kullanıcı varlığı öğrenilemez.
+
+Kurallar:
+
+- Engelleme çift yönlü uygulanır: taraflardan biri diğerini engellediyse aralarında yeni randevu talebi (18. bölüm), bekleyen talebin onayı (18. bölüm) ve yeni mesaj (19. bölüm) yapılamaz (403). Bekleyen talep yine reddedilebilir veya iptal edilebilir.
+- Kontrol, iki tarafın kullanıcı satırları kilitlendikten sonra yapılır; `POST /blocks` da aynı satırları aynı sırayla kilitler. Böylece eşzamanlı talep/onay ile engelleme arasında kontrol kaçmaz.
+- 403 metni iki yön için aynıdır; kullanıcı kimin kimi engellediğini öğrenemez.
+- Mevcut randevular otomatik iptal edilmez; taraflar 18. bölümdeki kurallarla iptal edebilir. Onaylanmış randevu onaylı kalır.
+- Engellenen kişiye bildirim gönderilmez.
+- Engeli yalnızca engelleyen kaldırabilir.
+- Diğer modüller kontrol için `ensure_not_blocked(db, user_a_id, user_b_id)` fonksiyonunu çağırır.
+
+Tüm uç noktalar `get_verified_user` ister: token yoksa veya geçersizse 401, hesap doğrulanmamışsa 403.
+
+### POST /blocks
+
+İstek gövdesi:
+
+```json
+{ "appointment_id": 15 }
+```
+
+Başarılı yanıt: HTTP 201 Created
+
+```json
+{
+  "user": { "id": 7, "full_name": "Ayşe Yılmaz" },
+  "created_at": "2026-12-09T15:00:00Z"
+}
+```
+
+| Kod | Durum | `detail` |
+|---|---|---|
+| 404 | Randevu yok veya kullanıcı taraf değil | "Randevu bulunamadı." |
+| 409 | Kişi zaten engellenmiş | "Bu kullanıcı zaten engellenmiş." |
+| 422 | Geçersiz gövde (ör. `user_id` gibi fazladan alan gönderilmesi) | Doğrulama hata listesi |
+
+### GET /blocks
+
+Kullanıcının engellediği kişileri yeniden eskiye listeler.
+
+```json
+{ "items": [ { "user": { "id": 7, "full_name": "Ayşe Yılmaz" }, "created_at": "2026-12-09T15:00:00Z" } ] }
+```
+
+### DELETE /blocks/{user_id}
+
+Engeli kaldırır. `user_id`, `GET /blocks` yanıtındaki `user.id` değeridir.
+
+Başarılı yanıt: HTTP 204 No Content. Kullanıcının böyle bir engeli yoksa 404 "Engelleme bulunamadı.".
+
+## 22. Şikâyet (Faz 4)
+
+Sorumlu: Mert. Uygulama: `app/services/complaint.py`, `app/routers/complaints.py`.
+
+Randevu ekranındaki "Şikâyet et" butonu içindir. Faz 2 kararı: şikâyet seans bitmeden açılabilir, otomatik ceza üretmez, admin gerekçeli karar verir. Admin incelemesi ve kararı Faz 5'te eklenecektir; bu fazda şikâyet `open` durumunda kaydedilir.
+
+Kurallar:
+
+- Yalnızca randevunun mentörü veya öğrencisi şikâyet açabilir; şikâyet edilen kişi randevunun karşı tarafıdır ve sunucuda bulunur.
+- Randevu durumundan bağımsızdır (`pending`, `approved`, `rejected`, `cancelled`, `completed`).
+- Bir kullanıcı aynı randevu için tek şikâyet açabilir.
+- Şikâyet edilen kişiye bildirim gönderilmez ve kişi şikâyeti göremez.
+- `status` istemciden alınmaz.
+- Açıklama düz metin olarak saklanır; frontend bunu HTML olarak değil metin olarak göstermelidir (QR-11).
+
+### POST /appointments/{appointment_id}/complaints
+
+İstek gövdesi:
+
+```json
+{
+  "category": "harassment",
+  "description": "Mesajlarda hakaret içeren ifadeler kullandı."
+}
+```
+
+- `category`: `harassment` (taciz/hakaret), `inappropriate_content` (uygunsuz içerik), `no_show` (seansa gelmedi), `spam`, `other`.
+- `description`: Baştaki ve sondaki boşluklar silindikten sonra 10-2000 karakter.
+
+Başarılı yanıt: HTTP 201 Created
+
+```json
+{
+  "id": 3,
+  "appointment_id": 15,
+  "reported_user": { "id": 7, "full_name": "Ayşe Yılmaz" },
+  "category": "harassment",
+  "description": "Mesajlarda hakaret içeren ifadeler kullandı.",
+  "status": "open",
+  "created_at": "2026-12-09T15:05:00Z"
+}
+```
+
+| Kod | Durum | `detail` |
+|---|---|---|
+| 404 | Randevu yok veya kullanıcı taraf değil | "Randevu bulunamadı." |
+| 409 | Aynı randevu için zaten şikâyet açılmış | "Bu randevu için zaten şikâyet oluşturdunuz." |
+| 422 | Geçersiz kategori, açıklama uzunluğu veya fazladan alan | Doğrulama hata listesi |
+
+### GET /complaints
+
+Kullanıcının açtığı şikâyetleri yeniden eskiye listeler: `{ "items": [ şikâyet nesnesi, ... ] }`. Kullanıcı hakkında açılan şikâyetler bu listede yer almaz.
