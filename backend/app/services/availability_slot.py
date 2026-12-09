@@ -48,10 +48,12 @@ def _get_owned_slot(
     slot_id: int,
 ) -> MentorAvailabilitySlot:
     slot = db.scalar(
-        select(MentorAvailabilitySlot).where(
+        select(MentorAvailabilitySlot)
+        .where(
             MentorAvailabilitySlot.id == slot_id,
             MentorAvailabilitySlot.mentor_user_id == user_id,
         )
+        .with_for_update()
     )
 
     if slot is None:
