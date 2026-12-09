@@ -373,6 +373,7 @@ Arama kuralları:
 - Büyük/küçük harf duyarsız kısmi eşleşme yapılır.
 - Kullanıcının kendi mentör profili sonuçlara dahil edilmez.
 - Doğrulanmamış kullanıcıların profilleri listelenmez.
+- Kullanıcının engellediği mentörler listelenmez (21. bölüm). Kullanıcıyı engellemiş mentörler listelenir; talep 403 alır.
 - Aynı mentör sonuçlarda tekrarlanmaz.
 - Sonuç bulunmadığında boş JSON dizisi döndürülür.
 
@@ -623,6 +624,8 @@ Tüm uç noktalar `get_verified_user` ister: token yoksa veya geçersizse 401, h
 Bir mentörün talep edilebilir slotlarını listeler. `mentor_id`, arama sonucundaki `mentor_id` ile aynıdır (mentör profili kimliği).
 
 İsteğe bağlı parametreler: `available_from`, `available_to` (17. bölümdeki arama filtresiyle aynı adlar ve kurallar). İkisi birlikte verilmelidir; verilirse yalnızca aralığın tamamen içine düşen slotlar döner.
+
+Kullanıcı bu mentörü engellediyse boş liste döner (21. bölüm).
 
 Başarılı yanıt: HTTP 200 OK
 
@@ -903,6 +906,7 @@ Kurallar:
 - Mevcut randevular otomatik iptal edilmez; taraflar 18. bölümdeki kurallarla iptal edebilir. Onaylanmış randevu onaylı kalır.
 - Engellenen kişiye bildirim gönderilmez.
 - Engeli yalnızca engelleyen kaldırabilir.
+- Kullanıcının engellediği mentör aramada (13. bölüm) ve boş saatlerde (18. bölüm) gösterilmez; öğrenci saat seçip son adımda 403 almaz. Ters yön filtrelenmez: kullanıcıyı engellemiş mentör görünmeye devam eder ve talep 403 alır, böylece kimin engellediği arama sonucundan anlaşılmaz.
 - Diğer modüller kontrol için `ensure_not_blocked(db, user_a_id, user_b_id)` fonksiyonunu çağırır.
 
 Tüm uç noktalar `get_verified_user` ister: token yoksa veya geçersizse 401, hesap doğrulanmamışsa 403.

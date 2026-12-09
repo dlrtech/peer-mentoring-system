@@ -42,7 +42,7 @@ def get_available_slots(
     current_user: User = Depends(get_verified_user),
 ):
     start, end = validate_time_range(available_from, available_to)
-    return list_available_slots(db, mentor_id, start, end)
+    return list_available_slots(db, mentor_id, start, end, current_user.id)
 
 
 @router.post(
