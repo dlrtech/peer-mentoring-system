@@ -176,8 +176,8 @@ describe('örnek veri modu', () => {
       my_role: 'mentee',
       request_note: 'Türev',
       course: { id: 1, code: 'BYM105' },
-      mentor: { full_name: 'Zeynep Arslan' },
-      allowed_actions: ['cancel', 'message'],
+      mentor: { full_name: 'Zeynep Arslan', mentor_id: 2 },
+      allowed_actions: ['cancel'],
     })
 
     const slots = await run(mock.getAvailableSlots(2))

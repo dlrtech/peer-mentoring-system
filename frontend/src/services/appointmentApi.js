@@ -10,8 +10,9 @@ const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
 
 export const REQUEST_NOTE_MAX_LENGTH = 500
 
-// Mesaj uç noktaları engelleme modülünden sonra gelecek (§19). O zamana kadar backend
-// allowed_actions içinde "message" gönderse bile ekranda mesaj düğmesi gösterilmez.
+// Mesaj uç noktaları engelleme modülünden sonra gelecek (§19). Backend o zamana kadar
+// "message" döndürmüyor (#35); bu süzgeç, backend eklediğinde ekranın hazır olmadan
+// mesaj düğmesi göstermemesi için ikinci bir güvencedir. Mesaj ekranı gelince true yapılır.
 const MESSAGING_ENABLED = false
 
 const STATUS_LABELS = {
@@ -83,8 +84,8 @@ function mockSlot(id, mentorId, days, hour) {
 
 // mentor_id değerleri mentorApi.js'deki örnek arama sonuçlarıyla aynıdır.
 const mockMentors = {
-  2: { user: { id: 102, full_name: 'Zeynep Arslan' }, courseIds: [1, 3] },
-  3: { user: { id: 103, full_name: 'Can Demir' }, courseIds: [2, 5, 6] },
+  2: { user: { id: 102, full_name: 'Zeynep Arslan', mentor_id: 2 }, courseIds: [1, 3] },
+  3: { user: { id: 103, full_name: 'Can Demir', mentor_id: 3 }, courseIds: [2, 5, 6] },
 }
 
 const mockCourseById = {
@@ -141,10 +142,11 @@ const isBooked = (slot) =>
   mockAppointments.some((item) => item.slot.id === slot.id && BOOKED.includes(item.status))
 
 // Öğrenci gözünden izin verilen işlemler (backend'deki _rejection kurallarının öğrenci kısmı).
+// "message", mesaj uç noktaları gelene kadar backend'de de dönmüyor (§18).
 function mockAllowedActions(appointment) {
   if (!ACTIVE.includes(appointment.status)) return []
   const canCancel = appointment.status === 'pending' || !hasStarted(appointment.slot)
-  return canCancel ? ['cancel', 'message'] : ['message']
+  return canCancel ? ['cancel'] : []
 }
 
 const withActions = (appointment) => ({

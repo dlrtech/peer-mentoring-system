@@ -9,6 +9,9 @@ import { dayKey, formatTimeRange, groupSlotsByDay } from '../../utils/dateTime.j
 const overlaps = (a, b) =>
   Date.parse(a.starts_at) < Date.parse(b.ends_at) && Date.parse(b.starts_at) < Date.parse(a.ends_at)
 
+// Gün çipindeki sayı yalnızca seçilebilir saatleri sayar (çakışanlar hariç).
+const freeLabel = (count) => (count > 0 ? `${count} boş saat` : 'Seçilebilir saat yok')
+
 function initialDay(slots, value) {
   const selected = slots.find((slot) => slot.id === value)
   return selected ? dayKey(selected.starts_at) : null
@@ -35,7 +38,9 @@ export default function SlotPicker({ slots, busySlots = [], value, onChange, err
               onClick={() => setChosenDay(item.key)}
             >
               {item.label}
-              <span className="day-chip-count">{item.slots.length} boş saat</span>
+              <span className="day-chip-count">
+                {freeLabel(item.slots.filter((slot) => !isBusy(slot)).length)}
+              </span>
             </button>
           ))}
         </div>

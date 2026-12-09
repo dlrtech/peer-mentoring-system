@@ -155,6 +155,8 @@ describe('giriş ve yükleme', () => {
     await screen.findByRole('radio', { name: /10:00/ })
     expect(timeOption('14:00 – 15:00')).toBeDisabled()
     expect(screen.getByText('Başka randevun var')).toBeInTheDocument()
+    // Gün çipi yalnızca seçilebilir saatleri sayar
+    expect(screen.getByRole('button', { name: /10 Ocak Pazar/ })).toHaveTextContent('1 boş saat')
     expect(timeOption('10:00 – 11:00')).toBeEnabled()
   })
 })
