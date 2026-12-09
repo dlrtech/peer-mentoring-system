@@ -32,3 +32,23 @@ class User(Base):
         uselist=False,
         cascade="all, delete-orphan"
     )
+
+    availability_slots = relationship(
+        "MentorAvailabilitySlot",
+        back_populates="mentor",
+        passive_deletes="all",
+    )
+
+    received_notifications = relationship(
+        "Notification",
+        foreign_keys="Notification.recipient_user_id",
+        back_populates="recipient",
+        passive_deletes="all",
+    )
+
+    sent_notifications = relationship(
+        "Notification",
+        foreign_keys="Notification.actor_user_id",
+        back_populates="actor",
+        passive_deletes="all",
+    )
