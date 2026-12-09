@@ -12,6 +12,7 @@ import {
 } from '../../services/appointmentApi.js'
 import { courseLabel } from '../../services/mentorApi.js'
 import { formatDay, formatTimeRange } from '../../utils/dateTime.js'
+import SafetyActions from './SafetyActions.jsx'
 import StatusBadge from './StatusBadge.jsx'
 
 function cancelledByText(appointment) {
@@ -89,7 +90,13 @@ function CancelControls({ appointment, onCancelled }) {
   )
 }
 
-export default function AppointmentCard({ appointment, highlighted = false, onCancelled }) {
+// safety: "⋯" menüsünün durumu ve geri çağrıları (SafetyActions); verilmezse menü gösterilmez.
+export default function AppointmentCard({
+  appointment,
+  highlighted = false,
+  onCancelled,
+  safety = null,
+}) {
   const { slot, course, mentor, request_note: note } = appointment
   const canCancel = visibleActions(appointment).includes('cancel')
   const cancelledBy = cancelledByText(appointment)
@@ -108,6 +115,7 @@ export default function AppointmentCard({ appointment, highlighted = false, onCa
       {note && <p className="text-muted appointment-note">Notun: {note}</p>}
       {cancelledBy && <p className="text-muted">{cancelledBy}</p>}
       {canCancel && <CancelControls appointment={appointment} onCancelled={onCancelled} />}
+      {safety && <SafetyActions appointment={appointment} {...safety} />}
     </article>
   )
 }

@@ -15,6 +15,13 @@ vi.mock('../services/appointmentApi.js', async (importOriginal) => ({
   cancelAppointment: vi.fn(),
 }))
 
+// "⋯" menüsü (Şikâyet et / Engelle) servisi de sahte; ayrıntılı testleri SafetyActions.test.jsx'te.
+vi.mock('../services/safetyApi.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  listBlocks: vi.fn().mockResolvedValue({ items: [] }),
+  listComplaints: vi.fn().mockResolvedValue({ items: [] }),
+}))
+
 const ME = { id: 1, full_name: 'Ayşe Yılmaz' }
 
 function appointment(id, status, overrides = {}) {
@@ -91,7 +98,7 @@ describe('liste', () => {
     expect(
       within(cards()[1]).getByRole('button', { name: 'Randevuyu iptal et' }),
     ).toBeInTheDocument()
-    expect(within(cards()[2]).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(cards()[2]).queryByRole('button', { name: /iptal/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /mesaj/i })).not.toBeInTheDocument()
   })
 
@@ -219,7 +226,7 @@ describe('iptal', () => {
     const first = within(cards()[0])
     expect(await first.findByText('İptal Edildi')).toBeInTheDocument()
     expect(first.getByText('Sen iptal ettin.')).toBeInTheDocument()
-    expect(first.queryByRole('button')).not.toBeInTheDocument()
+    expect(first.queryByRole('button', { name: /iptal/i })).not.toBeInTheDocument()
     expect(screen.getByText('Randevu iptal edildi.')).toBeInTheDocument()
   })
 
