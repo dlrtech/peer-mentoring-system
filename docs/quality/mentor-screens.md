@@ -7,7 +7,9 @@ Sorumlu: Miraç Arda Seçkin · Faz 4, Sistematik Test ve Kalite Güvencesi
 | Dosya | İçerik |
 |---|---|
 | `frontend/src/pages/MentorSearch.jsx` | `/mentor/search`: ders adıyla mentor arama ekranı |
-| `frontend/src/pages/MentorProfile.jsx` | `/mentor/profile`: profil oluşturma, profil görüntüleme, ders ekleme |
+| `frontend/src/pages/MentorProfile.jsx` | `/mentor/profile`: profil oluşturma, görüntüleme ve düzenleme (§9) |
+| `frontend/src/components/ProfileForm.jsx`, `MentorCourses.jsx` | Ortak profil formu; ders listesi, çıkarma ve harf notu (§9) |
+| `frontend/src/services/mentorProfileRules.js` | Profil doğrulama ve hata mesajı kuralları (§9) |
 | `frontend/src/components/MentorCard.jsx` | Arama sonucundaki mentor kartı |
 | `frontend/src/services/mentorApi.js` | Profil, ders ve arama istekleri; `courseLabel`; örnek veri modu |
 | `*.test.jsx`, `mentorApi.test.js` | Bu rapor için yazılan testler (aynı klasörlerde) |
@@ -211,7 +213,8 @@ Toplam: **84 yeni test**, hepsi geçiyor. Frontend'in tamamında 121/121 (Berat'
 ## 7. Bilinen sınırlamalar
 
 - Testler API katmanını sahte fonksiyonla değiştirir. Ekranlar gerçek backend ile otomatik testte birlikte çalıştırılmamıştır. Uçtan uca (Playwright) senaryolar sonraki adım olabilir.
-- `MentorProfile.jsx`'teki dört fonksiyon CC = 9 ile sınıra yakındır (bkz. §2.2). PR #21 ve #22'nin ekranları eklenirken bölünmelidir.
+- `MentorProfile.jsx`'teki dört fonksiyonun CC = 9 olması (§2.2) §9'daki bölmeyle giderildi; en yüksek değer artık 7.
+- Harf notunu değiştirmek için API'de uç nokta yok; ekran "çıkar ve notuyla yeniden ekle" yolunu gösterir (§9).
 - Bakım yapılabilirlik endeksi (MI) ölçülmemiştir (bkz. §3).
 - `jsdom` gerçek tarayıcı değildir. Yerleşim ve görünüm bu testlerin kapsamı dışındadır, ekranlar tarayıcıda elle denenmiştir.
 
@@ -229,13 +232,45 @@ npm test
 # --coverage.reporter=json-summary kullanılabilir (coverage/coverage-summary.json).
 npx vitest run --coverage.enabled --coverage.reporter=text \
   --coverage.include='src/pages/Mentor*.jsx' \
-  --coverage.include='src/components/MentorCard.jsx' \
-  --coverage.include='src/services/mentorApi.js'
+  --coverage.include='src/components/Mentor*.jsx' \
+  --coverage.include='src/components/ProfileForm.jsx' \
+  --coverage.include='src/services/mentor*.js'
 
 # McCabe: her fonksiyonun değerini görmek için sınır 1 yapılır (ayar dosyası geçici)
 echo '{"plugins":["react"],"rules":{"complexity":["warn",{"max":1}]}}' > /tmp/cc.json
 npx oxlint -c /tmp/cc.json src/pages/MentorSearch.jsx src/pages/MentorProfile.jsx \
-  src/components/MentorCard.jsx src/services/mentorApi.js
+  src/components/MentorCard.jsx src/components/MentorCourses.jsx src/components/ProfileForm.jsx \
+  src/services/mentorApi.js src/services/mentorProfileRules.js
 ```
+
+## 9. Ek: Profil düzenleme, ders çıkarma ve harf notu (PR #21 / #22 API'leri)
+
+Kullanılan uçlar: `PATCH /mentors/profile` (kısmi güncelleme), `DELETE /mentors/courses/{id}` (204), `POST /mentors/courses` içinde isteğe bağlı `letter_grade` (AA, BA, BB, CB, CC). Örnek veri modu aynı kuralları (404 / 422) uygular.
+
+### 9.1 Yapı
+
+Ekleme öncesi `MentorProfile.jsx`'te dört fonksiyon CC = 9 idi. Yeni ekranlar eklenmeden önce dosya bölündü:
+
+| Dosya | İçerik | En yüksek CC |
+|---|---|---|
+| `services/mentorProfileRules.js` | Doğrulama, sunucu alan hataları, değişen alanlar, hata mesajları (saf fonksiyonlar) | 5 |
+| `components/ProfileForm.jsx` | Oluşturma ve düzenlemede ortak form | 5 |
+| `components/MentorCourses.jsx` | Ders listesi, not rozeti, çıkarma onayı, ders + not ekleme | 6 |
+| `pages/MentorProfile.jsx` | Yükleme, oluştur / görüntüle / düzenle durumları | 5 |
+| `services/mentorApi.js` | `updateProfile`, `removeCourse`, `addCourse(id, not)` | 7 |
+
+Tüm fonksiyonlar ≤ 10 (kapı). Kapsam beş dosyada da %100 satır / dal / fonksiyon.
+
+### 9.2 Kara kutu testleri
+
+| Alan | Test sayısı | Örnek durumlar |
+|---|---|---|
+| Profil düzenleme | 9 | Mevcut değerlerle açılır; yalnız değişen alan gönderilir; değişiklik yoksa istek atılmaz; 422 alan hatası; Vazgeç değişiklikleri atar |
+| Ders çıkarma | 7 | Onay sorulur; Vazgeç istek atmaz; başarı mesajı; 404 → ders listeden düşer ("zaten profilinde değildi"); 422 / 500 mesajları; istek sürerken düğme kilitli |
+| Harf notu | 5 | Notla ekleme; notsuz ekleme; rozet gösterimi; 422 `letter_grade` → Türkçe mesaj; not değiştirme ipucu |
+| `mentorProfileRules.test.js` | 19 | Sınır değerleri (1/500, 2/100), boşluk kırpma, tüm hata eşlemeleri |
+| `mentorApi.test.js` (ek) | 6 | Gerçek uç yolları; örnek modda 404 / 422 / 204 kuralları |
+
+Frontend toplamı: 174/174 test geçiyor (`MentorProfile` 56, `mentorApi` 31, `mentorProfileRules` 19).
 
 Not: Bu rapor, sadeleştirme ve testler YZ (Claude) desteğiyle hazırlanmıştır; tüm ölçümler ve testler çalıştırılarak alınmıştır.

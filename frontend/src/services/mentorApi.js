@@ -9,13 +9,23 @@ import { api, ApiError } from './api.js'
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
 
+// Sözleşmedeki harf notları (docs/api-contract.md §12). Not girmek isteğe bağlıdır.
+export const LETTER_GRADES = ['AA', 'BA', 'BB', 'CB', 'CC']
+
 // --- Gerçek API ---
 
 const realApi = {
   getMyProfile: () => api.get('/mentors/profile'),
   createProfile: ({ bio, department }) => api.post('/mentors/profile', { bio, department }),
+  updateProfile: (changes) => api.patch('/mentors/profile', changes),
   getCourses: () => api.get('/courses'),
-  addCourse: (courseId) => api.post('/mentors/courses', { course_id: courseId }),
+  // Harf notu isteğe bağlıdır; seçilmediyse alan hiç gönderilmez (backend null kabul eder).
+  addCourse: (courseId, letterGrade) =>
+    api.post(
+      '/mentors/courses',
+      letterGrade ? { course_id: courseId, letter_grade: letterGrade } : { course_id: courseId },
+    ),
+  removeCourse: (courseId) => api.delete(`/mentors/courses/${courseId}`),
   searchMentors: (courseName, options) =>
     api.get(`/mentors/search?course_name=${encodeURIComponent(courseName)}`, options),
 }
@@ -85,11 +95,23 @@ const mockApi = {
     }
     return copy(mockMyProfile)
   },
+  async updateProfile(changes) {
+    await delay()
+    if (!mockMyProfile) throw new ApiError(404, 'Mentor profili bulunamadı', { hadToken: true })
+    // Sözleşme: en az bir alan gönderilmeli; yalnız gönderilen alanlar değişir.
+    if (changes.bio === undefined && changes.department === undefined) {
+      throw new ApiError(422, [{ loc: ['body'], msg: 'En az bir alan göndermelisiniz.' }])
+    }
+    for (const field of ['bio', 'department']) {
+      if (changes[field] !== undefined) mockMyProfile[field] = changes[field].trim()
+    }
+    return copy(mockMyProfile)
+  },
   async getCourses() {
     await delay()
     return copy(mockCourses)
   },
-  async addCourse(courseId) {
+  async addCourse(courseId, letterGrade) {
     await delay()
     if (!mockMyProfile) throw new ApiError(404, 'Mentor profili bulunamadı', { hadToken: true })
     const course = mockCourses.find((item) => item.id === courseId)
@@ -97,8 +119,30 @@ const mockApi = {
     if (mockMyProfile.courses.some((item) => item.id === courseId)) {
       throw new ApiError(409, 'Ders zaten ekli', { hadToken: true })
     }
-    mockMyProfile.courses.push({ id: course.id, code: course.code, name: course.name })
-    return { id: mockNextId++, mentor_id: mockMyProfile.id, course_id: courseId }
+    const grade = letterGrade ?? null
+    if (grade !== null && !LETTER_GRADES.includes(grade)) {
+      throw new ApiError(422, [{ loc: ['body', 'letter_grade'], msg: 'Geçersiz harf notu' }])
+    }
+    mockMyProfile.courses.push({
+      id: course.id,
+      code: course.code,
+      name: course.name,
+      letter_grade: grade,
+    })
+    return {
+      id: mockNextId++,
+      mentor_id: mockMyProfile.id,
+      course_id: courseId,
+      letter_grade: grade,
+    }
+  },
+  async removeCourse(courseId) {
+    await delay()
+    if (!mockMyProfile) throw new ApiError(404, 'Mentor profili bulunamadı', { hadToken: true })
+    const index = mockMyProfile.courses.findIndex((item) => item.id === courseId)
+    if (index === -1) throw new ApiError(404, 'Ders profilde yok', { hadToken: true })
+    mockMyProfile.courses.splice(index, 1)
+    return null // 204 No Content
   },
   async searchMentors(courseName) {
     await delay()
@@ -129,11 +173,17 @@ export const getMyProfile = () => source.getMyProfile()
 // POST /mentors/profile — { bio, department }
 export const createProfile = (data) => source.createProfile(data)
 
+// PATCH /mentors/profile — yalnız değişen alanlar: { bio?, department? } (en az biri)
+export const updateProfile = (changes) => source.updateProfile(changes)
+
 // GET /courses — ortak ders listesi
 export const getCourses = () => source.getCourses()
 
-// POST /mentors/courses — { course_id }
-export const addCourse = (courseId) => source.addCourse(courseId)
+// POST /mentors/courses — { course_id, letter_grade? }
+export const addCourse = (courseId, letterGrade) => source.addCourse(courseId, letterGrade)
+
+// DELETE /mentors/courses/{course_id} — 204, gövde yok. Profilde yoksa ApiError(404).
+export const removeCourse = (courseId) => source.removeCourse(courseId)
 
 // GET /mentors/search?course_name=... — sonuç yoksa []
 export const searchMentors = (courseName, options) => source.searchMentors(courseName, options)

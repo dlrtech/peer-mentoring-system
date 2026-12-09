@@ -72,6 +72,21 @@ describe('gerçek API modu', () => {
     expect(api.post).toHaveBeenCalledWith('/mentors/courses', { course_id: 7 })
   })
 
+  it('addCourse harf notuyla → { course_id, letter_grade }', async () => {
+    await mentorApi.addCourse(7, 'BA')
+    expect(api.post).toHaveBeenCalledWith('/mentors/courses', { course_id: 7, letter_grade: 'BA' })
+  })
+
+  it('updateProfile → PATCH /mentors/profile, yalnız verilen alanlar', async () => {
+    await mentorApi.updateProfile({ bio: 'Yeni' })
+    expect(api.patch).toHaveBeenCalledWith('/mentors/profile', { bio: 'Yeni' })
+  })
+
+  it('removeCourse → DELETE /mentors/courses/{id}', async () => {
+    await mentorApi.removeCourse(7)
+    expect(api.delete).toHaveBeenCalledWith('/mentors/courses/7')
+  })
+
   it('searchMentors ders adını URL için kodlar ve iptal sinyalini iletir', async () => {
     const options = { signal: new AbortController().signal }
     await mentorApi.searchMentors('C++ & Veri Yapıları %', options)
@@ -133,7 +148,7 @@ describe('örnek veri modu', () => {
     const { value } = await call(mentorApi.addCourse(7))
     expect(value).toMatchObject({ course_id: 7 })
     expect((await call(mentorApi.getMyProfile())).value.courses).toEqual([
-      { id: 7, code: 'BYM452', name: 'Görüntü İşleme' },
+      { id: 7, code: 'BYM452', name: 'Görüntü İşleme', letter_grade: null },
     ])
     expect((await call(mentorApi.addCourse(7))).error.status).toBe(409)
     expect((await call(mentorApi.addCourse(999))).error.status).toBe(404)
@@ -164,5 +179,31 @@ describe('örnek veri modu', () => {
     await call(mentorApi.addCourse(4)) // Veritabanı Yönetimi: başka mentorda yok
     const { value } = await call(mentorApi.searchMentors('veritabanı'))
     expect(value).toEqual([])
+  })
+
+  it('profil güncelleme: profil yoksa 404, boş istek 422, yalnız gönderilen alan değişir', async () => {
+    expect((await call(mentorApi.updateProfile({ bio: 'x' }))).error.status).toBe(404)
+    await call(mentorApi.createProfile({ bio: 'b', department: 'd' }))
+    expect((await call(mentorApi.updateProfile({}))).error.status).toBe(422)
+    const { value } = await call(mentorApi.updateProfile({ department: ' Fizik ' }))
+    expect(value).toMatchObject({ bio: 'b', department: 'Fizik' })
+    expect((await call(mentorApi.getMyProfile())).value.department).toBe('Fizik')
+  })
+
+  it('harf notuyla ders eklenir; geçersiz not 422', async () => {
+    await call(mentorApi.createProfile({ bio: 'b', department: 'd' }))
+    expect((await call(mentorApi.addCourse(1, 'BA'))).value.letter_grade).toBe('BA')
+    expect((await call(mentorApi.getMyProfile())).value.courses[0].letter_grade).toBe('BA')
+    expect((await call(mentorApi.addCourse(2, 'FF'))).error.status).toBe(422)
+    expect((await call(mentorApi.getMyProfile())).value.courses).toHaveLength(1)
+  })
+
+  it('ders çıkarma: profil yoksa 404, profilde olmayan ders 404, başarıda null (204)', async () => {
+    expect((await call(mentorApi.removeCourse(1))).error.status).toBe(404)
+    await call(mentorApi.createProfile({ bio: 'b', department: 'd' }))
+    await call(mentorApi.addCourse(1))
+    expect((await call(mentorApi.removeCourse(2))).error.status).toBe(404)
+    expect((await call(mentorApi.removeCourse(1))).value).toBeNull()
+    expect((await call(mentorApi.getMyProfile())).value.courses).toEqual([])
   })
 })
