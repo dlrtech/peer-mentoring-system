@@ -22,6 +22,7 @@ from app.main import app
 from app.models import Appointment, Course, MentorCourse, MentorProfile, Notification, User
 from app.models.mentor_availability_slot import MentorAvailabilitySlot
 from app.security.token import create_access_token
+from app.services.notification import add_notification
 
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
 TOMORROW_10 = (NOW + timedelta(days=1)).replace(hour=10, minute=0, second=0)
@@ -411,3 +412,67 @@ def test_failed_action_creates_no_notification(client, session_factory, world):
     before = notifications(session_factory, world["mehmet"])
     act(client, world["mehmet"], created["id"], "approve")  # 403
     assert notifications(session_factory, world["mehmet"]) == before
+
+
+# --- Kalite raporu sırasında bulunan kapsam boşlukları ------------------------------
+
+
+def test_slot_of_unverified_or_profileless_mentor_returns_404(client, session_factory, world):
+    db = session_factory()
+    unverified = User(full_name="Doğrulanmamış Mentör", email="u@example.com", password_hash="x", is_verified=False)
+    no_profile = User(full_name="Profilsiz", email="p@example.com", password_hash="x", is_verified=True)
+    db.add_all([unverified, no_profile])
+    db.flush()
+    db.add(MentorProfile(user_id=unverified.id, bio="x", department="YM"))
+    db.commit()
+    unverified_id, no_profile_id = unverified.id, no_profile.id
+    db.close()
+
+    for mentor_id in (unverified_id, no_profile_id):
+        slot_id = add_slot(session_factory, mentor_id, TOMORROW_10 + timedelta(hours=5))
+        assert request(client, world["mehmet"], slot_id, world["mat"]).status_code == 404
+
+
+def test_list_role_filter_separates_mentor_and_mentee_appointments(client, session_factory, world):
+    # Ayşe hem öğrenci (Zeynep'ten) hem mentör (Mehmet'e) olarak randevuya taraf.
+    as_mentee = request(client, world["ayse"], world["zeynep_1030"], world["mat"]).json()
+    later = add_slot(session_factory, world["ayse"], TOMORROW_10 + timedelta(hours=4))
+    as_mentor = request(client, world["mehmet"], later, world["mat"]).json()
+
+    def ids(role):
+        body = client.get("/appointments", params={"role": role}, headers=h(world["ayse"])).json()
+        return [i["id"] for i in body["items"]]
+
+    assert ids("mentee") == [as_mentee["id"]]
+    assert ids("mentor") == [as_mentor["id"]]
+    assert ids("all") == [as_mentee["id"], as_mentor["id"]]
+
+
+def test_transition_on_unknown_appointment_returns_404(client, world):
+    for action in ("approve", "reject", "cancel", "complete"):
+        assert act(client, world["ayse"], 9999, action).status_code == 404
+
+
+def test_explicit_null_request_note_is_accepted(client, world):
+    response = client.post(
+        "/appointments",
+        json={"slot_id": world["ayse_10"], "course_id": world["mat"], "request_note": None},
+        headers=h(world["mehmet"]),
+    )
+    assert response.status_code == 201
+    assert response.json()["request_note"] is None
+
+
+def test_add_notification_skips_the_actor(session_factory, world):
+    db = session_factory()
+    actor = db.get(User, world["ayse"])
+    add_notification(
+        db,
+        recipient_user_id=actor.id,
+        actor=actor,
+        notification_type="appointment_cancelled",
+        message="kendine bildirim",
+    )
+    db.commit()
+    db.close()
+    assert notifications(session_factory, world["ayse"]) == []
