@@ -22,6 +22,7 @@ from app.schemas.appointment import (
     AppointmentListResponse,
     AppointmentResponse,
     CourseSummary,
+    MentorSummary,
     SlotSummary,
     UserSummary,
 )
@@ -65,7 +66,9 @@ def _error(code: int, detail: str) -> HTTPException:
 
 def _with_relations(statement):
     return statement.options(
-        selectinload(Appointment.slot).selectinload(MentorAvailabilitySlot.mentor),
+        selectinload(Appointment.slot)
+        .selectinload(MentorAvailabilitySlot.mentor)
+        .selectinload(User.mentor_profile),
         selectinload(Appointment.mentee),
         selectinload(Appointment.course),
     )
@@ -138,14 +141,13 @@ def _rejection(
 
 
 def allowed_actions(appointment: Appointment, role: str, now: datetime) -> list[str]:
-    actions = [
+    # "message" değeri, mesaj uç noktaları (§19) develop'a girdiğinde eklenecek;
+    # o zamana kadar listelenirse frontend'in "Mesaj" butonu 404'e gider (Berat, #34).
+    return [
         action
         for action in TRANSITION_ACTIONS
         if _rejection(action, appointment, role, now) is None
     ]
-    if appointment.status in ACTIVE_STATUSES:
-        actions.append("message")
-    return actions
 
 
 # --- Yanıt ---------------------------------------------------------------------
@@ -165,7 +167,11 @@ def to_response(
             id=slot.id, starts_at=as_utc(slot.starts_at), ends_at=as_utc(slot.ends_at)
         ),
         course=CourseSummary.model_validate(appointment.course),
-        mentor=UserSummary(id=slot.mentor.id, full_name=slot.mentor.full_name),
+        mentor=MentorSummary(
+            id=slot.mentor.id,
+            full_name=slot.mentor.full_name,
+            mentor_id=slot.mentor.mentor_profile.id if slot.mentor.mentor_profile else None,
+        ),
         mentee=UserSummary(
             id=appointment.mentee.id, full_name=appointment.mentee.full_name
         ),

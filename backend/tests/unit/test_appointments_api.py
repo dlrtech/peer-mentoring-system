@@ -208,8 +208,10 @@ def test_request_creates_pending_and_notifies_mentor(client, session_factory, wo
     assert body["status"] == "pending"
     assert body["request_note"] == "Türev konusu"
     assert body["my_role"] == "mentee"
-    assert body["allowed_actions"] == ["cancel", "message"]
-    assert body["mentor"] == {"id": world["ayse"], "full_name": "Ayşe Yılmaz"}
+    assert body["allowed_actions"] == ["cancel"]
+    assert body["mentor"] == {
+        "id": world["ayse"], "full_name": "Ayşe Yılmaz", "mentor_id": world["ayse_profile"],
+    }
     assert body["mentee"] == {"id": world["mehmet"], "full_name": "Mehmet Kaya"}
     assert body["course"]["code"] == "MAT101"
     assert notifications(session_factory, world["ayse"]) == [
@@ -294,7 +296,7 @@ def test_get_appointment_parties_only(client, world):
     mentor_view = client.get(f"/appointments/{created['id']}", headers=h(world["ayse"]))
     assert mentor_view.status_code == 200
     assert mentor_view.json()["my_role"] == "mentor"
-    assert mentor_view.json()["allowed_actions"] == ["approve", "reject", "message"]
+    assert mentor_view.json()["allowed_actions"] == ["approve", "reject"]
 
     assert client.get(f"/appointments/{created['id']}", headers=h(world["zeynep"])).status_code == 404
     assert client.get("/appointments/9999", headers=h(world["ayse"])).status_code == 404
@@ -334,7 +336,7 @@ def test_mentor_approves_and_mentee_is_notified(client, session_factory, world):
     assert response.status_code == 200
     assert response.json()["status"] == "approved"
     assert response.json()["responded_at"] is not None
-    assert response.json()["allowed_actions"] == ["cancel", "message"]
+    assert response.json()["allowed_actions"] == ["cancel"]
     assert notifications(session_factory, world["mehmet"])[-1][:3] == ("appointment_approved", world["ayse"], created["id"])
 
 
