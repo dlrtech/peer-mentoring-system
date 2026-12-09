@@ -88,42 +88,53 @@ def _role(appointment: Appointment, user_id: int) -> str | None:
 # --- Kural kontrolü (tek kaynak) -----------------------------------------------
 
 
-def _rejection(
-    action: str, appointment: Appointment, role: str, now: datetime
-) -> HTTPException | None:
-    """İşlem yapılamıyorsa nedenini döner, yapılabiliyorsa None."""
-    current = appointment.status
-    starts_at = as_utc(appointment.slot.starts_at)
-    ends_at = as_utc(appointment.slot.ends_at)
-
+def _role_problem(action: str, current: str, role: str) -> HTTPException | None:
+    """Rol kuralları: kim hangi işlemi yapabilir (403)."""
     if action in MENTOR_ONLY_ACTIONS and role != "mentor":
         return _error(status.HTTP_403_FORBIDDEN, "Bu işlemi yalnızca mentör yapabilir.")
-
-    if current not in VALID_FROM[action]:
-        return _error(
-            status.HTTP_409_CONFLICT, "Randevu bu işlem için uygun durumda değil."
-        )
-
     if action == "cancel" and current == "pending" and role == "mentor":
         return _error(
             status.HTTP_403_FORBIDDEN,
             "Bekleyen talebi mentör iptal edemez; reddedebilir.",
         )
+    return None
 
+
+def _time_problem(
+    action: str, current: str, starts_at: datetime, ends_at: datetime, now: datetime
+) -> HTTPException | None:
+    """Zaman kuralları: başlangıçtan sonra onay/iptal yok, bitişten önce tamamlama yok (409)."""
     if action == "approve" and now >= starts_at:
         return _error(
             status.HTTP_409_CONFLICT, "Başlangıç saati geçmiş randevu onaylanamaz."
         )
-
     if action == "cancel" and current == "approved" and now >= starts_at:
         return _error(
             status.HTTP_409_CONFLICT, "Başlamış veya geçmiş randevu iptal edilemez."
         )
-
     if action == "complete" and now < ends_at:
         return _error(status.HTTP_409_CONFLICT, "Randevu bitmeden tamamlanamaz.")
-
     return None
+
+
+def _rejection(
+    action: str, appointment: Appointment, role: str, now: datetime
+) -> HTTPException | None:
+    """İşlem yapılamıyorsa nedenini döner, yapılabiliyorsa None.
+    Sıra: rol (403) → durum geçişi (409) → zaman (409)."""
+    current = appointment.status
+    problem = _role_problem(action, current, role)
+    if problem is None and current not in VALID_FROM[action]:
+        problem = _error(
+            status.HTTP_409_CONFLICT, "Randevu bu işlem için uygun durumda değil."
+        )
+    return problem or _time_problem(
+        action,
+        current,
+        as_utc(appointment.slot.starts_at),
+        as_utc(appointment.slot.ends_at),
+        now,
+    )
 
 
 def allowed_actions(appointment: Appointment, role: str, now: datetime) -> list[str]:
@@ -210,14 +221,22 @@ def _has_conflict(
 # --- Talep ---------------------------------------------------------------------
 
 
-def create_appointment(
-    db: Session, user: User, data: AppointmentCreate
-) -> AppointmentResponse:
-    now = utcnow()
+def _ensure_not_started(slot: MentorAvailabilitySlot, now: datetime) -> None:
+    if as_utc(slot.starts_at) <= now:
+        raise _error(
+            status.HTTP_409_CONFLICT,
+            "Başlangıç saati geçmiş bir aralığa randevu talep edilemez.",
+        )
 
+
+def _bookable_slot(
+    db: Session, user: User, slot_id: int, now: datetime
+) -> tuple[MentorAvailabilitySlot, MentorProfile]:
+    """Slotu kilitleyerek yükler; var, aktif, doğrulanmış bir mentöre ait, kullanıcının
+    kendisine ait değil ve başlamamış olmalı."""
     slot = db.scalar(
         select(MentorAvailabilitySlot)
-        .where(MentorAvailabilitySlot.id == data.slot_id)
+        .where(MentorAvailabilitySlot.id == slot_id)
         .with_for_update()
     )
     if slot is None or not slot.is_active:
@@ -236,16 +255,15 @@ def create_appointment(
             "Kendi uygunluk aralığınıza randevu talep edemezsiniz.",
         )
 
-    if as_utc(slot.starts_at) <= now:
-        raise _error(
-            status.HTTP_409_CONFLICT,
-            "Başlangıç saati geçmiş bir aralığa randevu talep edilemez.",
-        )
+    _ensure_not_started(slot, now)
+    return slot, profile
 
+
+def _ensure_course_taught(db: Session, profile: MentorProfile, course_id: int) -> None:
     teaches_course = db.scalar(
         select(MentorCourse.id).where(
             MentorCourse.mentor_id == profile.id,
-            MentorCourse.course_id == data.course_id,
+            MentorCourse.course_id == course_id,
         )
     )
     if teaches_course is None:
@@ -253,15 +271,12 @@ def create_appointment(
             status.HTTP_409_CONFLICT, "Seçilen ders bu mentörün dersleri arasında değil."
         )
 
-    _lock_users(db, user.id, slot.mentor_user_id)
 
-    # Kilit beklenirken slot başlamış olabilir: zaman koşulu güncel saatle yeniden kontrol edilir.
-    if as_utc(slot.starts_at) <= utcnow():
-        raise _error(
-            status.HTTP_409_CONFLICT,
-            "Başlangıç saati geçmiş bir aralığa randevu talep edilemez.",
-        )
-
+def _ensure_slot_available(
+    db: Session, user: User, slot: MentorAvailabilitySlot
+) -> None:
+    """Kilitler alındıktan sonra çağrılır: slot dolu mu, iki tarafın çakışan aktif
+    randevusu var mı?"""
     slot_taken = db.scalar(
         select(Appointment.id).where(
             Appointment.slot_id == slot.id,
@@ -280,6 +295,18 @@ def create_appointment(
             status.HTTP_409_CONFLICT,
             "Mentörün bu saatte başka bir aktif randevusu var.",
         )
+
+
+def create_appointment(
+    db: Session, user: User, data: AppointmentCreate
+) -> AppointmentResponse:
+    slot, profile = _bookable_slot(db, user, data.slot_id, utcnow())
+    _ensure_course_taught(db, profile, data.course_id)
+
+    _lock_users(db, user.id, slot.mentor_user_id)
+    # Kilit beklenirken slot başlamış olabilir: zaman koşulu güncel saatle yeniden kontrol edilir.
+    _ensure_not_started(slot, utcnow())
+    _ensure_slot_available(db, user, slot)
 
     appointment = Appointment(
         slot_id=slot.id,
@@ -302,7 +329,7 @@ def create_appointment(
         )
         db.commit()
     except IntegrityError:
-        # Aynı slota eşzamanlı ikinci talep: partial unique index yakalar.
+        # Aynı slota eşzamanlı ikinci talep: partial unique index yakalar (son savunma).
         db.rollback()
         raise _error(status.HTTP_409_CONFLICT, "Bu uygunluk aralığı dolu.")
 
@@ -379,68 +406,73 @@ def list_appointments(
 # --- Durum geçişleri -------------------------------------------------------------
 
 
-def transition(
-    db: Session, user: User, appointment_id: int, action: str
-) -> AppointmentResponse:
+# İşlem → (yeni durum, zaman alanı, işlemi yapan alanı, bildirim türü, bildirim metni)
+TRANSITION_EFFECTS = {
+    "approve": ("approved", "responded_at", None,
+                "appointment_approved", "randevu talebinizi onayladı."),
+    "reject": ("rejected", "responded_at", None,
+               "appointment_rejected", "randevu talebinizi reddetti."),
+    "cancel": ("cancelled", "cancelled_at", "cancelled_by_user_id",
+               "appointment_cancelled", "randevuyu iptal etti."),
+    "complete": ("completed", "completed_at", "completed_by_user_id",
+                 "appointment_completed", "randevuyu tamamlandı olarak işaretledi."),
+}
+
+
+def _load_as_party(
+    db: Session, user: User, appointment_id: int
+) -> tuple[Appointment, str]:
+    """Randevuyu kilitleyerek yükler. Yoksa ya da kullanıcı taraf değilse 404."""
     appointment = db.scalar(
         _with_relations(
             select(Appointment).where(Appointment.id == appointment_id)
         ).with_for_update(of=Appointment)
     )
-    if appointment is None:
-        raise _error(status.HTTP_404_NOT_FOUND, NOT_FOUND)
-
-    role = _role(appointment, user.id)
+    role = _role(appointment, user.id) if appointment is not None else None
     if role is None:
         raise _error(status.HTTP_404_NOT_FOUND, NOT_FOUND)
+    return appointment, role
+
+
+def _recheck_approval(db: Session, appointment: Appointment, role: str) -> datetime:
+    """Onayda iki tarafın kullanıcı satırları kilitlenir; kilit beklenirken randevu
+    başlamış olabileceği için kurallar güncel saatle, çakışmalar da yeniden kontrol edilir."""
+    slot = appointment.slot
+    _lock_users(db, slot.mentor_user_id, appointment.mentee_user_id)
+    now = utcnow()
+    problem = _rejection("approve", appointment, role, now)
+    if problem is not None:
+        raise problem
+    for party_id in (appointment.mentee_user_id, slot.mentor_user_id):
+        if _has_conflict(db, party_id, slot.starts_at, slot.ends_at, appointment.id):
+            raise _error(
+                status.HTTP_409_CONFLICT,
+                "Bu saatte taraflardan birinin başka bir aktif randevusu var.",
+            )
+    return now
+
+
+def transition(
+    db: Session, user: User, appointment_id: int, action: str
+) -> AppointmentResponse:
+    appointment, role = _load_as_party(db, user, appointment_id)
 
     now = utcnow()
     problem = _rejection(action, appointment, role, now)
     if problem is not None:
         raise problem
-
-    slot = appointment.slot
-    mentor_id = slot.mentor_user_id
-    mentee_id = appointment.mentee_user_id
-    other_party_id = mentee_id if role == "mentor" else mentor_id
-
     if action == "approve":
-        _lock_users(db, mentor_id, mentee_id)
-        # Kilit beklenirken randevu başlamış olabilir: kurallar güncel saatle yeniden kontrol edilir.
-        now = utcnow()
-        problem = _rejection(action, appointment, role, now)
-        if problem is not None:
-            raise problem
-        for party_id in (mentee_id, mentor_id):
-            if _has_conflict(
-                db, party_id, slot.starts_at, slot.ends_at, appointment.id
-            ):
-                raise _error(
-                    status.HTTP_409_CONFLICT,
-                    "Bu saatte taraflardan birinin başka bir aktif randevusu var.",
-                )
-        appointment.status = "approved"
-        appointment.responded_at = now
-        notification = ("appointment_approved", "randevu talebinizi onayladı.")
+        now = _recheck_approval(db, appointment, role)
 
-    elif action == "reject":
-        appointment.status = "rejected"
-        appointment.responded_at = now
-        notification = ("appointment_rejected", "randevu talebinizi reddetti.")
+    new_status, time_field, actor_field, notification_type, text = TRANSITION_EFFECTS[action]
+    appointment.status = new_status
+    setattr(appointment, time_field, now)
+    if actor_field is not None:
+        setattr(appointment, actor_field, user.id)
 
-    elif action == "cancel":
-        appointment.status = "cancelled"
-        appointment.cancelled_at = now
-        appointment.cancelled_by_user_id = user.id
-        notification = ("appointment_cancelled", "randevuyu iptal etti.")
-
-    else:  # complete
-        appointment.status = "completed"
-        appointment.completed_at = now
-        appointment.completed_by_user_id = user.id
-        notification = ("appointment_completed", "randevuyu tamamlandı olarak işaretledi.")
-
-    notification_type, text = notification
+    other_party_id = (
+        appointment.mentee_user_id if role == "mentor" else appointment.slot.mentor_user_id
+    )
     add_notification(
         db,
         recipient_user_id=other_party_id,
