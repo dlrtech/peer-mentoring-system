@@ -119,7 +119,7 @@ describe('engelle', () => {
 
     const confirm = card(0).getByRole('group', { name: 'Engelleme onayı' })
     expect(confirm).toHaveTextContent(
-      'Engellersen Zeynep Arslan ile aranızda yeni randevu veya mesaj oluşturulamaz.',
+      'Engellersen Zeynep Arslan ile aranızda yeni randevu veya mesaj oluşturulamaz ve mentör aramada görünmez.',
     )
     expect(within(confirm).getByRole('button', { name: 'Vazgeç' })).toHaveFocus()
 
@@ -160,6 +160,29 @@ describe('engelle', () => {
     expect(safetyApi.unblock).toHaveBeenCalledWith(102)
     expect(card(0).queryByText('Zeynep Arslan engellendi.')).not.toBeInTheDocument()
     expect(screen.getByText('Zeynep Arslan için engel kaldırıldı.')).toBeInTheDocument()
+  })
+
+  it('karşı taraf öğrenciyse "aramada görünmez" demez (yalnız mentör aramada listelenir)', async () => {
+    const asMentor = {
+      ...appointment(40, 'pending'),
+      mentor: ME,
+      mentee: { id: 9, full_name: 'Mehmet Kaya' },
+      my_role: 'mentor',
+    }
+    appointmentApi.listAppointments.mockResolvedValue({
+      items: [asMentor],
+      limit: 20,
+      offset: 0,
+      has_more: false,
+    })
+    const user = await renderPage()
+    await user.click(toggle(0, 'Mehmet Kaya'))
+    await user.click(card(0).getByRole('button', { name: 'Engelle' }))
+    const confirm = card(0).getByRole('group', { name: 'Engelleme onayı' })
+    expect(confirm).toHaveTextContent(
+      'Mehmet Kaya ile aranızda yeni randevu veya mesaj oluşturulamaz. Mevcut',
+    )
+    expect(confirm).not.toHaveTextContent('aramada')
   })
 
   it('sunucu hatasını kartın içinde gösterir', async () => {

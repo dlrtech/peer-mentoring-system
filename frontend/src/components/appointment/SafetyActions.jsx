@@ -49,15 +49,18 @@ function SafetyMenu({ blocked, complained, onChoose }) {
   )
 }
 
-function BlockConfirm({ name, busy, onConfirm, onCancel }) {
+// hidesFromSearch: karşı taraf mentörse engel sonrası aramada ve boş saatlerde görünmez (#47).
+// Ters yön (mentör seni engellediyse) bilerek görünür kalır; o durumda talep 403 alır.
+function BlockConfirm({ name, hidesFromSearch, busy, onConfirm, onCancel }) {
   const keepRef = useRef(null)
   // Güvenli seçenek önce: odak "Vazgeç"e gelir (iptal onayıyla aynı).
   useEffect(() => keepRef.current?.focus(), [])
   return (
     <div role="group" aria-label="Engelleme onayı" className="cancel-confirm safety-panel">
       <p>
-        Engellersen {name} ile aranızda yeni randevu veya mesaj oluşturulamaz. Mevcut randevular
-        iptal olmaz; engeli istediğin zaman kaldırabilirsin.
+        Engellersen {name} ile aranızda yeni randevu veya mesaj oluşturulamaz
+        {hidesFromSearch && ' ve mentör aramada görünmez'}. Mevcut randevular iptal olmaz; engeli
+        istediğin zaman buradan kaldırabilirsin.
       </p>
       <button type="button" className="btn btn-danger" onClick={onConfirm} disabled={busy}>
         {busy ? 'Engelleniyor…' : 'Evet, engelle'}
@@ -247,6 +250,7 @@ export default function SafetyActions({
         {mode === 'block' && (
           <BlockConfirm
             name={other.full_name}
+            hidesFromSearch={appointment.my_role === 'mentee'}
             busy={busy}
             onConfirm={() =>
               run(
