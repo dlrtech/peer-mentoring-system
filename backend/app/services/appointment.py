@@ -26,6 +26,7 @@ from app.schemas.appointment import (
     SlotSummary,
     UserSummary,
 )
+from app.services.block import ensure_not_blocked
 from app.services.notification import add_notification
 
 ACTIVE_STATUSES = ("pending", "approved")
@@ -308,6 +309,7 @@ def create_appointment(
 ) -> AppointmentResponse:
     slot, profile = _bookable_slot(db, user, data.slot_id, utcnow())
     _ensure_course_taught(db, profile, data.course_id)
+    ensure_not_blocked(db, user.id, slot.mentor_user_id)
 
     _lock_users(db, user.id, slot.mentor_user_id)
     # Kilit beklenirken slot başlamış olabilir: zaman koşulu güncel saatle yeniden kontrol edilir.
