@@ -65,7 +65,7 @@ Yalnızca fonksiyon ve metotlar sayıldı. Pydantic ve SQLAlchemy sınıfların�
 | `schemas/auth.py` | Dilara | 4 | 1,75 | 3 | `_normalize_email` |
 | `main.py`, `database.py` | Tuğba | 3 | 1,00 | 1 | — |
 
-`services/appointment.py` değerleri Yusuf'un raporundaki (§2.3) değerlerle aynıdır. Motorun ilk sürümünde üç fonksiyon kalite kapısını aşıyordu (14, 14, 11); davranış değiştirilmeden bölündü (bkz. [appointment-module.md](appointment-module.md) §2.2).
+**Not:** Bu tabloda yalnızca fonksiyon ve metotlar sayıldı. Modül raporlarındaki tablolar (ör. [appointment-module.md](appointment-module.md) §2.3) Pydantic/SQLAlchemy sınıflarını da blok olarak sayar. Bu yüzden şema dosyalarında sayılar farklı görünür: `schemas/appointment.py` burada 1 fonksiyon / 3,00, modül raporunda 8 blok / 1,63. İki ölçüm de doğrudur. Sınıf içermeyen `services/appointment.py` için değerler iki raporda aynıdır. Motorun ilk sürümünde üç fonksiyon kalite kapısını aşıyordu (14, 14, 11); davranış değiştirilmeden bölündü (bkz. [appointment-module.md](appointment-module.md) §2.2).
 
 #18 ve #23 develop'a girmeden önce güncel develop ile birleştirilip test edildi: 336 birim ve 25 PostgreSQL entegrasyon testi geçti, C veya üzeri blok eklenmedi.
 
