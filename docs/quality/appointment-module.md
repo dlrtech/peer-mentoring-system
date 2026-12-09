@@ -15,7 +15,7 @@ Sorumlu: Yusuf Deligöz · Faz 4, Sistematik Test ve Kalite Güvencesi
 
 Sözleşme: `docs/api-contract.md` §16 (bildirimler), §17 (arama saat filtresi), §18 (randevular). Veri modeli: #32 (Tuğba).
 
-Ölçüm ortamı: Python 3.13, radon 6.0.1, pytest 9.2, pytest-cov 7.1, PostgreSQL (Postgres.app); #35, #36 ve #37'nin birleşik hali (9 Aralık 2026).
+Ölçüm ortamı: Python 3.13, radon 6.0.1, pytest 9.2, pytest-cov 7.1, PostgreSQL (Postgres.app); #35, #36 ve #37 develop'a girdikten sonraki hali; Berat'ın #34 inceleme düzeltmeleri dahil (9 Aralık 2026).
 
 ## 2. McCabe çevrimsel karmaşıklığı
 
@@ -47,7 +47,7 @@ Davranışın değişmediği şunlarla doğrulandı: 238 birim testi, 17 Postgre
 |---|---|---|---|---|
 | `services/appointment.py` | 27 | 3,63 | 8 (`_time_problem`, `parse_statuses`) | A 21 · B 6 · C 0 |
 | `routers/appointments.py` | 5 | 1,00 | 1 | A 5 |
-| `schemas/appointment.py` | 7 | 1,71 | 4 (`AppointmentCreate`) | A 7 |
+| `schemas/appointment.py` | 8 | 1,63 | 4 (`AppointmentCreate`) | A 8 |
 | `services/notification.py` | 7 | 1,86 | 3 (`mark_read`) | A 7 |
 | `routers/notifications.py` | 4 | 1,00 | 1 | A 4 |
 | `schemas/notification.py` | 5 | 1,00 | 1 | A 5 |
@@ -64,14 +64,14 @@ Komut: `python -m radon mi <dosyalar> -s`
 
 | Dosya | MI | Derece |
 |---|---|---|
-| `services/appointment.py` | 31,63 (bölme öncesi 30,71) | A |
+| `services/appointment.py` | 32,14 (bölme öncesi 30,71) | A |
 | `routers/appointments.py` | 100,00 | A |
-| `schemas/appointment.py` | 44,66 | A |
+| `schemas/appointment.py` | 55,51 | A |
 | `services/notification.py` | 64,71 | A |
 | `routers/notifications.py` | 100,00 | A |
 | `schemas/notification.py` | 57,36 | A |
 
-`services/appointment.py`'nin MI değeri modüldeki en düşük değerdir (A için alt sınır 20). Neden dosyanın uzunluğu ve iş kuralı sayısıdır (562 satır, 27 blok). Mesajlaşma (§19) eklendiğinde dosyanın bölünmesi (ör. `services/appointment_rules.py`) değerlendirilmelidir.
+`services/appointment.py`'nin MI değeri modüldeki en düşük değerdir (A için alt sınır 20). Neden dosyanın uzunluğu ve iş kuralı sayısıdır (568 satır, 27 blok). Mesajlaşma (§19) eklendiğinde dosyanın bölünmesi (ör. `services/appointment_rules.py`) değerlendirilmelidir.
 
 ## 4. Beyaz kutu testi
 
@@ -83,11 +83,11 @@ Komut: `python -m pytest tests/unit/test_appointments_api.py tests/unit/test_not
 |---|---|---|---|---|---|
 | `routers/appointments.py` | 32 | 0 | 2 | 0 | %100 |
 | `routers/notifications.py` | 20 | 0 | 0 | 0 | %100 |
-| `schemas/appointment.py` | 50 | 0 | 2 | 0 | %100 |
+| `schemas/appointment.py` | 52 | 0 | 2 | 0 | %100 |
 | `schemas/notification.py` | 24 | 0 | 0 | 0 | %100 |
-| `services/appointment.py` | 205 | 5 | 80 | 2 | %98 |
+| `services/appointment.py` | 202 | 5 | 78 | 2 | %98 |
 | `services/notification.py` | 37 | 1 | 8 | 1 | %96 |
-| **Toplam** | **368** | **6** | **92** | **3** | **%98** |
+| **Toplam** | **367** | **6** | **90** | **3** | **%98** |
 
 İlk ölçümde toplam kapsam %95 idi. Rapor sırasında bulunan beş gerçek boşluk için test eklendi (§6).
 
@@ -95,9 +95,9 @@ Komut: `python -m pytest tests/unit/test_appointments_api.py tests/unit/test_not
 
 | Satır | Ne | Neden SQLite'ta çalışmıyor | Başka nerede doğrulandı |
 |---|---|---|---|
-| `appointment.py` 331–334 | `IntegrityError` → 409 (partial unique index'in son savunması) | Slot satırı kilidi doğru çalıştığı sürece bu satıra ulaşılmaz | Kilit kaldırıldığında aynı slot senaryosunu bu index korudu (§5, M1: aynı slot 5/5 geçti) |
-| `appointment.py` 445 | Onayda kilitten sonra zaman kuralının yeniden kontrolü | SQLite'ta kilit yok, dolayısıyla kilit beklemesi de yok | PostgreSQL: `test_approve_rechecks_start_time_after_waiting_for_lock` |
-| `appointment.py` 448 | Onayda çakışma | API üzerinden oluşamaz: talepte bekleyen talepler de sayıldığı için aynı kişinin çakışan iki bekleyen talebi olamaz | Savunma amaçlı bırakıldı |
+| `appointment.py` 337–340 | `IntegrityError` → 409 (partial unique index'in son savunması) | Slot satırı kilidi doğru çalıştığı sürece bu satıra ulaşılmaz | Kilit kaldırıldığında aynı slot senaryosunu bu index korudu (§5, M1: aynı slot 5/5 geçti) |
+| `appointment.py` 451 | Onayda kilitten sonra zaman kuralının yeniden kontrolü | SQLite'ta kilit yok, dolayısıyla kilit beklemesi de yok | PostgreSQL: `test_approve_rechecks_start_time_after_waiting_for_lock` |
+| `appointment.py` 454 | Onayda çakışma | API üzerinden oluşamaz: talepte bekleyen talepler de sayıldığı için aynı kişinin çakışan iki bekleyen talebi olamaz | Savunma amaçlı bırakıldı |
 | `notification.py` 53 | Saat dilimli tarihin UTC'ye çevrilmesi | SQLite saat dilimi saklamaz | PostgreSQL elle testi: İstanbul 10:00 → `07:00:00Z` (#35) |
 
 ## 5. Eşzamanlılık: PostgreSQL entegrasyon testleri ve mutasyon kontrolü
@@ -122,6 +122,8 @@ Sonuç: **17/17 geçti.**
 | **M2:** Kilitten sonraki iki zaman kontrolü kaldırıldı | **2 başarısız** | Kilit beklerken başlamış randevu onaylandı ve başlamış slota talep kabul edildi. |
 | Kod geri alındı | 17/17 geçti | |
 
+Berat'ın #34 incelemesinden sonra yapılan değişiklikler yalnız yanıt biçimine dokunduğu (`allowed_actions`, `mentor.mentor_id`) ve kilit/zaman kodunu değiştirmediği için mutasyonlar tekrarlanmadı; 25 entegrasyon testinin tamamı son halde yeniden çalıştırılıp geçti.
+
 ## 6. Bulunan hatalar ve düzeltmeler
 
 | Hata | Nasıl bulundu | Kök neden | Düzeltme | Regresyon testi |
@@ -130,6 +132,7 @@ Sonuç: **17/17 geçti.**
 | Aynı sorun talep tarafında da vardı | Yukarıdaki düzeltme sırasında aynı kalıp arandı | Slotun başlayıp başlamadığı kilitten önce kontrol ediliyordu | Kilitten sonra `_ensure_not_started` | PostgreSQL testi + M2 |
 | Üç fonksiyon kalite kapısını aşıyordu (CC 14, 14, 11) | Bu rapor için yapılan McCabe ölçümü | Kural türlerinin ve adımların tek fonksiyonda toplanması | Davranış değiştirmeden bölme (§2.2) | Tüm testler + M1/M2 tekrarı |
 | Beş kod yolu test edilmiyordu | Bu rapor için yapılan kapsam ölçümü | Doğrulanmamış/profilsiz mentörün slotu (404), `role=mentee` filtresi, olmayan randevuya işlem (404), `request_note: null`, işlemi yapana bildirim gönderilmemesi | 5 test eklendi | — |
+| Yanıt, henüz olmayan bir işlemi (`message`) sunuyordu; `mentor.id` (kullanıcı) ile arama/boş slot yolundaki `mentor_id` (profil) karışıyordu; 409 durumlarının metinleri ve bir çakışma durumu sözleşmede yoktu | Kod incelemesi (Berat, #34'te frontend'i bağlarken) | Yanıt, motor yazılırken sözleşmenin ileri bir sürümüne göre tasarlanmıştı; hata metinleri yalnız kodda duruyordu | `message` §19 gelene kadar dönmüyor; `mentor.mentor_id` eklendi; §18 tablolarına tüm `detail` metinleri yazıldı (288b98d) | `allowed_actions` ve `mentor` beklentileri güncellendi |
 
 **Tasarım sırasında elenen bir senaryo:** İlk eşzamanlılık testinde "çakışan iki bekleyen talebin eşzamanlı onayı" vardı. Bu durumun API üzerinden oluşamayacağı (talepte bekleyen talepler de sayılır) fark edilip senaryo, gerçekte yaşanabilecek "aynı öğrencinin çift rezervasyonu" ile değiştirildi.
 
@@ -152,7 +155,7 @@ Sonuç: **17/17 geçti.**
 
 - Zaman koşullu PostgreSQL testleri gerçek bekleme kullanır (her biri ≈ 3 sn). Saat soyutlanırsa (sahte saat) hızlandırılabilir.
 - Mutasyon kontrolü elle yapıldı (iki mutasyon). `mutmut` gibi bir araçla otomatikleştirilmesi sonraki adım olabilir.
-- `IntegrityError` dalı (331–334) hiçbir testte çalışmıyor; ancak kilit kaldırıldığında bu index'in aynı slotu koruduğu M1 ile gösterildi.
+- `IntegrityError` dalı (337–340) hiçbir testte çalışmıyor; ancak kilit kaldırıldığında bu index'in aynı slotu koruduğu M1 ile gösterildi.
 - Engelleme kontrolü (Mert'in modülü) ve mesajlaşma (§19) henüz yok; geldiklerinde ölçüm tekrarlanmalı.
 
 ## 9. Yeniden üretme
