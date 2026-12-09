@@ -1,6 +1,7 @@
 import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext.jsx'
 import Navbar from './components/Navbar.jsx'
+import AppointmentRequest from './pages/AppointmentRequest.jsx'
 import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
 import MentorProfile from './pages/MentorProfile.jsx'
@@ -44,6 +45,8 @@ export default function App() {
             {/* Giriş gerektiren sayfalar (Miraç, PR #3) */}
             <Route path="/mentor/profile" element={<MentorProfile />} />
             <Route path="/mentor/search" element={<MentorSearch />} />
+            {/* UC-4 randevu talebi (Berat) */}
+            <Route path="/mentors/:mentorId/randevu-talebi" element={<AppointmentRequest />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

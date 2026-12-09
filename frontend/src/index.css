@@ -354,3 +354,152 @@ a.btn-primary:hover {
 #main:focus {
   outline: none;
 }
+
+/* --- UC-4 Randevu talebi (Berat) — tasarım: ekran-akisi-uc4.md --- */
+
+/* T9: masaüstünde solda form, sağda mentör özeti; 640 px altında tek sütun */
+.booking-layout {
+  display: grid;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+@media (min-width: 640px) {
+  .booking-layout {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+.booking-step-title {
+  font-size: 1.125rem;
+}
+
+.booking-step-title:focus {
+  outline: none;
+}
+
+.booking-aside-name {
+  font-size: 1.125rem;
+  margin-bottom: var(--space-1);
+}
+
+.booking-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 var(--space-4);
+}
+
+.booking-fieldset legend {
+  font-weight: 500;
+  margin-bottom: var(--space-2);
+}
+
+/* T3: gün çipleri */
+.day-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.day-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.day-chip[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+.day-chip-count {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+/* T3: saatler radio grubu */
+.slot-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.slot-option {
+  display: inline-flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.slot-option input {
+  position: absolute;
+  opacity: 0;
+}
+
+.slot-option:has(input:checked) {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.slot-option:has(input:focus-visible) {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* T12, T16: çakışan saat — kesik kenar, gri zemin, AA kontrastlı metin */
+.slot-option[data-busy] {
+  border-style: dashed;
+  background: var(--color-disabled-bg);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.slot-note {
+  font-size: 0.8125rem;
+}
+
+.note-count {
+  font-size: 0.8125rem;
+  text-align: right;
+  margin: 0;
+}
+
+.booking-actions {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.request-summary {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+
+.request-summary dt {
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.request-summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Arama kartındaki "Randevu talep et" düğmesi */
+.mentor-card-actions {
+  margin-top: var(--space-4);
+}
