@@ -764,3 +764,106 @@ Başarılı yanıt: HTTP 200 OK
 Başarılı yanıt: HTTP 201 Created, mesaj nesnesi.
 
 Hatalar: 404 (randevu yok veya taraf değil), 403 (engelleme), 409 (randevu durumu mesaja kapalı), 422 (geçersiz gövde).
+
+## 20. Mentör Uygunluk Takvimi API Sözleşmesi
+
+Bu bölüm, mentörlerin kendi uygunluk saatlerini yönetmesini sağlayan slot API'sini tanımlar.
+
+Tüm endpoint'ler JWT kimlik doğrulaması gerektirir. Yalnızca e-posta adresi doğrulanmış ve mentör profili bulunan kullanıcılar bu işlemleri gerçekleştirebilir. Kullanıcı kimliği token üzerinden belirlenir; istemciden mentor_user_id alınmaz.
+
+### GET /availability-slots
+
+Giriş yapan mentörün uygunluk aralıklarını listeler.
+
+İsteğe bağlı sorgu parametresi:
+
+- include_inactive: Boolean, varsayılan false. true gönderilirse pasif aralıklar da listelenir.
+- Kullanıcının mentör profili yoksa HTTP 404 döndürülür; boş liste dönülmez.
+
+Başarılı yanıt: HTTP 200 OK
+
+Yanıt, uygunluk aralıklarından oluşan JSON dizisidir:
+
+```json
+[
+  {
+    "id": 1,
+    "mentor_user_id": 10,
+    "starts_at": "2027-01-10T09:00:00Z",
+    "ends_at": "2027-01-10T10:00:00Z",
+    "is_active": true,
+    "created_at": "2026-12-09T10:00:00Z",
+    "updated_at": "2026-12-09T10:00:00Z"
+  }
+]
+```
+
+### POST /availability-slots
+
+Giriş yapan mentör için yeni bir uygunluk aralığı oluşturur.
+
+İstek gövdesi:
+
+```json
+{
+  "starts_at": "2027-01-10T09:00:00Z",
+  "ends_at": "2027-01-10T10:00:00Z"
+}
+```
+
+Başarılı yanıt: HTTP 201 Created
+
+Doğrulama kuralları:
+
+- starts_at ve ends_at saat dilimi bilgisi içermelidir.
+- ends_at, starts_at değerinden sonra olmalıdır.
+- Başlangıç zamanı gelecekte olmalıdır.
+- Aynı mentörün aktif uygunluk aralıklarıyla çakışmamalıdır.
+- Kullanıcının mentör profili bulunmalıdır.
+
+### PATCH /availability-slots/{slot_id}
+
+Giriş yapan mentörün kendi uygunluk aralığının tarih veya saat bilgilerini günceller.
+
+Başarılı yanıt: HTTP 200 OK
+
+Doğrulama kuralları:
+
+- slot_id pozitif bir tam sayı olmalıdır.
+- En az bir güncelleme alanı gönderilmelidir.
+- Tarih ve saat alanları boş olamaz ve saat dilimi içermelidir.
+- Bitiş zamanı başlangıç zamanından sonra olmalıdır.
+- Başlangıç zamanı gelecekte olmalıdır.
+- Başka bir aktif uygunluk aralığıyla çakışmamalıdır.
+- Randevu geçmişi bulunan uygunluk aralığının zamanı değiştirilemez.
+- Pasif uygunluk aralıklarının zamanı, randevu geçmişi bulunmaması koşuluyla güncellenebilir. Pasif aralıklar için aktif aralıklarla çakışma kontrolü yapılmaz.
+- Kullanıcı yalnızca kendi uygunluk aralığını güncelleyebilir.
+
+### PATCH /availability-slots/{slot_id}/deactivate
+
+Giriş yapan mentörün kendi uygunluk aralığını pasifleştirir.
+
+İstek gövdesi yoktur.
+
+Başarılı yanıt: HTTP 200 OK
+
+Doğrulama kuralları:
+
+- slot_id pozitif bir tam sayı olmalıdır.
+- Kullanıcı yalnızca kendi uygunluk aralığını pasifleştirebilir.
+- Bekleyen veya onaylanmış randevusu bulunan aralık pasifleştirilemez.
+- Tamamlanmış randevular geçmiş kaydı olarak korunur ve ilgili slotun yeniden rezerve edilmesini engeller. Ancak tamamlanmış randevu, slotun pasifleştirilmesine engel değildir.
+- Zaten pasif olan aralık tekrar pasifleştirildiğinde mevcut kayıt döndürülür.
+- Randevu geçmişi bulunan uygunluk aralığı silinmez.
+
+### Ortak hata durumları
+
+| HTTP kodu | Açıklama |
+|---|---|
+| 401 | Eksik veya geçersiz kimlik doğrulama token'ı |
+| 403 | E-posta doğrulaması tamamlanmamış kullanıcı |
+| 404 | Mentör profili veya kullanıcıya ait uygunluk aralığı bulunamadı |
+| 409 | Saat çakışması veya randevu nedeniyle işlemin yapılamaması |
+| 422 | Geçersiz tarih, saat, parametre veya istek gövdesi |
+
+Tüm kullanıcıya gösterilen hata mesajları Türkçe olmalıdır.
