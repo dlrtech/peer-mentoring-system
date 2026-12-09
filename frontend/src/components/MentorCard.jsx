@@ -1,7 +1,8 @@
 // Arama sonucundaki tek bir mentoru gösteren kart (sorumlu: Miraç).
 // Beklenen veri: { mentor_id, full_name, department, bio, courses: [{ id, code, name }] }
-// Randevu talebi düğmesi Faz 4'te eklenecek.
+// "Randevu talep et" bağlantısı UC-4 talep sayfasına gider (Berat); mentör bilgisi rota durumuyla taşınır.
 
+import { Link } from 'react-router-dom'
 import { courseLabel } from '../services/mentorApi.js'
 
 const tagListStyle = {
@@ -43,6 +44,15 @@ export default function MentorCard({ mentor }) {
           </ul>
         </>
       )}
+      <div className="mentor-card-actions">
+        <Link
+          to={`/mentors/${mentor.mentor_id}/randevu-talebi`}
+          state={{ mentor }}
+          className="btn btn-primary"
+        >
+          Randevu talep et<span className="visually-hidden">: {fullName}</span>
+        </Link>
+      </div>
     </article>
   )
 }
