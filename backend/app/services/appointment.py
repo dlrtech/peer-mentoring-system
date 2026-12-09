@@ -457,6 +457,32 @@ def transition(
 # --- Boş slotlar ----------------------------------------------------------------
 
 
+def free_slot_conditions(
+    available_from: datetime | None = None, available_to: datetime | None = None
+) -> list:
+    """"Talep edilebilir slot" kuralı (§17 ve §18). Boş slot listesi ve arama saat
+    filtresi aynı kuralı buradan kullanır: aktif, başlangıcı gelecekte, üzerinde
+    pending/approved/completed randevu olmayan ve (verildiyse) aralığın tamamen
+    içine düşen slot."""
+    slot_taken = exists().where(
+        and_(
+            Appointment.slot_id == MentorAvailabilitySlot.id,
+            Appointment.status.in_(SLOT_TAKEN_STATUSES),
+        )
+    )
+    conditions = [
+        MentorAvailabilitySlot.is_active.is_(True),
+        MentorAvailabilitySlot.starts_at > utcnow(),
+        ~slot_taken,
+    ]
+    if available_from is not None and available_to is not None:
+        conditions += [
+            MentorAvailabilitySlot.starts_at >= available_from,
+            MentorAvailabilitySlot.ends_at <= available_to,
+        ]
+    return conditions
+
+
 def list_available_slots(
     db: Session,
     mentor_profile_id: int,
@@ -468,23 +494,10 @@ def list_available_slots(
     if profile is None or mentor is None or not mentor.is_verified:
         raise _error(status.HTTP_404_NOT_FOUND, "Mentör bulunamadı.")
 
-    slot_taken = exists().where(
-        and_(
-            Appointment.slot_id == MentorAvailabilitySlot.id,
-            Appointment.status.in_(SLOT_TAKEN_STATUSES),
-        )
-    )
     statement = select(MentorAvailabilitySlot).where(
         MentorAvailabilitySlot.mentor_user_id == profile.user_id,
-        MentorAvailabilitySlot.is_active.is_(True),
-        MentorAvailabilitySlot.starts_at > utcnow(),
-        ~slot_taken,
+        *free_slot_conditions(available_from, available_to),
     )
-    if available_from is not None and available_to is not None:
-        statement = statement.where(
-            MentorAvailabilitySlot.starts_at >= available_from,
-            MentorAvailabilitySlot.ends_at <= available_to,
-        )
 
     slots = db.scalars(statement.order_by(MentorAvailabilitySlot.starts_at.asc())).all()
     return [

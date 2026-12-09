@@ -1,12 +1,15 @@
 """Mentor arama (UC-3). Sorumlu: Yusuf.
 
-GET /mentors/search?course_name=Matematik
+GET /mentors/search?course_name=Matematik[&available_from=...&available_to=...]
 - Ders adında büyük/küçük harf duyarsız kısmi eşleşme (ILIKE).
 - Giriş yapan kullanıcının kendi profili ve doğrulanmamış hesaplar sonuçta yer almaz.
 - Aynı mentor birden fazla eşleşen ders verse bile bir kez döner.
 - Sonuç yoksa [] döner.
+- Saat filtresi (Faz 4, §17): available_from + available_to verilirse yalnız aralıkta
+  talep edilebilir slotu olan mentörler döner.
 """
 
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -16,10 +19,12 @@ from sqlalchemy.orm import Session, selectinload
 from app.database import get_db
 from app.models.course import Course
 from app.models.mentor import MentorProfile
+from app.models.mentor_availability_slot import MentorAvailabilitySlot
 from app.models.mentor_course import MentorCourse
 from app.models.user import User
 from app.schemas.search import MentorSearchResult, SearchCourse
 from app.security.dependencies import get_verified_user
+from app.services.appointment import free_slot_conditions, validate_time_range
 
 router = APIRouter(prefix="/mentors", tags=["Search"])
 
@@ -51,6 +56,8 @@ def _escape_like(text: str) -> str:
 )
 def search_mentors(
     course_name: Annotated[str, Query(min_length=1, max_length=100)],
+    available_from: datetime | None = Query(default=None),
+    available_to: datetime | None = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_verified_user),
 ):
@@ -60,6 +67,9 @@ def search_mentors(
             status_code=422,
             detail="Ders adı boş olamaz.",
         )
+
+    # Saat filtresi (§17): ikisi birlikte, saat dilimli ve sıralı olmalı; aksi halde 422.
+    window_start, window_end = validate_time_range(available_from, available_to)
 
     pattern = f"%{_escape_like(_fold_i(query_text).lower())}%"
 
@@ -82,6 +92,17 @@ def search_mentors(
         )
         .order_by(MentorProfile.id)
     )
+
+    if window_start is not None:
+        # Aralıkta en az bir talep edilebilir slotu olan mentörler (boş slot kuralı motorla ortak).
+        statement = statement.where(
+            select(MentorAvailabilitySlot.id)
+            .where(
+                MentorAvailabilitySlot.mentor_user_id == MentorProfile.user_id,
+                *free_slot_conditions(window_start, window_end),
+            )
+            .exists()
+        )
 
     profiles = db.scalars(statement).all()
 
