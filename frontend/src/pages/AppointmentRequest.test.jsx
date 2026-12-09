@@ -301,3 +301,40 @@ describe('Adım 2 ve gönderim', () => {
     expect(document.querySelector('img')).toBeNull()
   })
 })
+
+describe('adım göstergesi ve mentör özeti', () => {
+  const steps = () =>
+    within(screen.getByRole('list', { name: 'Talep adımları' })).getAllByRole('listitem')
+
+  it('üç adımı gösterir; ilk adım geçerli adım olarak işaretlidir', async () => {
+    renderPage()
+    await screen.findByRole('radio', { name: /10:00/ })
+    expect(steps().map((item) => item.textContent)).toEqual([
+      '1Ders ve saat seç',
+      '2Kontrol et ve gönder',
+      '3Mentör onaylar',
+    ])
+    expect(steps()[0]).toHaveAttribute('aria-current', 'step')
+    expect(steps()[1]).not.toHaveAttribute('aria-current')
+  })
+
+  it('2. adımda ilk adım tamamlanmış, ikincisi geçerli olur', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await fillStepOne(user)
+    await user.click(screen.getByRole('button', { name: 'Devam' }))
+    expect(steps()[0]).toHaveAttribute('data-state', 'done')
+    expect(steps()[0]).toHaveTextContent('✓')
+    expect(steps()[1]).toHaveAttribute('aria-current', 'step')
+    expect(steps()[2]).toHaveAttribute('data-state', 'upcoming')
+  })
+
+  it('mentör kartında baş harfli avatar gizli, ad başlık olarak okunur', async () => {
+    renderPage()
+    const aside = screen.getByRole('complementary', { name: 'Mentör' })
+    expect(within(aside).getByRole('heading', { name: 'Zeynep Arslan' })).toBeInTheDocument()
+    expect(aside.querySelector('.avatar')).toHaveAttribute('aria-hidden', 'true')
+    expect(aside.querySelector('.avatar')).toHaveTextContent('ZA')
+    await screen.findByRole('radio', { name: /10:00/ })
+  })
+})

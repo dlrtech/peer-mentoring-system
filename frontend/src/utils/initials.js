@@ -11,3 +11,6 @@ export function initials(fullName, email) {
   const result = source.join('').toLocaleUpperCase('tr')
   return result || '?'
 }
+
+// Avatar rengi kişiye göre sabit kalsın: çift kimlik safran, tek kimlik indigo.
+export const avatarTone = (id) => (Number(id) % 2 === 0 ? 'accent' : 'primary')

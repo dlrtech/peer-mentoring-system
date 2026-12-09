@@ -5,7 +5,7 @@
 
 import { Link } from 'react-router-dom'
 import { courseLabel } from '../services/mentorApi.js'
-import { initials } from '../utils/initials.js'
+import { avatarTone, initials } from '../utils/initials.js'
 
 const matches = (course, query) =>
   Boolean(query) && course.name.toLocaleLowerCase('tr').includes(query.toLocaleLowerCase('tr'))
@@ -20,8 +20,7 @@ function orderCourses(courses, query) {
 
 export default function MentorCard({ mentor, highlight = '' }) {
   const { full_name: fullName, department, bio, courses = [] } = mentor
-  // Avatar rengi mentöre göre sabit: çift/tek kimlik indigo ya da safran.
-  const tone = mentor.mentor_id % 2 === 0 ? 'accent' : 'primary'
+  const tone = avatarTone(mentor.mentor_id)
 
   return (
     <article className="card mentor-card">

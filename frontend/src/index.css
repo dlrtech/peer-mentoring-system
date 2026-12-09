@@ -1137,17 +1137,130 @@ a.btn-primary:hover {
   }
 }
 
+/* Adım göstergesi: tamamlanan ✓, bulunulan dolu indigo, sonraki boş daire; aralarda çizgi. */
+.booking-steps {
+  list-style: none;
+  margin: 0 0 var(--space-6);
+  padding: 0;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.booking-step {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.booking-step + .booking-step::before {
+  content: '';
+  flex: 0 1 48px;
+  height: 2px;
+  margin-right: var(--space-2);
+  border-radius: 1px;
+  background: var(--color-border);
+}
+
+.booking-step[data-state='done'] + .booking-step::before,
+.booking-step[data-state='done'] + .booking-step[data-state='current']::before {
+  background: var(--color-primary);
+}
+
+.booking-step-marker {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-border-strong);
+  background: var(--color-surface);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+.booking-step[data-state='current'] {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.booking-step[data-state='current'] .booking-step-marker {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #ffffff;
+}
+
+.booking-step[data-state='done'] .booking-step-marker {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary-hover);
+}
+
+/* Dar ekranda yalnız bulunulan adımın adı yazılır; diğerleri numara olarak kalır. */
+@media (max-width: 559px) {
+  .booking-step {
+    flex: 0 1 auto;
+  }
+
+  .booking-step[data-state='current'] {
+    flex: 1 1 auto;
+  }
+
+  .booking-step:not([data-state='current']) .booking-step-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .booking-step + .booking-step::before {
+    flex: none;
+    width: 16px;
+  }
+}
+
 .booking-step-title {
-  font-size: 1.125rem;
+  font-size: var(--text-lg);
 }
 
 .booking-step-title:focus {
   outline: none;
 }
 
+@media (min-width: 640px) {
+  .booking-aside {
+    position: sticky;
+    top: 88px;
+  }
+}
+
+.booking-aside-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .booking-aside-name {
-  font-size: 1.125rem;
-  margin-bottom: var(--space-1);
+  font-size: var(--text-lg);
+  margin: 0;
+}
+
+.booking-aside-department {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.booking-aside-hint {
+  margin: var(--space-4) 0 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-sm);
 }
 
 .booking-fieldset {
@@ -1172,18 +1285,29 @@ a.btn-primary:hover {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  min-height: 40px;
+  justify-content: center;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
   cursor: pointer;
 }
 
+.day-chip:hover {
+  border-color: var(--color-primary);
+}
+
 .day-chip[aria-pressed='true'] {
   border-color: var(--color-primary);
+  background: var(--color-primary-soft);
   box-shadow: inset 0 0 0 1px var(--color-primary);
+  font-weight: 600;
 }
 
 .day-chip-count {
@@ -1201,9 +1325,13 @@ a.btn-primary:hover {
 .slot-option {
   display: inline-flex;
   flex-direction: column;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
   background: var(--color-surface);
   cursor: pointer;
 }
@@ -1492,8 +1620,45 @@ a.btn-primary:hover {
   gap: var(--space-3);
 }
 
-.appointment-card p {
+/* Kart: solda takvim yaprağı (ana sayfadakiyle aynı), sağda ayrıntılar. */
+.appointment-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.appointment-card .date-leaf {
+  width: 72px;
+}
+
+.appointment-card .date-leaf-day {
+  font-size: 1.75rem;
+}
+
+/* Geçmiş ya da kapanmış randevunun yaprağı soluk. */
+.date-leaf[data-status='rejected'],
+.date-leaf[data-status='cancelled'],
+.date-leaf[data-status='completed'] {
+  opacity: 0.55;
+}
+
+.date-leaf[data-status='pending'] .date-leaf-month {
+  background: var(--color-accent-soft);
+}
+
+.appointment-card-body p {
   margin: 0 0 var(--space-2);
+}
+
+@media (max-width: 420px) {
+  .appointment-card {
+    grid-template-columns: 1fr;
+  }
+
+  .appointment-card .date-leaf {
+    display: none;
+  }
 }
 
 .appointment-card[data-highlighted] {

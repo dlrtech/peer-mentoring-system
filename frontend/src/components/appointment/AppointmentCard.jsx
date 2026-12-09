@@ -11,7 +11,7 @@ import {
   visibleActions,
 } from '../../services/appointmentApi.js'
 import { courseLabel } from '../../services/mentorApi.js'
-import { formatDay, formatTimeRange } from '../../utils/dateTime.js'
+import { formatDateParts, formatDay, formatTimeRange } from '../../utils/dateTime.js'
 import SafetyActions from './SafetyActions.jsx'
 import StatusBadge from './StatusBadge.jsx'
 
@@ -100,22 +100,30 @@ export default function AppointmentCard({
   const { slot, course, mentor, request_note: note } = appointment
   const canCancel = visibleActions(appointment).includes('cancel')
   const cancelledBy = cancelledByText(appointment)
+  const date = formatDateParts(slot.starts_at)
 
   return (
     <article className="card appointment-card" data-highlighted={highlighted || undefined}>
-      <div className="appointment-card-header">
-        <h3 className="appointment-card-title">
-          {formatDay(slot.starts_at)} · {formatTimeRange(slot.starts_at, slot.ends_at)}
-        </h3>
-        <StatusBadge status={appointment.status} />
-      </div>
-      <p>
-        {courseLabel(course)} · {mentor.full_name}
+      <p className="date-leaf" data-status={appointment.status} aria-hidden="true">
+        <span className="date-leaf-month">{date.month}</span>
+        <span className="date-leaf-day">{date.day}</span>
+        <span className="date-leaf-weekday">{date.weekday}</span>
       </p>
-      {note && <p className="text-muted appointment-note">Notun: {note}</p>}
-      {cancelledBy && <p className="text-muted">{cancelledBy}</p>}
-      {canCancel && <CancelControls appointment={appointment} onCancelled={onCancelled} />}
-      {safety && <SafetyActions appointment={appointment} {...safety} />}
+      <div className="appointment-card-body">
+        <div className="appointment-card-header">
+          <h3 className="appointment-card-title">
+            {formatDay(slot.starts_at)} · {formatTimeRange(slot.starts_at, slot.ends_at)}
+          </h3>
+          <StatusBadge status={appointment.status} />
+        </div>
+        <p>
+          {courseLabel(course)} · {mentor.full_name}
+        </p>
+        {note && <p className="text-muted appointment-note">Notun: {note}</p>}
+        {cancelledBy && <p className="text-muted">{cancelledBy}</p>}
+        {canCancel && <CancelControls appointment={appointment} onCancelled={onCancelled} />}
+        {safety && <SafetyActions appointment={appointment} {...safety} />}
+      </div>
     </article>
   )
 }
