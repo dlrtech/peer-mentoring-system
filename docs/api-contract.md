@@ -718,6 +718,7 @@ Ortak hatalar:
 | 404 | Randevu yok veya kullanıcı taraf değil | "Randevu bulunamadı." |
 | 403 | Öğrenci onay, red veya tamamlama dener | "Bu işlemi yalnızca mentör yapabilir." |
 | 403 | Mentör bekleyen talebi iptal etmeye çalışır | "Bekleyen talebi mentör iptal edemez; reddedebilir." |
+| 403 | Onayda taraflardan biri diğerini engellemiş (21. bölüm) | "Bu kullanıcıyla yeni randevu veya mesaj oluşturulamaz." |
 | 409 | Mevcut durumdan bu işleme geçilemez (ör. reddedilmiş randevuyu onaylamak) | "Randevu bu işlem için uygun durumda değil." |
 | 409 | Başlangıç saati geçmiş randevuyu onaylama | "Başlangıç saati geçmiş randevu onaylanamaz." |
 | 409 | Başlamış onaylı randevuyu iptal | "Başlamış veya geçmiş randevu iptal edilemez." |
@@ -896,9 +897,10 @@ Randevu ekranındaki "Engelle" butonu içindir. Kullanıcı yalnızca randevu ya
 
 Kurallar:
 
-- Engelleme çift yönlü uygulanır: taraflardan biri diğerini engellediyse aralarında yeni randevu talebi (18. bölüm) ve yeni mesaj (19. bölüm) oluşturulamaz (403).
+- Engelleme çift yönlü uygulanır: taraflardan biri diğerini engellediyse aralarında yeni randevu talebi (18. bölüm), bekleyen talebin onayı (18. bölüm) ve yeni mesaj (19. bölüm) yapılamaz (403). Bekleyen talep yine reddedilebilir veya iptal edilebilir.
+- Kontrol, iki tarafın kullanıcı satırları kilitlendikten sonra yapılır; `POST /blocks` da aynı satırları aynı sırayla kilitler. Böylece eşzamanlı talep/onay ile engelleme arasında kontrol kaçmaz.
 - 403 metni iki yön için aynıdır; kullanıcı kimin kimi engellediğini öğrenemez.
-- Mevcut randevular otomatik iptal edilmez; taraflar 18. bölümdeki kurallarla iptal edebilir.
+- Mevcut randevular otomatik iptal edilmez; taraflar 18. bölümdeki kurallarla iptal edebilir. Onaylanmış randevu onaylı kalır.
 - Engellenen kişiye bildirim gönderilmez.
 - Engeli yalnızca engelleyen kaldırabilir.
 - Diğer modüller kontrol için `ensure_not_blocked(db, user_a_id, user_b_id)` fonksiyonunu çağırır.

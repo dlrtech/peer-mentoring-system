@@ -1,8 +1,10 @@
 """Engelleme (Faz 4, docs/api-contract.md §21). Sorumlu: Mert.
 
 Engelleme çift yönlü uygulanır: taraflardan biri diğerini engellediyse aralarında yeni
-randevu talebi ve yeni mesaj oluşturulamaz (randevu motoru ve mesajlaşma
-ensure_not_blocked() çağırır). Mevcut randevular otomatik iptal edilmez.
+randevu talebi, bekleyen talebin onayı ve yeni mesaj yapılamaz (randevu motoru ve
+mesajlaşma ensure_not_blocked() çağırır). Mevcut randevular otomatik iptal edilmez.
+Kontrol, iki kullanıcı satırı kilitlendikten sonra yapılmalıdır; block_user da aynı
+satırları kilitler, böylece eşzamanlı talep ile engelleme arasında kontrol kaçmaz.
 """
 
 from fastapi import HTTPException, status
@@ -60,10 +62,22 @@ def _to_response(block: UserBlock) -> BlockResponse:
     )
 
 
+def _lock_pair(db: Session, user_a: int, user_b: int) -> None:
+    """Randevu motorundaki _lock_users ile aynı satırlar, aynı sıra (id artan).
+
+    Eklemedeki yabancı anahtar kontrolü de iki kullanıcı satırını FOR KEY SHARE ile
+    kilitler ve talep/onayla zaten sıraya sokar; ama o kilitler sütun sırasıyla alınır.
+    Burada önce id sırasıyla kilitlemek, motorla ters sırada kilitlenip deadlock
+    oluşmasını önler. appointment.py bu modülü import ettiği için oradaki fonksiyon
+    kullanılmadı (döngüsel import)."""
+    for user_id in sorted((user_a, user_b)):
+        db.execute(select(User.id).where(User.id == user_id).with_for_update())
+
+
 def block_user(db: Session, user: User, appointment_id: int) -> BlockResponse:
-    block = UserBlock(
-        blocker_user_id=user.id, blocked_user_id=other_party(db, user.id, appointment_id)
-    )
+    blocked_user_id = other_party(db, user.id, appointment_id)
+    _lock_pair(db, user.id, blocked_user_id)
+    block = UserBlock(blocker_user_id=user.id, blocked_user_id=blocked_user_id)
     db.add(block)
     try:
         db.commit()

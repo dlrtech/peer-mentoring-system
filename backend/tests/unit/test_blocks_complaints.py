@@ -98,6 +98,26 @@ def test_block_does_not_cancel_existing_appointment(client, session_factory, wor
     db.close()
 
 
+def test_pending_request_cannot_be_approved_after_block(client, session_factory, world):
+    appt = appointment(session_factory, world, "pending")
+    block(client, world["mehmet"], appt)
+
+    response = client.patch(f"/appointments/{appt}/approve", headers=h(world["ayse"]))
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == BLOCKED
+    db = session_factory()
+    assert db.get(Appointment, appt).status == "pending"
+    db.close()
+
+
+def test_blocked_pending_request_can_still_be_rejected_or_cancelled(client, session_factory, world):
+    appt = appointment(session_factory, world, "pending")
+    block(client, world["mehmet"], appt)
+
+    assert client.patch(f"/appointments/{appt}/cancel", headers=h(world["mehmet"])).status_code == 200
+
+
 def test_unblock_allows_new_request(client, session_factory, world):
     appt = appointment(session_factory, world, "cancelled")
     block(client, world["mehmet"], appt)
