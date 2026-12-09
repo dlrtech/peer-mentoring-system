@@ -74,3 +74,24 @@ Tarayıcı matrisi: **Chromium, Firefox, WebKit** (3 senaryo × 3 tarayıcı = 9
 | **T-23** | Daha önce kullanılmış doğrulama bağlantısının tekrar açılması | *"Doğrulama bağlantısı geçersiz veya süresi dolmuş"* uyarı ekranı gösterilir | ✅ **Geçti** |
 | **Regresyon-1** | Faz 4 öncesi açılan `test.mentee@example.com` ve `test.mentor@example.com` ile giriş | Migration sonrası eski hesaplar sorunsuz giriş yapar | ✅ **Geçti** |
 | **Regresyon-2 (`T04`)** | `test.mentee@example.com` hesabıyla mentör arama ekranında ders arama (`veri`) | Yeni doğrulanan mentör profili ve eklenen dersler arama sonuçlarında listelenir | ✅ **Geçti** |
+### 4. Randevu Motoru Genişletilmiş QA Testleri (`pytest`)
+
+PR #35 (`GET /mentors/{mentor_id}/available-slots`, `POST /appointments`, `GET /appointments`, `PATCH /appointments/{id}/{approve|reject|cancel|complete}`) üzerine eklenen genişletilmiş sınır, güvenlik ve durum makinesi test sonuçlarıdır.
+
+- **Toplam Backend Test Sonucu:** **230 / 230 Passed** (`9.93s`)
+- **Yeni Eklenen QA Test Dosyası:** `backend/tests/unit/test_appointments_qa_extended.py` (**19 senaryo**)
+
+| Test Grubu / Fonksiyon | Doğrulanan Senaryo ve Beklenen Davranış | Senaryo Sayısı | Sonuç |
+|---|---|---:|---|
+| `test_slot_reopens_after_pending_cancellation` | Bekleyen (`pending`) talep iptal edildiğinde slotun yeniden müsait görünmesi ve başka öğrencinin talep açabilmesi | 1 | ✅ Passed |
+| `test_slot_reopens_after_approved_cancellation` | Onaylı (`approved`) randevu başlangıçtan önce iptal edildiğinde slotun yeniden açılması | 1 | ✅ Passed |
+| `test_second_student_cannot_request_occupied_pending_or_approved_slot` | Aktif (`pending`/`approved`) talebi bulunan slota ikinci öğrencinin talebinin `409 Conflict` ile reddedilmesi | 1 | ✅ Passed |
+| `test_completed_appointment_cannot_be_cancelled` | Tamamlanmış (`completed`) randevunun sonradan iptal edilememesi (`409`) | 1 | ✅ Passed |
+| `test_terminal_states_block_further_transitions` | Reddedilmiş/iptal edilmiş randevularda `approve`, `reject`, `cancel`, `complete` aksiyonlarının kilitli kalması (`409`) | 4 | ✅ Passed |
+| `test_allowed_actions_matrix_for_mentor_and_mentee` | `pending -> approved -> cancelled` geçişlerinde `allowed_actions` listesinin mentör ve öğrenci rollerine göre doğru dönmesi | 1 | ✅ Passed |
+| `test_unauthenticated_requests_return_401` | Token olmadan randevu uç noktalarına erişimin `401 Unauthorized` dönmesi | 1 | ✅ Passed |
+| `test_unverified_user_cannot_list_or_view_appointments` | E-postası doğrulanmamış kullanıcının randevu ve boş slot uç noktalarından `403 Forbidden` alması | 1 | ✅ Passed |
+| `test_nonexistent_appointment_returns_404` | Olmayan randevu ID'si için detay ve aksiyon isteklerinin `404 Not Found` dönmesi | 1 | ✅ Passed |
+| `test_list_pagination_invalid_bounds_return_422` | `limit=0`, `limit=101`, `offset=-1` sınır değerlerinin `422` dönmesi | 3 | ✅ Passed |
+| `test_appointment_note_stores_xss_and_sqli_payloads_safely` | `request_note` alanındaki XSS (`<script>`) ve SQLi (`DROP TABLE`, `OR 1=1`) girdilerinin hata sızdırmadan düz metin olarak saklanması | 3 | ✅ Passed |
+| `test_full_notification_chain_actors_and_recipients` | `Talep -> Onay -> İptal` zincirinde bildirimlerin doğru alıcı ve aktör kimlikleriyle oluşması | 1 | ✅ Passed |
