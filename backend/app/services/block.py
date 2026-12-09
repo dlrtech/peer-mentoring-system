@@ -50,6 +50,18 @@ def is_blocked_between(db: Session, user_a: int, user_b: int) -> bool:
     )
 
 
+def blocked_by_viewer(viewer_id: int, target_user_id):
+    """Görüntüleyenin kendi engellediği kullanıcı mı (arama ve boş saat filtresi için).
+
+    Yalnız bu yön filtrelenir: kişi kimi engellediğini zaten bilir. Karşı taraf onu
+    engellediyse mentör görünmeye devam eder ve talep 403 alır; aksi hâlde kimin
+    engellediği arama sonucundan anlaşılırdı."""
+    return exists().where(
+        UserBlock.blocker_user_id == viewer_id,
+        UserBlock.blocked_user_id == target_user_id,
+    )
+
+
 def ensure_not_blocked(db: Session, user_a: int, user_b: int) -> None:
     if is_blocked_between(db, user_a, user_b):
         raise HTTPException(status.HTTP_403_FORBIDDEN, BLOCKED)

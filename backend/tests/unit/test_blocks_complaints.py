@@ -157,6 +157,45 @@ def test_block_requires_verified_user(client, session_factory, world):
     assert block(client, world["can"], appt).status_code == 403
 
 
+def search_ids(client, user_id):
+    response = client.get("/mentors/search", params={"course_name": "matematik"}, headers=h(user_id))
+    assert response.status_code == 200
+    return [item["mentor_id"] for item in response.json()]
+
+
+def slot_ids(client, user_id, profile_id):
+    response = client.get(f"/mentors/{profile_id}/available-slots", headers=h(user_id))
+    assert response.status_code == 200
+    return [item["id"] for item in response.json()]
+
+
+def test_mentor_blocked_by_viewer_is_hidden_from_search_and_slots(client, session_factory, world):
+    appt = appointment(session_factory, world, "cancelled")
+    block(client, world["mehmet"], appt)
+
+    assert search_ids(client, world["mehmet"]) == [world["zeynep_profile"]]
+    assert slot_ids(client, world["mehmet"], world["ayse_profile"]) == []
+
+
+def test_mentor_who_blocked_viewer_stays_visible(client, session_factory, world):
+    appt = appointment(session_factory, world, "cancelled")
+    block(client, world["ayse"], appt)
+
+    # Ters yön filtrelenmez: öğrenci kimin onu engellediğini aramadan öğrenemez, talepte 403 alır.
+    assert world["ayse_profile"] in search_ids(client, world["mehmet"])
+    assert world["ayse_11"] in slot_ids(client, world["mehmet"], world["ayse_profile"])
+
+
+def test_unblocked_mentor_returns_to_search(client, session_factory, world):
+    appt = appointment(session_factory, world, "cancelled")
+    block(client, world["mehmet"], appt)
+    client.delete(f"/blocks/{world['ayse']}", headers=h(world["mehmet"]))
+
+    assert world["ayse_profile"] in search_ids(client, world["mehmet"])
+    # Başka öğrencinin sonucu hiç etkilenmez.
+    assert world["ayse_profile"] in search_ids(client, world["zeynep"])
+
+
 # --- Şikâyet -----------------------------------------------------------------
 
 

@@ -2,7 +2,8 @@
 
 GET /mentors/search?course_name=Matematik[&available_from=...&available_to=...]
 - Ders adında büyük/küçük harf duyarsız kısmi eşleşme (ILIKE).
-- Giriş yapan kullanıcının kendi profili ve doğrulanmamış hesaplar sonuçta yer almaz.
+- Giriş yapan kullanıcının kendi profili, doğrulanmamış hesaplar ve kullanıcının
+  engellediği mentörler (§21) sonuçta yer almaz.
 - Aynı mentor birden fazla eşleşen ders verse bile bir kez döner.
 - Sonuç yoksa [] döner.
 - Saat filtresi (Faz 4, §17): available_from + available_to verilirse yalnız aralıkta
@@ -25,6 +26,7 @@ from app.models.user import User
 from app.schemas.search import MentorSearchResult, SearchCourse
 from app.security.dependencies import get_verified_user
 from app.services.appointment import free_slot_conditions, validate_time_range
+from app.services.block import blocked_by_viewer
 
 router = APIRouter(prefix="/mentors", tags=["Search"])
 
@@ -80,6 +82,7 @@ def search_mentors(
         .where(
             User.is_verified.is_(True),
             MentorProfile.user_id != current_user.id,
+            ~blocked_by_viewer(current_user.id, MentorProfile.user_id),
             MentorProfile.mentor_courses.any(
                 MentorCourse.course.has(
                     _fold_i_column(Course.name).ilike(pattern, escape="\\")

@@ -26,7 +26,7 @@ from app.schemas.appointment import (
     SlotSummary,
     UserSummary,
 )
-from app.services.block import ensure_not_blocked
+from app.services.block import blocked_by_viewer, ensure_not_blocked
 from app.services.notification import add_notification
 
 ACTIVE_STATUSES = ("pending", "approved")
@@ -530,6 +530,7 @@ def list_available_slots(
     mentor_profile_id: int,
     available_from: datetime | None,
     available_to: datetime | None,
+    viewer_id: int,
 ) -> list[SlotSummary]:
     profile = db.get(MentorProfile, mentor_profile_id)
     mentor = db.get(User, profile.user_id) if profile is not None else None
@@ -539,6 +540,8 @@ def list_available_slots(
     statement = select(MentorAvailabilitySlot).where(
         MentorAvailabilitySlot.mentor_user_id == profile.user_id,
         *free_slot_conditions(available_from, available_to),
+        # Kendi engellediği mentörün boş saati yok sayılır (§21); aramada da görünmez.
+        ~blocked_by_viewer(viewer_id, profile.user_id),
     )
 
     slots = db.scalars(statement.order_by(MentorAvailabilitySlot.starts_at.asc())).all()
