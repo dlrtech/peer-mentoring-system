@@ -139,7 +139,7 @@ def test_token_cannot_be_reused(client, outbox):
     second = client.post("/auth/verify-email", json={"token": token})
 
     assert second.status_code == 400
-    assert second.json() == {"detail": "Invalid or expired verification token"}
+    assert second.json() == {"detail": "Doğrulama bağlantısı geçersiz veya süresi dolmuş."}
 
 
 def test_unknown_token_returns_400(client, outbox):
