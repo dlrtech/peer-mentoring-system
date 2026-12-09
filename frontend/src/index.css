@@ -769,3 +769,40 @@ a.btn-primary:hover {
   background: #eef2ff;
   color: #3730a3;
 }
+
+/* --- UC-4 Şikâyet et / Engelle (Berat) — tasarım: Faz 2 notları §3 --- */
+.safety-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.safety-actions > p {
+  flex-basis: 100%;
+}
+
+.safety-panel-slot {
+  flex-basis: 100%;
+}
+
+.safety-panel-slot:empty {
+  display: none;
+}
+
+.safety-menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.safety-panel {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-3);
+}
+
+/* Hatalı seçim kutusu da metin alanları gibi kırmızı kenarlı olsun */
+.safety-panel select[aria-invalid='true'] {
+  border-color: var(--color-error);
+}

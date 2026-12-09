@@ -6,7 +6,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import AppointmentCard from '../components/appointment/AppointmentCard.jsx'
+import useSafetyRecords from '../components/appointment/useSafetyRecords.js'
 import { appointmentErrorMessage, listAppointments } from '../services/appointmentApi.js'
+import { complaintCode, counterpart } from '../services/safetyApi.js'
 
 const PAGE_SIZE = 20
 
@@ -129,7 +131,7 @@ function FilterBar({ active, onChange }) {
   )
 }
 
-function AppointmentList({ list, filter, createdId, onCancelled }) {
+function AppointmentList({ list, filter, createdId, onCancelled, safetyFor }) {
   if (list.status === 'loading' && list.items.length === 0) {
     return <p role="status">Randevular yükleniyor…</p>
   }
@@ -162,6 +164,7 @@ function AppointmentList({ list, filter, createdId, onCancelled }) {
               appointment={appointment}
               highlighted={appointment.id === createdId}
               onCancelled={onCancelled}
+              safety={safetyFor(appointment)}
             />
           </li>
         ))}
@@ -185,6 +188,7 @@ export default function MyAppointments() {
   const [filter, setFilter] = useState(FILTERS[0])
   const list = useAppointmentList(filter)
   const [announcement, setAnnouncement] = useState('')
+  const safety = useSafetyRecords()
 
   function changeFilter(next) {
     if (next.key === filter.key) return
@@ -196,6 +200,24 @@ export default function MyAppointments() {
     list.replaceItem(updated)
     setAnnouncement('Randevu iptal edildi.')
   }
+
+  // "⋯" menüsü (Şikâyet et / Engelle): sonuçlar ekran okuyucuya da duyurulur.
+  const safetyFor = (appointment) => ({
+    blocked: safety.isBlocked(counterpart(appointment).id),
+    complaint: safety.complaintFor(appointment.id),
+    onBlocked: (user) => {
+      safety.markBlocked(user.id)
+      setAnnouncement(`${user.full_name} engellendi.`)
+    },
+    onUnblocked: (user) => {
+      safety.markUnblocked(user.id)
+      setAnnouncement(`${user.full_name} için engel kaldırıldı.`)
+    },
+    onComplained: (complaint) => {
+      safety.addComplaint(complaint)
+      setAnnouncement(`Şikâyetin alındı. Kodun: ${complaintCode(complaint)}.`)
+    },
+  })
 
   return (
     <main className="container">
@@ -210,6 +232,7 @@ export default function MyAppointments() {
         filter={filter}
         createdId={createdId}
         onCancelled={handleCancelled}
+        safetyFor={safetyFor}
       />
     </main>
   )
