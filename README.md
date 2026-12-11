@@ -86,6 +86,7 @@ Testlerde çıkan `httpx` uyarısı (StarletteDeprecationWarning) FastAPI test a
 | Alan | Uç noktalar | Sözleşme |
 |---|---|---|
 | Kayıt, giriş, e-posta doğrulama | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `POST /auth/verify-email`, `POST /auth/resend-verification` | §8–9 |
+| Hesap yönetimi (Faz 5) | `PATCH /auth/me`, `POST /auth/change-password`, `POST /auth/delete-account` | §23 |
 | Ders kataloğu | `GET /courses` | §3 |
 | Mentör profili ve dersler | `GET/POST/PATCH /mentors/profile`, `POST /mentors/courses` (isteğe bağlı harf notu), `DELETE /mentors/courses/{course_id}` | §10–12 |
 | Mentör arama | `GET /mentors/search?course_name=...` (isteğe bağlı `available_from` / `available_to` saat filtresi) | §13, §17 |
@@ -108,6 +109,7 @@ Randevu mesajlaşması (§19) için veri modeli hazırdır; uç noktalar ve ekra
 | Randevularım (öğrenci) | `/randevularim` |
 | Mentör takvimi: gelen talepler ve uygun saatler | `/mentor/randevular` |
 | Bildirimler ve menüdeki okunmamış sayacı | `/notifications` |
+| Hesabım: ad güncelleme, parola değiştirme, hesabı kapatma | `/hesabim` |
 
 Ekranlar backend olmadan da denenebilir: `frontend/.env` içinde `VITE_USE_MOCK=true` örnek veriyle çalışır.
 
