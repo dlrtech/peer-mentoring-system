@@ -1158,11 +1158,14 @@ a.btn-primary:hover {
   }
 }
 
-@media (max-width: 420px) {
+/* Örnek veri rozeti yalnız geliştirme içindir; telefonda (≤ 560 px) menüye yer açmak için gizlenir. */
+@media (max-width: 560px) {
   .navbar-inner > .badge-warning {
     display: none;
   }
+}
 
+@media (max-width: 420px) {
   /* Misafir menüsü (marka + Giriş yap + Kayıt ol) 375 px'e sığsın. */
   .navbar-inner {
     gap: var(--space-2);
@@ -1180,6 +1183,40 @@ a.btn-primary:hover {
 
   .navbar-guest .navbar-link {
     padding-inline: var(--space-2);
+  }
+}
+
+/* En dar telefonlar (320 px): marka ve misafir bağlantıları biraz küçülür. */
+@media (max-width: 360px) {
+  .navbar-brand {
+    font-size: 0.9375rem;
+  }
+
+  .navbar-guest .navbar-link {
+    font-size: var(--text-sm);
+  }
+
+  .navbar-inner {
+    padding-inline: var(--space-2);
+  }
+
+  .navbar-guest {
+    gap: var(--space-1);
+  }
+
+  .navbar-guest .btn {
+    padding-inline: var(--space-3);
+    font-size: var(--text-sm);
+  }
+}
+
+@media (max-width: 340px) {
+  .navbar-inner {
+    gap: var(--space-1);
+  }
+
+  .navbar-guest .navbar-link {
+    padding-inline: var(--space-1);
   }
 }
 
