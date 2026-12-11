@@ -1979,3 +1979,270 @@ a.btn-primary:hover {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* --- Ders ver sayfaları: takvim, bildirimler, mentor profili (görünüm: Berat) --- */
+
+/* Arka planı olmayan, bağlantı renginde ikincil eylem. */
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-link);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-soft-text);
+}
+
+.page-lead {
+  margin-top: calc(-1 * var(--space-2));
+  margin-bottom: var(--space-6);
+}
+
+.page-footnote {
+  margin-top: var(--space-6);
+}
+
+/* Mentör takvimi: geniş ekranda solda talepler, sağda saatler. */
+.mentor-desk {
+  display: grid;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .mentor-desk {
+    grid-template-columns: minmax(0, 1fr) 380px;
+  }
+
+  .slot-manager {
+    position: sticky;
+    top: 88px;
+  }
+}
+
+.mentor-desk > .card {
+  margin: 0;
+}
+
+.request-card {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+  padding: var(--space-4);
+}
+
+.request-card .date-leaf {
+  width: 64px;
+}
+
+.request-card .date-leaf-day {
+  font-size: 1.5rem;
+}
+
+.request-who {
+  margin: var(--space-1) 0 var(--space-2);
+  font-weight: 600;
+}
+
+/* Öğrencinin notu: alıntı gibi, sol çizgiyle. */
+.request-note {
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--color-accent);
+}
+
+.request-card .actions {
+  margin-top: var(--space-2);
+}
+
+@media (max-width: 420px) {
+  .request-card {
+    grid-template-columns: 1fr;
+  }
+
+  .request-card .date-leaf {
+    display: none;
+  }
+}
+
+.slot-item {
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-primary);
+}
+
+.slot-when {
+  display: grid;
+}
+
+.slot-day {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.slot-time {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Saat ekleme: dar sütunda gün tam satır, başlangıç ve bitiş yan yana. */
+.slot-manager form {
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.slot-manager .slot-form-row {
+  grid-template-columns: 1fr 1fr;
+}
+
+.slot-manager .slot-form-row .field:first-child {
+  grid-column: 1 / -1;
+}
+
+.slot-manager .field {
+  margin-bottom: 0;
+}
+
+.slot-form-hint {
+  font-size: var(--text-sm);
+  margin: var(--space-3) 0;
+}
+
+/* Bildirimler: okunabilir genişlikte tek sütun. */
+.notification-toolbar,
+.notification-list {
+  max-width: 800px;
+}
+
+.notification-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.notification-toolbar p {
+  margin: 0;
+}
+
+.notification {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.notification-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.notification-icon-primary {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-soft-text);
+}
+
+.notification-icon-success {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.notification-icon-accent {
+  background: var(--color-accent-soft);
+  color: var(--color-on-accent-soft);
+}
+
+.notification-icon-muted {
+  background: var(--color-disabled-bg);
+  color: var(--color-text-muted);
+}
+
+/* Okunmamış: zemin hafif indigo, sol çizgi yerine baloncukta saffron nokta. */
+.notification-unread {
+  border-left-color: var(--color-border);
+  border-left-width: 1px;
+  background: var(--color-surface);
+  box-shadow: inset 4px 0 0 var(--color-primary);
+}
+
+.notification-unread .notification-icon {
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--color-accent);
+}
+
+@media (max-width: 480px) {
+  .notification {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+
+  .notification-mark {
+    grid-column: 2;
+    justify-self: start;
+    /* Düğme iç boşluğu kadar sola: yazısı mesajla aynı hizada. */
+    margin-left: calc(-1 * var(--space-3));
+  }
+}
+
+/* Mentor profili */
+.profile-start {
+  display: grid;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .profile-start {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+}
+
+.profile-start > .card {
+  margin: 0;
+}
+
+.profile-steps {
+  padding: var(--space-6);
+  border-radius: var(--radius-card);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-soft-text);
+}
+
+.profile-steps h2 {
+  font-size: var(--text-lg);
+  margin-top: 0;
+}
+
+.profile-steps .path-steps li::before {
+  border-color: currentColor;
+}
+
+.profile-facts {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-4);
+}
+
+.profile-facts dt {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.profile-facts dd {
+  margin: 0 0 var(--space-3);
+  max-width: 75ch;
+}
+
+.profile-department {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
