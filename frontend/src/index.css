@@ -2246,3 +2246,91 @@ a.btn-primary:hover {
   font-size: var(--text-xl);
   font-weight: 700;
 }
+
+/* Verdiğin dersler: ders etiketleri ızgarada, ekleme formu altta ayrı bölümde. */
+.taught-courses {
+  margin-top: var(--space-6);
+}
+
+.taught-course-list {
+  list-style: none;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--space-2);
+}
+
+.taught-course {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-primary);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.taught-course .course-label {
+  flex: 1 1 100%;
+  font-weight: 600;
+}
+
+.taught-course-remove {
+  margin-left: auto;
+}
+
+.taught-course-grade {
+  background: var(--color-accent-soft);
+  color: var(--color-on-accent-soft);
+}
+
+.taught-course-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  flex-basis: 100%;
+}
+
+.add-course-form {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.add-course-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-3);
+  max-width: 640px;
+}
+
+.add-course-row .field {
+  margin-bottom: 0;
+  min-width: 0;
+}
+
+.add-course-row select {
+  width: 100%;
+}
+
+@media (max-width: 560px) {
+  .add-course-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.add-course-form .field-hint {
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+/* 404: kısa açıklama ve iki çıkış yolu. */
+.not-found {
+  padding-block: var(--space-8);
+}
+
+.not-found p {
+  max-width: 52ch;
+}
