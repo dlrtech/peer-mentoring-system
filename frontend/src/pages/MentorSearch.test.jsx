@@ -243,21 +243,50 @@ describe('MentorSearch: istek iptali', () => {
 
 // Görünüm eklemeleri (Berat): ders kısayolları, yükleniyor iskeleti, aranan dersin vurgusu.
 describe('MentorSearch: ders kısayolları', () => {
+  // Gerçek katalog koda göre sıralı gelir; ilk dersler kısayol için anlamsızdır (Mert, #50).
   const COURSES = [
-    { id: 1, code: 'BYM105', name: 'Matematik I' },
-    { id: 6, code: 'BYM222', name: 'Görüntü İşleme' },
-    { id: 7, code: 'BYM452', name: 'Görüntü İşleme' },
+    { id: 1, code: 'ATA101', name: 'Atatürk İlkeleri ve İnkılap Tarihi I' },
+    { id: 2, code: 'BIL104', name: 'Mühendislik Tarihi' },
+    { id: 3, code: 'BYM202', name: 'Veri Yapıları ve Algoritmalar' },
+    { id: 4, code: 'MAT101', name: 'Matematik I' },
+    { id: 5, code: 'MAT901', name: 'matematik ı' },
+    { id: 6, code: 'BYM445', name: 'Görüntü İşleme' },
   ]
 
-  it('ders adlarını birer kez kısayol olarak gösterir', async () => {
+  const shortcuts = async () =>
+    within(await screen.findByRole('list', { name: 'Derslerden seç:' }))
+      .getAllByRole('button')
+      .map((b) => b.textContent)
+
+  it('yalnız seçilmiş derslerden katalogda olanları, seçim sırasıyla ve birer kez gösterir', async () => {
     getCourses.mockResolvedValue(COURSES)
     renderInRouter(<MentorSearch />)
-    const list = await screen.findByRole('list', { name: 'Derslerden seç:' })
-    expect(
-      within(list)
-        .getAllByRole('button')
-        .map((b) => b.textContent),
-    ).toEqual(['Matematik I', 'Görüntü İşleme'])
+    expect(await shortcuts()).toEqual(['Matematik I', 'Veri Yapıları ve Algoritmalar'])
+  })
+
+  it('en fazla 8 kısayol gösterir', async () => {
+    const names = [
+      'Matematik I',
+      'Matematik II',
+      'Fizik I',
+      'Fizik II',
+      'Bilgisayar Programlama I',
+      'Bilgisayar Programlama II',
+      'Nesne Yönelimli Programlama',
+      'Veri Yapıları ve Algoritmalar',
+      'Lineer Cebir',
+      'Ayrık Matematik',
+    ]
+    getCourses.mockResolvedValue(names.map((name, i) => ({ id: i + 1, code: `C${i}`, name })))
+    renderInRouter(<MentorSearch />)
+    expect(await shortcuts()).toHaveLength(8)
+  })
+
+  it('seçilmiş derslerden hiçbiri katalogda yoksa kısayollar çizilmez', async () => {
+    getCourses.mockResolvedValue([{ id: 1, code: 'ATA101', name: 'Atatürk İlkeleri I' }])
+    renderInRouter(<MentorSearch />)
+    await act(async () => {})
+    expect(screen.queryByRole('list', { name: 'Derslerden seç:' })).not.toBeInTheDocument()
   })
 
   it('kısayola tıklanınca kutuyu doldurur ve o dersi arar', async () => {

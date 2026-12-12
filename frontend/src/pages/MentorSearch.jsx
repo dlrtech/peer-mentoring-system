@@ -7,7 +7,8 @@
 //   classifyError  → hatanın ekrandaki karşılığı (iptal / girdi hatası / hata kutusu)
 //   useMentorSearch → istek, iptal ve sonuç durumu
 //   SearchForm, SearchResults → ekranın iki parçası
-//   useCourseShortcuts → ders listesinden tek tıkla arama kısayolları (Berat; liste gelmezse gizli)
+//   useCourseShortcuts → sık zorlanılan derslerden tek tıkla arama kısayolları (Berat; liste
+//                        gelmezse ya da bu derslerden hiçbiri katalogda yoksa gizli)
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import MentorCard from '../components/MentorCard.jsx'
@@ -18,15 +19,39 @@ const FALLBACK_ERROR = 'Arama yapılamadı.'
 const SHORTCUT_COUNT = 8
 const SKELETON_COUNT = 3
 
+// Öğrencilerin en çok destek aradığı ilk yıl dersleri, gösterim sırasıyla. Kataloğun ilk dersleri
+// (ör. Atatürk İlkeleri, Mühendislik Tarihi) kısayol için anlamlı değil; hangi derste mentör
+// olduğunu söyleyen bir uç da yok. Bu yüzden liste elle seçildi.
+const FEATURED_COURSES = [
+  'Matematik I',
+  'Matematik II',
+  'Fizik I',
+  'Bilgisayar Programlama I',
+  'Nesne Yönelimli Programlama',
+  'Veri Yapıları ve Algoritmalar',
+  'Lineer Cebir',
+  'Ayrık Matematik',
+  'Olasılık ve İstatistik',
+  'Fizik II',
+  'Bilgisayar Programlama II',
+  'Sayısal Analiz',
+]
+
+const normalize = (name) => name.trim().toLocaleLowerCase('tr')
+
+// Seçilmiş derslerden katalogda gerçekten olanlar; ad katalogdaki yazılışıyla gösterilir.
 // Ders adları benzersiz değil (aynı adlı iki ders olabilir); arama ada göre yapıldığı için
-// kısayollarda her ad bir kez gösterilir.
+// her ad bir kez gösterilir.
 function shortcutNames(courses, limit = SHORTCUT_COUNT) {
-  const names = []
+  const byName = new Map()
   for (const course of courses ?? []) {
-    if (course?.name && !names.includes(course.name)) names.push(course.name)
-    if (names.length === limit) break
+    if (course?.name && !byName.has(normalize(course.name))) {
+      byName.set(normalize(course.name), course.name)
+    }
   }
-  return names
+  return FEATURED_COURSES.map((name) => byName.get(normalize(name)))
+    .filter(Boolean)
+    .slice(0, limit)
 }
 
 // Ders listesi bir kez istenir; hata olursa (ör. doğrulanmamış hesap) kısayollar hiç çizilmez.

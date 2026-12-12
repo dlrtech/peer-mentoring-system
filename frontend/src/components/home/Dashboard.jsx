@@ -1,8 +1,10 @@
 // Giriş yapmış kullanıcının ana sayfası (sorumlu: Berat).
 // Üstte sıradaki onaylı randevu, altında yapılacaklar (yanıt bekleyen talepler, okunmamış
 // bildirimler), en altta iki yol: Ders al / Ders ver.
-// Tek istek: GET /appointments?role=all&status=pending,approved (starts_at'e göre artan, §18).
-// Bu istek başarısız olursa sayfa yine çalışır; yalnız randevu kartı hata metni gösterir.
+// İstek: GET /appointments?role=all&status=pending,approved (starts_at'e göre artan, §18),
+// has_more bitene kadar sayfa sayfa. Randevu uçları doğrulanmış hesap ister (403); doğrulanmamış
+// hesapta istek atılmaz, randevu kartı çizilmez (yalnız doğrulama uyarısı görünür).
+// İstek başarısız olursa sayfa yine çalışır; yalnız randevu kartı hata metni gösterir.
 
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -12,10 +14,11 @@ import { appointmentErrorMessage, listAppointments } from '../../services/appoin
 import { courseLabel } from '../../services/mentorApi.js'
 import { counterpart } from '../../services/safetyApi.js'
 import { formatDateParts, formatDay, formatTimeRange } from '../../utils/dateTime.js'
-import { summarize } from './summary.js'
+import { collectPages, summarize } from './summary.js'
 import VerificationNotice from '../VerificationNotice.jsx'
 
-const LIST_LIMIT = 50
+const PAGE_SIZE = 50 // API'nin izin verdiği en büyük sayfa (§18)
+const MAX_PAGES = 10 // en fazla 500 açık randevu
 
 function useAppointmentSummary(enabled) {
   const [state, setState] = useState({ status: 'loading', summary: null, error: '' })
@@ -23,11 +26,18 @@ function useAppointmentSummary(enabled) {
   useEffect(() => {
     if (!enabled) return undefined
     const controller = new AbortController()
-    listAppointments(
-      { role: 'all', statuses: ['pending', 'approved'], limit: LIST_LIMIT },
-      { signal: controller.signal },
-    )
-      .then((data) => setState({ status: 'ready', summary: summarize(data.items), error: '' }))
+    const fetchPage = (page) =>
+      listAppointments(
+        {
+          role: 'all',
+          statuses: ['pending', 'approved'],
+          limit: PAGE_SIZE,
+          offset: page * PAGE_SIZE,
+        },
+        { signal: controller.signal },
+      )
+    collectPages(fetchPage, MAX_PAGES)
+      .then((items) => setState({ status: 'ready', summary: summarize(items), error: '' }))
       .catch((error) => {
         if (error?.name === 'AbortError') return
         setState({ status: 'error', summary: null, error: appointmentErrorMessage(error) })
@@ -146,7 +156,8 @@ function TodoList({ summary, unreadCount }) {
 export default function Dashboard() {
   const { user } = useAuth()
   const { unreadCount } = useUnreadCount()
-  const appointments = useAppointmentSummary(Boolean(user))
+  const verified = user.is_verified === true
+  const appointments = useAppointmentSummary(verified)
   const firstName = (user.full_name || '').trim().split(/\s+/)[0] || user.email
 
   return (
@@ -154,7 +165,7 @@ export default function Dashboard() {
       <h1>Merhaba, {firstName}</h1>
       <VerificationNotice />
 
-      <NextAppointmentPanel {...appointments} />
+      {verified && <NextAppointmentPanel {...appointments} />}
       <TodoList summary={appointments.summary} unreadCount={unreadCount} />
 
       <div className="choice-grid">

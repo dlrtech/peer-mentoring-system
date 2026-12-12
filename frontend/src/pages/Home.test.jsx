@@ -7,7 +7,7 @@ import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuth } from '../auth/AuthContext.jsx'
-import { summarize } from '../components/home/summary.js'
+import { collectPages, summarize } from '../components/home/summary.js'
 import { useUnreadCount } from '../notifications/UnreadCountContext.jsx'
 import { ApiError } from '../services/api.js'
 import { listAppointments } from '../services/appointmentApi.js'
@@ -51,7 +51,12 @@ function renderHome({ user = USER, unread = 0 } = {}) {
   )
 }
 
-const page = (items) => ({ items, limit: 50, offset: 0, has_more: false })
+const page = (items, { offset = 0, hasMore = false } = {}) => ({
+  items,
+  limit: 50,
+  offset,
+  has_more: hasMore,
+})
 
 beforeEach(() => vi.clearAllMocks())
 
@@ -77,7 +82,7 @@ describe('Ana sayfa — giriş yapmamış', () => {
 })
 
 describe('Ana sayfa — giriş yapmış', () => {
-  it('ilk adla selamlar ve randevuları tek istekte ister', async () => {
+  it('ilk adla selamlar; tek sayfa yetiyorsa randevuları tek istekte ister', async () => {
     listAppointments.mockResolvedValue(page([]))
     renderHome()
     expect(screen.getByRole('heading', { level: 1, name: 'Merhaba, Mehmet' })).toBeInTheDocument()
@@ -87,7 +92,31 @@ describe('Ana sayfa — giriş yapmış', () => {
       role: 'all',
       statuses: ['pending', 'approved'],
       limit: 50,
+      offset: 0,
     })
+  })
+
+  // Mert (#50): geçmişte kalmış açık randevular 50'yi bulursa yaklaşan randevu 2. sayfada kalır.
+  it('ilk sayfa geçmiş randevularla dolsa da sonraki sayfadaki yaklaşanı bulur', async () => {
+    const past = Array.from({ length: 50 }, (_, i) =>
+      appointment({ id: i + 1, status: 'approved', startsIn: -(100 - i) * HOUR }),
+    )
+    listAppointments
+      .mockResolvedValueOnce(page(past, { hasMore: true }))
+      .mockResolvedValueOnce(page([appointment({ id: 99, status: 'approved' })], { offset: 50 }))
+    renderHome()
+    expect(await screen.findByText('MAT101 · Matematik I')).toBeInTheDocument()
+    expect(listAppointments).toHaveBeenCalledTimes(2)
+    expect(listAppointments.mock.calls[1][0]).toMatchObject({ limit: 50, offset: 50 })
+  })
+
+  // Mert (#50): randevu uçları doğrulanmış hesap ister; doğrulanmamışta 403 metni görünmesin.
+  it('doğrulanmamış hesapta randevu istemez, randevu kartını çizmez', () => {
+    renderHome({ user: { ...USER, is_verified: false }, unread: 2 })
+    expect(listAppointments).not.toHaveBeenCalled()
+    expect(screen.queryByRole('region', { name: 'Sıradaki randevun' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/gösterilemiyor/)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '2 okunmamış bildirimin var' })).toBeInTheDocument()
   })
 
   it('sıradaki onaylı randevuyu ders ve mentör adıyla gösterir', async () => {
@@ -160,6 +189,31 @@ describe('Ana sayfa — giriş yapmış', () => {
     renderHome()
     await screen.findByText('Onaylanmış yaklaşan bir randevun yok.')
     expect(screen.queryByRole('region', { name: 'Seni bekleyenler' })).not.toBeInTheDocument()
+  })
+})
+
+describe('collectPages', () => {
+  const pageOf = (ids, hasMore) => ({ items: ids.map((id) => ({ id })), has_more: hasMore })
+
+  it('has_more bitene kadar sayfaları toplar, kayan kayıtları bir kez alır', async () => {
+    const fetchPage = vi
+      .fn()
+      .mockResolvedValueOnce(pageOf([1, 2], true))
+      .mockResolvedValueOnce(pageOf([2, 3], false))
+    expect((await collectPages(fetchPage, 10)).map((item) => item.id)).toEqual([1, 2, 3])
+    expect(fetchPage.mock.calls).toEqual([[0], [1]])
+  })
+
+  it('en fazla maxPages sayfa ister', async () => {
+    const fetchPage = vi.fn((n) => Promise.resolve(pageOf([n], true)))
+    expect(await collectPages(fetchPage, 3)).toHaveLength(3)
+    expect(fetchPage).toHaveBeenCalledTimes(3)
+  })
+
+  it('boş sayfa gelirse has_more olsa da durur', async () => {
+    const fetchPage = vi.fn().mockResolvedValue(pageOf([], true))
+    expect(await collectPages(fetchPage, 10)).toEqual([])
+    expect(fetchPage).toHaveBeenCalledOnce()
   })
 })
 
