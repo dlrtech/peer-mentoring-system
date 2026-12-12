@@ -4,6 +4,10 @@ Sorumlu: Mert. İzlenebilirlik: QR-02 (yetkilendirme), Faz 2 şikâyet kararı (
 Fixture'lar randevu motoru testlerinden alınır (bellek içi SQLite, aynı demo dünyası).
 """
 
+import os
+
+os.environ.setdefault("DATABASE_URL", "sqlite://")  # tek başına çalıştırıldığında app importundan önce gerekli
+
 import pytest
 
 from app.models import Complaint, User
