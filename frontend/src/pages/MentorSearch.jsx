@@ -7,25 +7,66 @@
 //   classifyError  → hatanın ekrandaki karşılığı (iptal / girdi hatası / hata kutusu)
 //   useMentorSearch → istek, iptal ve sonuç durumu
 //   SearchForm, SearchResults → ekranın iki parçası
+//   useCourseShortcuts → sık zorlanılan derslerden tek tıkla arama kısayolları (Berat; liste
+//                        gelmezse ya da bu derslerden hiçbiri katalogda yoksa gizli)
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import MentorCard from '../components/MentorCard.jsx'
-import { searchMentors } from '../services/mentorApi.js'
+import { getCourses, searchMentors } from '../services/mentorApi.js'
 
 const MAX_LENGTH = 100
 const FALLBACK_ERROR = 'Arama yapılamadı.'
+const SHORTCUT_COUNT = 8
+const SKELETON_COUNT = 3
 
-const formStyle = {
-  display: 'flex',
-  gap: 'var(--space-2)',
-  alignItems: 'flex-start',
-  flexWrap: 'wrap',
+// Öğrencilerin en çok destek aradığı ilk yıl dersleri, gösterim sırasıyla. Kataloğun ilk dersleri
+// (ör. Atatürk İlkeleri, Mühendislik Tarihi) kısayol için anlamlı değil; hangi derste mentör
+// olduğunu söyleyen bir uç da yok. Bu yüzden liste elle seçildi.
+const FEATURED_COURSES = [
+  'Matematik I',
+  'Matematik II',
+  'Fizik I',
+  'Bilgisayar Programlama I',
+  'Nesne Yönelimli Programlama',
+  'Veri Yapıları ve Algoritmalar',
+  'Lineer Cebir',
+  'Ayrık Matematik',
+  'Olasılık ve İstatistik',
+  'Fizik II',
+  'Bilgisayar Programlama II',
+  'Sayısal Analiz',
+]
+
+const normalize = (name) => name.trim().toLocaleLowerCase('tr')
+
+// Seçilmiş derslerden katalogda gerçekten olanlar; ad katalogdaki yazılışıyla gösterilir.
+// Ders adları benzersiz değil (aynı adlı iki ders olabilir); arama ada göre yapıldığı için
+// her ad bir kez gösterilir.
+function shortcutNames(courses, limit = SHORTCUT_COUNT) {
+  const byName = new Map()
+  for (const course of courses ?? []) {
+    if (course?.name && !byName.has(normalize(course.name))) {
+      byName.set(normalize(course.name), course.name)
+    }
+  }
+  return FEATURED_COURSES.map((name) => byName.get(normalize(name)))
+    .filter(Boolean)
+    .slice(0, limit)
 }
 
-const listStyle = {
-  display: 'grid',
-  gap: 'var(--space-4)',
-  gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+// Ders listesi bir kez istenir; hata olursa (ör. doğrulanmamış hesap) kısayollar hiç çizilmez.
+function useCourseShortcuts() {
+  const [names, setNames] = useState([])
+  useEffect(() => {
+    let active = true
+    getCourses()
+      .then((courses) => active && setNames(shortcutNames(courses)))
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+  return names
 }
 
 // Kırpılmış arama metni geçersizse kullanıcıya gösterilecek mesajı, geçerliyse null döndürür.
@@ -88,17 +129,32 @@ function useMentorSearch(onInvalid) {
   return { ...state, run }
 }
 
-function SearchForm({ value, onChange, onSubmit, error, inputRef, loading }) {
+function CourseShortcuts({ names, onPick, disabled }) {
+  if (names.length === 0) return null
   return (
-    <form
-      onSubmit={onSubmit}
-      noValidate
-      className="card"
-      style={{ marginBottom: 'var(--space-6)' }}
-    >
-      <div className="field" style={{ marginBottom: 0 }}>
+    <div className="course-shortcuts">
+      <p id="shortcuts-label" className="course-shortcuts-label">
+        Derslerden seç:
+      </p>
+      <ul aria-labelledby="shortcuts-label">
+        {names.map((name) => (
+          <li key={name}>
+            <button type="button" className="chip" onClick={() => onPick(name)} disabled={disabled}>
+              {name}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function SearchForm({ value, onChange, onSubmit, error, inputRef, loading, shortcuts, onPick }) {
+  return (
+    <form onSubmit={onSubmit} noValidate className="card search-panel">
+      <div className="field search-field">
         <label htmlFor="course-name">Ders adı</label>
-        <div style={formStyle}>
+        <div className="search-row">
           <input
             id="course-name"
             ref={inputRef}
@@ -109,7 +165,6 @@ function SearchForm({ value, onChange, onSubmit, error, inputRef, loading }) {
             maxLength={MAX_LENGTH}
             aria-invalid={error ? 'true' : 'false'}
             aria-describedby={error ? 'course-name-error' : undefined}
-            style={{ flex: '1 1 240px' }}
           />
           <button type="submit" className="btn btn-primary" disabled={loading}>
             {loading ? 'Aranıyor…' : 'Ara'}
@@ -121,15 +176,16 @@ function SearchForm({ value, onChange, onSubmit, error, inputRef, loading }) {
           </span>
         )}
       </div>
+      <CourseShortcuts names={shortcuts} onPick={onPick} disabled={loading} />
     </form>
   )
 }
 
 function NoResults({ searchedFor }) {
   return (
-    <div className="card">
-      <h2 style={{ fontSize: '1.125rem' }}>Sonuç bulunamadı</h2>
-      <p className="text-muted" style={{ marginBottom: 0 }}>
+    <div className="card search-empty">
+      <h2>Sonuç bulunamadı</h2>
+      <p className="text-muted">
         “{searchedFor}” dersini veren başka bir mentor yok. Farklı bir ders adı veya daha kısa bir
         kelime dene.
       </p>
@@ -140,19 +196,35 @@ function NoResults({ searchedFor }) {
 function ResultList({ results, searchedFor }) {
   return (
     <>
-      <p className="text-muted">
+      <p className="search-count">
         “{searchedFor}” için {results.length} mentor bulundu.
       </p>
-      <div style={listStyle}>
+      <div className="mentor-grid">
         {results.map((mentor) => (
-          <MentorCard key={mentor.mentor_id} mentor={mentor} />
+          <MentorCard key={mentor.mentor_id} mentor={mentor} highlight={searchedFor} />
         ))}
       </div>
     </>
   )
 }
 
-// Başlangıçta ve yüklenirken boş; hata, boş sonuç veya sonuç listesini gösterir.
+// Yüklenirken kart iskeletleri; ekran okuyucuya değil, göze yöneliktir (düğme "Aranıyor…" der).
+function ResultSkeleton() {
+  return (
+    <div className="mentor-grid" aria-hidden="true">
+      {Array.from({ length: SKELETON_COUNT }, (_, index) => (
+        <div key={index} className="card skeleton-card">
+          <span className="skeleton skeleton-avatar" />
+          <span className="skeleton skeleton-line" />
+          <span className="skeleton skeleton-line skeleton-short" />
+          <span className="skeleton skeleton-button" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// Başlangıçta boş; yüklenirken iskelet; hata, boş sonuç veya sonuç listesini gösterir.
 function SearchResults({ status, results, searchedFor, errorMessage }) {
   if (status === 'error') {
     return (
@@ -161,6 +233,7 @@ function SearchResults({ status, results, searchedFor, errorMessage }) {
       </div>
     )
   }
+  if (status === 'loading') return <ResultSkeleton />
   if (status !== 'done') return null
   if (results.length === 0) return <NoResults searchedFor={searchedFor} />
   return <ResultList results={results} searchedFor={searchedFor} />
@@ -177,6 +250,13 @@ export default function MentorSearch() {
   }
 
   const search = useMentorSearch(() => showInputError(`Ders adı 1–${MAX_LENGTH} karakter olmalı.`))
+  const shortcuts = useCourseShortcuts()
+
+  function handlePick(name) {
+    setCourseName(name)
+    setInputError('')
+    search.run(name)
+  }
 
   function handleSubmit(event) {
     event.preventDefault()
@@ -204,6 +284,8 @@ export default function MentorSearch() {
         error={inputError}
         inputRef={inputRef}
         loading={search.status === 'loading'}
+        shortcuts={shortcuts}
+        onPick={handlePick}
       />
 
       <section aria-live="polite">

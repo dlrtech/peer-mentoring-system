@@ -26,10 +26,19 @@ function RequireAuth() {
 
 function NotFound() {
   return (
-    <main className="container">
+    <main className="container not-found">
       <h1>Sayfa bulunamadı</h1>
-      <p className="text-muted">Aradığın sayfa yok veya taşınmış olabilir.</p>
-      <Link to="/">Ana sayfaya dön</Link>
+      <p className="text-muted">
+        Aradığın sayfa yok veya taşınmış olabilir. Adresi kontrol et ya da aşağıdan devam et.
+      </p>
+      <div className="actions">
+        <Link to="/" className="btn btn-primary">
+          Ana sayfaya dön
+        </Link>
+        <Link to="/mentor/search" className="btn btn-secondary">
+          Mentor ara
+        </Link>
+      </div>
     </main>
   )
 }

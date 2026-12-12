@@ -42,4 +42,26 @@ describe('MentorCard', () => {
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
     expect(screen.queryByText('Verdiği dersler:')).not.toBeInTheDocument()
   })
+
+  it('baş harfli avatarı ekran okuyucudan gizler', () => {
+    const { container } = renderInRouter(<MentorCard mentor={MENTOR} />)
+    const avatar = container.querySelector('.avatar')
+    expect(avatar).toHaveTextContent('CD')
+    expect(avatar).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('highlight ile eşleşen dersleri öne alır ve işaretler', () => {
+    const mentor = {
+      ...MENTOR,
+      courses: [{ id: 2, code: 'BYM224', name: 'Veri Yapıları' }, ...MENTOR.courses],
+    }
+    renderInRouter(<MentorCard mentor={mentor} highlight="görüntü" />)
+    const items = screen.getAllByRole('listitem')
+    expect(items.map((item) => item.textContent)).toEqual([
+      'BYM222 · Görüntü İşleme',
+      'BYM452 · Görüntü İşleme',
+      'BYM224 · Veri Yapıları',
+    ])
+    expect(items.filter((item) => item.hasAttribute('data-match'))).toHaveLength(2)
+  })
 })

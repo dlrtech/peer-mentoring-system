@@ -2,12 +2,12 @@
 // Kara kutu: kullanıcı ne yazar, ekranda ne görür. API katmanı (searchMentors) sahte fonksiyonla değiştirilir.
 // Testler sadeleştirmeden önce yazıldı; sadeleştirmeden sonra değiştirilmeden geçmelidir.
 
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../services/api.js'
-import { searchMentors } from '../services/mentorApi.js'
+import { getCourses, searchMentors } from '../services/mentorApi.js'
 import MentorSearch from './MentorSearch.jsx'
 
 // Kart bağlantı (Link) içerebildiği için bileşen Router içinde çizilir.
@@ -16,6 +16,7 @@ const renderInRouter = (ui) => render(<MemoryRouter>{ui}</MemoryRouter>)
 vi.mock('../services/mentorApi.js', async (importOriginal) => ({
   ...(await importOriginal()),
   searchMentors: vi.fn(),
+  getCourses: vi.fn(),
 }))
 
 const ZEYNEP = {
@@ -49,6 +50,8 @@ async function search(text) {
 
 beforeEach(() => {
   searchMentors.mockReset()
+  getCourses.mockReset()
+  getCourses.mockResolvedValue([])
 })
 
 afterEach(() => {
@@ -235,5 +238,99 @@ describe('MentorSearch: istek iptali', () => {
     expect(signal.aborted).toBe(false)
     unmount()
     expect(signal.aborted).toBe(true)
+  })
+})
+
+// Görünüm eklemeleri (Berat): ders kısayolları, yükleniyor iskeleti, aranan dersin vurgusu.
+describe('MentorSearch: ders kısayolları', () => {
+  // Gerçek katalog koda göre sıralı gelir; ilk dersler kısayol için anlamsızdır (Mert, #50).
+  const COURSES = [
+    { id: 1, code: 'ATA101', name: 'Atatürk İlkeleri ve İnkılap Tarihi I' },
+    { id: 2, code: 'BIL104', name: 'Mühendislik Tarihi' },
+    { id: 3, code: 'BYM202', name: 'Veri Yapıları ve Algoritmalar' },
+    { id: 4, code: 'MAT101', name: 'Matematik I' },
+    { id: 5, code: 'MAT901', name: 'matematik ı' },
+    { id: 6, code: 'BYM445', name: 'Görüntü İşleme' },
+  ]
+
+  const shortcuts = async () =>
+    within(await screen.findByRole('list', { name: 'Derslerden seç:' }))
+      .getAllByRole('button')
+      .map((b) => b.textContent)
+
+  it('yalnız seçilmiş derslerden katalogda olanları, seçim sırasıyla ve birer kez gösterir', async () => {
+    getCourses.mockResolvedValue(COURSES)
+    renderInRouter(<MentorSearch />)
+    expect(await shortcuts()).toEqual(['Matematik I', 'Veri Yapıları ve Algoritmalar'])
+  })
+
+  it('en fazla 8 kısayol gösterir', async () => {
+    const names = [
+      'Matematik I',
+      'Matematik II',
+      'Fizik I',
+      'Fizik II',
+      'Bilgisayar Programlama I',
+      'Bilgisayar Programlama II',
+      'Nesne Yönelimli Programlama',
+      'Veri Yapıları ve Algoritmalar',
+      'Lineer Cebir',
+      'Ayrık Matematik',
+    ]
+    getCourses.mockResolvedValue(names.map((name, i) => ({ id: i + 1, code: `C${i}`, name })))
+    renderInRouter(<MentorSearch />)
+    expect(await shortcuts()).toHaveLength(8)
+  })
+
+  it('seçilmiş derslerden hiçbiri katalogda yoksa kısayollar çizilmez', async () => {
+    getCourses.mockResolvedValue([{ id: 1, code: 'ATA101', name: 'Atatürk İlkeleri I' }])
+    renderInRouter(<MentorSearch />)
+    await act(async () => {})
+    expect(screen.queryByRole('list', { name: 'Derslerden seç:' })).not.toBeInTheDocument()
+  })
+
+  it('kısayola tıklanınca kutuyu doldurur ve o dersi arar', async () => {
+    getCourses.mockResolvedValue(COURSES)
+    searchMentors.mockResolvedValue([ZEYNEP])
+    renderInRouter(<MentorSearch />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Matematik I' }))
+    expect(input()).toHaveValue('Matematik I')
+    expect(searchMentors).toHaveBeenCalledWith('Matematik I', expect.anything())
+    expect(await screen.findByText('“Matematik I” için 1 mentor bulundu.')).toBeInTheDocument()
+  })
+
+  it('ders listesi alınamazsa kısayollar çizilmez, arama çalışır', async () => {
+    getCourses.mockRejectedValue(new ApiError(403, null))
+    searchMentors.mockResolvedValue([CAN])
+    renderInRouter(<MentorSearch />)
+    await act(async () => {})
+    expect(screen.queryByRole('list', { name: 'Derslerden seç:' })).not.toBeInTheDocument()
+    await search('veri')
+    expect(screen.getByRole('heading', { name: 'Can Demir' })).toBeInTheDocument()
+  })
+})
+
+describe('MentorSearch: yükleniyor ve vurgu', () => {
+  it('yanıt beklenirken kart iskeletleri gösterir, sonuç gelince kaldırır', async () => {
+    let finish
+    searchMentors.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    const { container } = renderInRouter(<MentorSearch />)
+    await search('veri')
+    expect(container.querySelectorAll('.skeleton-card')).toHaveLength(3)
+    await act(async () => finish([CAN]))
+    expect(container.querySelector('.skeleton-card')).toBeNull()
+  })
+
+  it('aranan dersi kartta öne alır ve işaretler', async () => {
+    searchMentors.mockResolvedValue([ZEYNEP])
+    renderInRouter(<MentorSearch />)
+    await search('algoritma')
+    const tags = screen.getAllByRole('listitem').filter((li) => li.classList.contains('course-tag'))
+    expect(tags.map((tag) => tag.textContent)).toEqual([
+      'BYM302 · Algoritma Analizi',
+      'BYM105 · Matematik I',
+    ])
+    expect(tags[0]).toHaveAttribute('data-match')
+    expect(tags[1]).not.toHaveAttribute('data-match')
   })
 })
