@@ -18,6 +18,10 @@ def _clean_full_name(value: str) -> str:
     if len(value) < 2:
         raise ValueError("Ad soyad en az 2 karakter olmalıdır.")
 
+    # Rakam ve simge yok: yalnızca harf, boşluk, tire ve kesme işareti (Hilal'in isteği).
+    if not all(char.isalpha() or char in " -'’" for char in value):
+        raise ValueError("Ad soyad yalnızca harf, boşluk, tire ve kesme işareti içerebilir.")
+
     return value
 
 

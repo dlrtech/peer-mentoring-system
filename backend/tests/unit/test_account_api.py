@@ -1,7 +1,14 @@
 """Hesap yönetimi testleri (Faz 5, UC-1): ad güncelleme, parola değiştirme, hesap kapatma.
 
 Gerçek PostgreSQL gerekmez: get_db bağımlılığı bellek içi SQLite ile değiştirilir.
-FOR UPDATE kilitleri burada denenmez.
+FOR UPDATE kilitleri burada denenmez (bkz. tests/integration/test_account_postgres.py).
+
+İzlenebilirlik (Mert'in #51 incelemesi):
+- QR-10 (istek sınırlama): test_password_guessing_is_rate_limited
+- QR-09 (KVKK, kişisel veri): test_delete_account_anonymizes_and_ends_session,
+  test_delete_account_wrong_password_keeps_account,
+  test_delete_account_removes_mentor_presence,
+  test_email_can_be_registered_again_after_deletion
 """
 
 import os
@@ -118,6 +125,31 @@ def test_update_name_trims_spaces(client, ayse):
     assert client.get("/auth/me", headers=h(ayse)).json()["full_name"] == "Ayşe Demir"
 
 
+@pytest.mark.parametrize("name", ["Ayşe2 Demir", "Ayşe Demir 3", "12345", "Ayşe_Demir", "Ayşe@Demir"])
+def test_update_name_rejects_digits_and_symbols(client, ayse, name):
+    response = client.patch("/auth/me", json={"full_name": name}, headers=h(ayse))
+
+    assert response.status_code == 422
+    assert name not in response.text  # gönderilen değer geri döndürülmez
+
+
+def test_register_rejects_digits_in_name(client):
+    response = client.post(
+        "/auth/register",
+        json={"full_name": "Ayşe 123", "email": "yeni@example.com", "password": PASSWORD},
+    )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("name", ["Ayşe Yılmaz", "Mehmet Ali Öztürk", "Ayşe-Nur Kaya", "Dilek O'Neil", "İğdır Çelik"])
+def test_update_name_accepts_turkish_letters_hyphen_apostrophe(client, ayse, name):
+    response = client.patch("/auth/me", json={"full_name": name}, headers=h(ayse))
+
+    assert response.status_code == 200
+    assert response.json()["full_name"] == name
+
+
 @pytest.mark.parametrize(
     "body",
     [
@@ -172,6 +204,7 @@ def test_new_password_length_boundaries(client, ayse, length, expected):
 
 
 def test_password_guessing_is_rate_limited(client, ayse):
+    # QR-10
     for _ in range(5):
         assert change_password(client, ayse, current="yanlis-parola").status_code == 400
 
@@ -185,6 +218,7 @@ def test_password_guessing_is_rate_limited(client, ayse):
 
 
 def test_delete_account_wrong_password_keeps_account(client, session_factory, ayse):
+    # QR-09
     assert delete_account(client, ayse, password="yanlis-parola").status_code == 400
 
     with session_factory() as db:
@@ -194,6 +228,7 @@ def test_delete_account_wrong_password_keeps_account(client, session_factory, ay
 
 
 def test_delete_account_anonymizes_and_ends_session(client, session_factory, ayse):
+    # QR-09
     with session_factory() as db:
         db.add(EmailVerificationToken(user_id=ayse, token_hash="h" * 64, expires_at=NOW))
         db.commit()
@@ -216,6 +251,7 @@ def test_delete_account_anonymizes_and_ends_session(client, session_factory, ays
 
 
 def test_email_can_be_registered_again_after_deletion(client, ayse):
+    # QR-09
     delete_account(client, ayse)
 
     response = client.post(
@@ -296,6 +332,7 @@ def test_delete_account_notifies_other_parties(client, session_factory, world):
 
 
 def test_delete_account_removes_mentor_presence(client, session_factory, world):
+    # QR-09
     delete_account(client, world["ayse"])
 
     with session_factory() as db:

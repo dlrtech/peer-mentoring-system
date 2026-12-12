@@ -1,8 +1,12 @@
-"""Hesap yönetimi: hesabı kapatma (Faz 5, UC-1). Sorumlu: Dilara.
+"""Hesap yönetimi: hesabı kapatma (Faz 5, UC-1, QR-09). Sorumlu: Dilara.
 
 Kullanıcı satırı silinmez: randevu, mesaj ve şikâyet kayıtları ona bağlıdır
 (ON DELETE RESTRICT) ve karşı tarafın geçmişi korunmalıdır. Bunun yerine kişisel
 veriler anonimleştirilir ve deleted_at işaretlenir.
+
+Veri saklama gerekçesi (QR-09, KVKK): appointment_messages ve şikâyet kayıtları silinmez.
+Mesajlar şikâyet delilidir ve karşı tarafın randevu geçmişinin parçasıdır; kişisel veri
+(ad, e-posta) anonimleştirildiği için mesaj satırları artık kişiyi tanımlamaz.
 """
 
 import secrets

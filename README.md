@@ -99,6 +99,8 @@ Testlerde çıkan `httpx` uyarısı (StarletteDeprecationWarning) FastAPI test a
 
 Randevu mesajlaşması (§19) için veri modeli hazırdır; uç noktalar ve ekran sonraki adımdır. Engelleme ve şikâyet için API hazırdır; ekranları sonraki adımdır.
 
+**Hesap kapatma ve veri saklama (QR-09):** Hesap kapanınca kullanıcı satırı silinmez, ad ve e-posta anonimleştirilir. Mesajlar ve şikâyetler şikâyet delili ile karşı tarafın geçmişi için saklanır; kişiyi tanımlamadıkları için KVKK ile uyumludur. Kabul edilen riskler (parola değişince eski token'ların 30 dk geçerli kalması, yeniden kayıtta engellerin sıfırlanması) `docs/api-contract.md` §23'te yazılıdır.
+
 ### Ekranlar
 
 | Ekran | Rota |

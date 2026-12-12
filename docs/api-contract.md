@@ -1011,7 +1011,7 @@ Kullanıcının açtığı şikâyetleri yeniden eskiye listeler: `{ "items": [ 
 
 Ad soyadı günceller. E-posta bu uçtan değiştirilemez.
 
-İstek: `{ "full_name": "Ayşe Demir" }` (2–100 karakter, fazla boşluklar temizlenir)
+İstek: `{ "full_name": "Ayşe Demir" }` (2–100 karakter, fazla boşluklar temizlenir; yalnızca harf, boşluk, tire ve kesme işareti kabul edilir, rakam ve simge 422 döner. Aynı kural kayıtta da geçerlidir)
 
 Yanıt 200: `GET /auth/me` ile aynı nesne.
 
@@ -1052,3 +1052,10 @@ Hesap kapanınca:
 - Mentör profili, verilen dersler ve doğrulama token'ları silinir; uygunluk aralıkları pasifleşir.
 - Mentörün bekleyen talepleri `rejected`, diğer bekleyen ve henüz başlamamış onaylı randevular `cancelled` olur; karşı tarafa bildirim gider.
 - Geçmiş randevular, mesajlar, bildirimler ve şikâyetler saklanır. Eski bildirim metinlerinde ve kullanıcının yazdığı notlarda adı geçebilir.
+
+Veri saklama gerekçesi (QR-09, KVKK): mesajlar şikâyet delilidir ve karşı tarafın randevu geçmişinin parçasıdır, bu yüzden silinmez. Ad ve e-posta anonimleştirildiği için kayıtlar artık kişiyi tanımlamaz.
+
+Kabul edilen riskler (güvenlik incelemesi, Mert):
+
+- Parola değişince eski token'lar süreleri dolana kadar (`ACCESS_TOKEN_EXPIRE_MINUTES`, varsayılan 30 dk) geçerli kalır. Kalıcı çözüm (`password_changed_at` ve token `iat` kontrolü) ayrı bir PR'da yapılacak.
+- Hesabını kapatan kullanıcı aynı e-postayla yeniden kayıt olunca yeni kullanıcı ID'si alır; ona konan engeller ve hakkındaki şikâyet geçmişi yeni hesaba geçmez. Admin'in ceza yetkisi olmadığı için risk düşüktür. Kalıcı yasak gelirse e-postanın tuzlu özeti saklanmalı ve KVKK ile tartılmalıdır.
