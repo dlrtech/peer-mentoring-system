@@ -50,3 +50,10 @@ def get_verified_user(user: User = Depends(get_current_user)) -> User:
     if not user.is_verified:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="E-posta adresi doğrulanmamış.")
     return user
+
+
+def get_admin_user(user: User = Depends(get_verified_user)) -> User:
+    """Admin olmayan kullanıcıya 403 (UC-7, QR-02). is_admin istemciden alınmaz; DB'de elle verilir."""
+    if not user.is_admin:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Bu işlem için yönetici yetkisi gerekir.")
+    return user

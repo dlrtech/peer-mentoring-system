@@ -1,6 +1,7 @@
 """Randevuya bağlı şikâyet kaydı (Faz 4, docs/api-contract.md §22). Sorumlu: Mert.
 
-Şikâyet otomatik ceza üretmez; admin incelemesi ve gerekçeli karar Faz 5'te eklenir.
+Şikâyet otomatik ceza üretmez; admin gerekçeli karar verir (Faz 5, UC-7). Karar alanları
+denetim kaydıdır (audit log): kim, ne zaman, hangi gerekçeyle. Karar verildikten sonra değişmez.
 """
 
 from sqlalchemy import (
@@ -20,7 +21,6 @@ from sqlalchemy.orm import relationship
 from app.database import Base
 
 
-
 class Complaint(Base):
     __tablename__ = "complaints"
 
@@ -35,6 +35,11 @@ class Complaint(Base):
             "status IN ('open', 'resolved', 'dismissed')", name="ck_complaint_status"
         ),
         CheckConstraint("reporter_user_id <> reported_user_id", name="ck_complaint_not_self"),
+        # Açık şikâyette karar alanları boş, kapanmış şikâyette dolu olmalı.
+        CheckConstraint(
+            "(status = 'open') = (decided_by_user_id IS NULL AND decision_reason IS NULL AND decided_at IS NULL)",
+            name="ck_complaint_decision",
+        ),
     )
 
     id = Column(Integer, primary_key=True)
@@ -52,5 +57,10 @@ class Complaint(Base):
     description = Column(Text, nullable=False)
     status = Column(String(20), nullable=False, default="open", server_default=text("'open'"))
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    decided_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True)
+    decision_reason = Column(Text, nullable=True)
+    decided_at = Column(DateTime(timezone=True), nullable=True)
 
+    reporter = relationship("User", foreign_keys=[reporter_user_id])
     reported = relationship("User", foreign_keys=[reported_user_id])
+    decided_by = relationship("User", foreign_keys=[decided_by_user_id])

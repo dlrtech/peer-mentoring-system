@@ -37,6 +37,7 @@ python -m alembic upgrade head
 python -m scripts.seed_courses
 python -m scripts.seed_demo_users
 python -m scripts.seed_demo_data   # isteğe bağlı: sunum için mentörler, dersler ve uygun saatler
+python -m scripts.make_admin dogrulanmis@ornek.edu.tr   # isteğe bağlı: doğrulanmış bir hesaba admin yetkisi
 python -m uvicorn app.main:app --reload
 ```
 
@@ -94,6 +95,7 @@ Testlerde çıkan `httpx` uyarısı (StarletteDeprecationWarning) FastAPI test a
 | Bildirimler | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/{id}/read`, `PATCH /notifications/read-all` | §16 |
 | Engelleme | `POST /blocks`, `GET /blocks`, `DELETE /blocks/{user_id}` | §21 |
 | Şikâyet | `POST /appointments/{appointment_id}/complaints`, `GET /complaints` | §22 |
+| Admin (Faz 5) | `GET /admin/complaints`, `POST /admin/complaints/{id}/decision`, `GET /admin/stats` | §23 |
 | Sağlık kontrolü | `GET /health` | — |
 
 Randevu mesajlaşması (§19) için veri modeli hazırdır; uç noktalar ve ekran sonraki adımdır. Engelleme ve şikâyet için API hazırdır; ekranları sonraki adımdır.

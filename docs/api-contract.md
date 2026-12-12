@@ -952,7 +952,7 @@ Başarılı yanıt: HTTP 204 No Content. Kullanıcının böyle bir engeli yoksa
 
 Sorumlu: Mert. Uygulama: `app/services/complaint.py`, `app/routers/complaints.py`.
 
-Randevu ekranındaki "Şikâyet et" butonu içindir. Faz 2 kararı: şikâyet seans bitmeden açılabilir, otomatik ceza üretmez, admin gerekçeli karar verir. Admin incelemesi ve kararı Faz 5'te eklenecektir; bu fazda şikâyet `open` durumunda kaydedilir.
+Randevu ekranındaki "Şikâyet et" butonu içindir. Faz 2 kararı: şikâyet seans bitmeden açılabilir, otomatik ceza üretmez, admin gerekçeli karar verir. Şikâyet `open` durumunda kaydedilir; admin incelemesi ve kararı §23'tedir.
 
 Kurallar:
 
@@ -1000,3 +1000,71 @@ Başarılı yanıt: HTTP 201 Created
 ### GET /complaints
 
 Kullanıcının açtığı şikâyetleri yeniden eskiye listeler: `{ "items": [ şikâyet nesnesi, ... ] }`. Kullanıcı hakkında açılan şikâyetler bu listede yer almaz.
+
+## 23. Admin: Şikâyet Kararı ve İstatistikler (Faz 5)
+
+Sorumlu: Mert. Uygulama: `app/services/admin.py`, `app/routers/admin.py`. Yetki: `get_admin_user` (UC-7, QR-02).
+
+Kurallar:
+
+- Tüm uçlar giriş, doğrulanmış e-posta ve `is_admin = true` ister. Giriş yoksa 401, doğrulanmamış veya admin değilse 403 ("Bu işlem için yönetici yetkisi gerekir.").
+- `is_admin` API'den atanmaz; sunucuda `python -m scripts.make_admin <e-posta>` ile verilir.
+- Faz 2 kararı: şikâyet otomatik ceza üretmez. Admin `resolved` (haklı bulundu) veya `dismissed` (reddedildi) kararını gerekçesiyle verir. Karar; kim verdi, gerekçe ve zamanla birlikte şikâyet kaydında denetim izi (audit log) olarak saklanır ve sonradan değiştirilemez.
+- Admin, raporlayan veya şikâyet edilen taraf olduğu şikâyete karar veremez.
+- Şikâyeti açan kullanıcı `GET /complaints` ile yalnızca yeni durumu görür; gerekçe ve admin bilgisi ona gösterilmez. Karar için bildirim gönderilmez.
+
+### GET /admin/complaints
+
+Sorgu parametreleri: `status` (`open` varsayılan, `resolved`, `dismissed`), `limit` (1-50, varsayılan 20), `offset` (varsayılan 0). Sıralama eskiden yeniye (inceleme kuyruğu).
+
+```json
+{
+  "items": [
+    {
+      "id": 3,
+      "appointment_id": 15,
+      "reporter": { "id": 9, "full_name": "Mehmet Kaya" },
+      "reported_user": { "id": 7, "full_name": "Ayşe Yılmaz" },
+      "category": "harassment",
+      "description": "Mesajlarda hakaret içeren ifadeler kullandı.",
+      "status": "open",
+      "created_at": "2026-12-09T15:05:00Z",
+      "decision": null
+    }
+  ],
+  "limit": 20,
+  "offset": 0,
+  "has_more": false
+}
+```
+
+Karar verilmiş şikâyette `decision`: `{ "decided_by": { "id": 1, "full_name": "Yönetici" }, "reason": "...", "decided_at": "..." }`.
+
+### POST /admin/complaints/{complaint_id}/decision
+
+```json
+{ "status": "resolved", "reason": "Mesaj kayıtları incelendi, hakaret doğrulandı." }
+```
+
+- `reason`: baştaki ve sondaki boşluklar silindikten sonra 10-2000 karakter, düz metin (QR-11).
+
+Başarılı yanıt: HTTP 200, güncel şikâyet nesnesi (yukarıdaki biçim).
+
+| Kod | Durum | `detail` |
+|---|---|---|
+| 403 | Admin şikâyetin tarafı | "Taraf olduğunuz şikâyete karar veremezsiniz." |
+| 404 | Şikâyet yok | "Şikâyet bulunamadı." |
+| 409 | Karar zaten verilmiş | "Bu şikâyet için zaten karar verilmiş." |
+| 422 | Geçersiz durum, gerekçe uzunluğu veya fazladan alan | Doğrulama hata listesi |
+
+### GET /admin/stats
+
+```json
+{
+  "users": { "total": 42, "verified": 38, "mentors": 11 },
+  "appointments": { "pending": 4, "approved": 6, "rejected": 2, "cancelled": 3, "completed": 20 },
+  "complaints": { "open": 1, "resolved": 2, "dismissed": 1 }
+}
+```
+
+Hiç kaydı olmayan durumlar 0 olarak döner.
