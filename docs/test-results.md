@@ -2,7 +2,7 @@
 
 **Son Güncelleme:** 9 Aralık 2026  
 **Test Sorumlusu:** Hilal Zeynep Karaca (QA)  
-**Test Edilen Dal:** `feature/hilal-faz4-tests` (`develop` ile senkronize)
+**Test Edilen Dal:** `feature/hilal-faz5-tests` (`develop` ile senkronize ? PR #41?#49 sonras? ara regresyon)
 
 ---
 
@@ -95,3 +95,48 @@ PR #33, #35, #36 ve #37 (`GET /mentors/{mentor_id}/available-slots`, `POST /appo
 | `test_list_pagination_invalid_bounds_return_422` | `limit=0`, `limit=101`, `offset=-1` sınır değerlerinin `422` dönmesi | 3 | ✅ Passed |
 | `test_appointment_note_stores_xss_and_sqli_payloads_safely` | `request_note` alanındaki XSS (`<script>`) ve SQLi (`DROP TABLE`, `OR 1=1`) girdilerinin hata sızdırmadan düz metin olarak saklanması | 3 | ✅ Passed |
 | `test_full_notification_chain_actors_and_recipients` | `Talep -> Onay -> İptal` zincirinde bildirimlerin doğru alıcı ve aktör kimlikleriyle oluşması | 1 | ✅ Passed |
+
+
+---
+
+## Faz 4 Kapan?? & Faz 5 Ara Regresyon Test Sonu?lar? (12 Aral?k 2026)
+
+**Test Ortam?:** Yerel Geli?tirme Ortam? (PostgreSQL 16 + FastAPI Backend + React/Vite Frontend + Playwright)  
+**Kapsam:** Faz 4 sonras?ndaki t?m mod?ller (PR #41?#49: Ment?r Profil/Ders Ekranlar?, Bildirim Ekranlar?, Ment?r Takvimi, Engelleme & ?ik?yet UC-7, Rate Limit & G?venlik Paketleri), ba??ms?z QA s?n?r/g?venlik testleri ve canl? aray?z regresyon kontrolleri.
+
+### 1. G?ncel Otomatik Test ?zeti (T?m Katmanlar)
+
+| Test Katman? | Ara? | Kapsam | Toplam Test | Ge?en | Kalan | Durum |
+|---|---|---|---:|---:|---:|---|
+| **Backend Birim & Entegrasyon** | `pytest` | Auth, Profil, Arama, Uygunluk, Randevu Motoru, Bildirimler, Rate-Limit, Engelleme/?ik?yet (UC-7) + Canl? PostgreSQL E?zamanl?l?k/Kilit Testleri | **417** | **417** | 0 | ? **Ge?ti** |
+| **Frontend Bile?en & Servis** | `Vitest` | 21 test dosyas?: Sayfalar, Kartlar, Formlar, API Servisleri, Saat Dilimi, Okunmam?? Bildirim Sayac? ve G?venlik Aksiyonlar? | **424** | **424** | 0 | ? **Ge?ti** |
+| **U?tan Uca (E2E) Smoke** | `Playwright` | Ana Sayfa, `/health`, `/` (Chromium, Firefox, WebKit) | **9** | **9** | 0 | ? **Ge?ti** |
+| **Ara Regresyon Toplam?** | ? | **T?m Test Katmanlar? Birle?ik** | **850** | **850** | **0** | ? **Ba?ar?l?** |
+
+### 2. Engelleme & ?ik?yet (`UC-7`) Geni?letilmi? QA Testleri (`pytest`)
+
+PR #43, #47 ve #48 ile sisteme eklenen engelleme (`POST/GET/DELETE /blocks`) ve ?ik?yet (`POST /appointments/{id}/complaints`, `GET /complaints`) u? noktalar? i?in yaz?lan ba??ms?z QA test sonu?lar?d?r:
+
+- **Yeni Eklenen QA Test Dosyas?:** `backend/tests/unit/test_blocks_complaints_qa_extended.py` (**7 senaryo**)
+- **Canl? Veritaban? Migration:** `alembic upgrade head` ile `498af8accd3a_add_user_blocks_and_complaints` s?r?m? PostgreSQL ?zerinde do?ruland?.
+
+| Test Fonksiyonu | Do?rulanan QA Senaryosu ve Beklenen Davran?? | Senaryo Say?s? | Sonu? |
+|---|---|---:|---|
+| `test_qa_unauthenticated_and_unverified_access_to_blocks_and_complaints` | Token olmadan (`401`) ve e-postas?n? do?rulamam?? hesapla (`403`) engelleme/?ik?yet u? noktalar?na eri?imin engellenmesi | 1 | ? Passed |
+| `test_qa_complaint_description_exact_upper_boundary_2000_chars` | ?ik?yet a??klamas? i?in tam ?st s?n?r olan `2000` karakterlik girdinin `201 Created` ile kabul edilmesi | 1 | ? Passed |
+| `test_qa_mutual_blocking_and_partial_unblock_still_blocks_appointments` | Kar??l?kl? engellemede taraflardan biri engeli kald?rsa dahi di?er taraf?n engeli s?rd??? s?rece yeni randevunun `403` ile engellenmesi | 1 | ? Passed |
+| `test_qa_complaint_does_not_implicitly_block_user` | ?ik?yet olu?turman?n otomatik engelleme tetiklememesi ve randevu ak???n? kilitlememesi | 1 | ? Passed |
+| `test_qa_invalid_and_negative_ids_on_blocks_and_complaints` | `0` ve negatif ID s?n?rlar?nda sistemin hata vermeden `404`/`422` d?nmesi | 1 | ? Passed |
+| `test_qa_empty_lists_for_clean_user` | Engeli veya ?ik?yeti olmayan kullan?c?da `GET /blocks` ve `GET /complaints` yan?tlar?n?n bo? `items: []` d?nmesi | 1 | ? Passed |
+| `test_qa_block_allowed_after_rejected_or_completed_appointment` | Reddedilmi? (`rejected`) randevu sonras?nda da g?venlik engellemesinin ?al??mas? | 1 | ? Passed |
+
+### 3. Canl? Aray?z & Regresyon Kontrol Listesi (12 Aral?k 2026)
+
+| Kontrol Alan? | Do?rulanan Ak?? ve Beklenen Davran?? | Durum |
+| :--- | :--- | :--- |
+| **S?f?rdan Kay?t & E-posta Do?rulama** | Yeni hesap kayd? (`qa.yeni.regresyon@istun.edu.tr`), sar? do?rulama uyar? band?, tekrar g?nderme rate-limit (`429 Too Many Requests`), do?rulama ba?lant?s? ile hesab?n aktifle?mesi | ? **Ge?ti** |
+| **Ment?r Profili & Harf Notlar? (`#41`)** | Do?rulanm?? hesapla profil olu?turma/d?zenleme, ders ekleme/??karma ve harf notu g?r?n?m? | ? **Ge?ti** |
+| **Ment?r Takvimi & Slot Y?netimi (`#44`)** | Uygun saat (slot) ekleme/silme ve gelen randevu taleplerini y?netme ekran? | ? **Ge?ti** |
+| **Bildirimler & Okunmam?? Sayac? (`#42`)** | Randevu talebi sonras? ?st men? okunmam?? bildirim sayac?n?n artmas? ve okundu olarak g?ncellenmesi | ? **Ge?ti** |
+| **?ik?yet Et (`#48`, `UC-7`)** | Randevu kart? `"..."` men?s?nden **?ik?yet Et** formunun a??lmas?, do?rulama kurallar? ve ?ik?yet g?nderimi | ? **Ge?ti** |
+| **Engelle & Gizle (`#43`, `#47`, `#48`)** | Randevu kart? `"..."` men?s?nden **Engelle** i?lemi sonras? ment?r?n arama sonu?lar?ndan ve m?sait saatlerden gizlenmesi | ? **Ge?ti** |
