@@ -4,6 +4,9 @@ POST /auth/register -> 201  yeni hesap, is_verified=false
 POST /auth/login    -> 200  { access_token, token_type }
 POST /auth/verify-email        -> 200  e-postadaki token ile hesabı doğrular (Faz 4)
 POST /auth/resend-verification -> 200  giriş yapmış kullanıcıya yeni doğrulama e-postası (Faz 4)
+PATCH /auth/me                 -> 200  ad soyad güncelleme (Faz 5)
+POST /auth/change-password     -> 200  mevcut parola ile yeni parola (Faz 5)
+POST /auth/delete-account      -> 200  hesabı kapatır ve anonimleştirir (Faz 5)
 
 Parola hash'leme ve token üretimi Mert'in app.security modüllerinden gelir.
 """
@@ -16,13 +19,17 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import User
 from app.schemas.auth import (
+    ChangePasswordRequest,
+    DeleteAccountRequest,
     LoginRequest,
     MessageResponse,
     RegisterRequest,
     TokenResponse,
+    UpdateProfileRequest,
     UserResponse,
     VerifyEmailRequest,
 )
+from app.services.account import close_account
 from app.services.email_verification import (
     seconds_until_resend,
     send_verification,
@@ -33,6 +40,7 @@ from app.security.password import hash_password, verify_password
 from app.security.rate_limit import (
     LOGIN_PER_ACCOUNT,
     LOGIN_PER_IP,
+    PASSWORD_CHECK_PER_USER,
     REGISTER_PER_IP,
     client_ip,
     enforce,
@@ -50,6 +58,23 @@ INVALID_CREDENTIALS = "E-posta veya parola hatalı."
 INVALID_VERIFICATION_TOKEN = "Doğrulama bağlantısı geçersiz veya süresi dolmuş."
 ALREADY_VERIFIED = "E-posta adresi zaten doğrulanmış."
 TOO_MANY_RESENDS = "Yeni doğrulama e-postası istemeden önce lütfen bekleyin."
+WRONG_PASSWORD = "Mevcut parola hatalı."
+SAME_PASSWORD = "Yeni parola mevcut paroladan farklı olmalıdır."
+
+
+def _require_password(user: User, password: str) -> None:
+    """Hassas işlemden önce parolayı yeniden doğrular. Yanlışsa 400 döner;
+    401 dönmez çünkü oturum geçerlidir ve istemci çıkış yaptırmamalıdır."""
+    key = f"user:{user.id}"
+    enforce(PASSWORD_CHECK_PER_USER, key)
+
+    if not verify_password(password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=WRONG_PASSWORD,
+        )
+
+    PASSWORD_CHECK_PER_USER.clear(key)
 
 
 @router.post(
@@ -133,6 +158,51 @@ def read_current_user(user: User = Depends(get_current_user)):
     # get_verified_user değil get_current_user: doğrulanmamış hesap da kendi
     # bilgisini görebilmeli, frontend "hesap doğrulanmadı" uyarısını bundan gösterir.
     return user
+
+
+@router.patch("/me", response_model=UserResponse)
+def update_current_user(
+    payload: UpdateProfileRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    user.full_name = payload.full_name
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+@router.post("/change-password", response_model=MessageResponse)
+def change_password(
+    payload: ChangePasswordRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_password(user, payload.current_password)
+
+    if payload.new_password == payload.current_password:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=SAME_PASSWORD,
+        )
+
+    # Daha önce verilmiş token'lar süreleri dolana kadar geçerli kalır
+    # (token yalnız kullanıcı ID'si taşır).
+    user.password_hash = hash_password(payload.new_password)
+    db.commit()
+
+    return MessageResponse(detail="Parolanız değiştirildi.")
+
+
+@router.post("/delete-account", response_model=MessageResponse)
+def delete_account(
+    payload: DeleteAccountRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_password(user, payload.password)
+    close_account(db, user)
+    return MessageResponse(detail="Hesabınız kapatıldı.")
 
 
 @router.post("/verify-email", response_model=UserResponse)
