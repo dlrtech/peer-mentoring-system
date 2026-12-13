@@ -197,6 +197,17 @@ def _lock_users(db: Session, *user_ids: int) -> None:
         db.execute(select(User.id).where(User.id == user_id).with_for_update())
 
 
+def _ensure_requester_active(db: Session, user: User) -> None:
+    """Kullanıcı kilidi alındıktan sonra çağrılır: hesap bu sırada kapatılmış veya
+    doğrulaması kaldırılmışsa randevu açılmaz. Kapatma kilidi bırakınca bekleyen talep
+    devam eder ve kapanmış hesap adına yeni randevu oluştururdu."""
+    db.refresh(user)
+    if user.deleted_at is not None:
+        raise _error(status.HTTP_401_UNAUTHORIZED, "Geçersiz veya eksik kimlik bilgisi.")
+    if not user.is_verified:
+        raise _error(status.HTTP_403_FORBIDDEN, "E-posta adresi doğrulanmamış.")
+
+
 def _has_conflict(
     db: Session,
     user_id: int,
@@ -311,6 +322,9 @@ def create_appointment(
     _ensure_course_taught(db, profile, data.course_id)
 
     _lock_users(db, user.id, slot.mentor_user_id)
+    # Kilit beklenirken talep eden hesap kapatılmış olabilir (Tuğba'nın #51 incelemesi);
+    # `user` nesnesi kilitten önce okunduğu için güncel hali DB'den yenilenir.
+    _ensure_requester_active(db, user)
     # Kilit beklenirken slot başlamış veya taraflardan biri engellemiş olabilir: kilitten sonra kontrol edilir.
     _ensure_not_started(slot, utcnow())
     ensure_not_blocked(db, user.id, slot.mentor_user_id)
