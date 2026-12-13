@@ -52,6 +52,9 @@ const mockOtherMentors = [
     full_name: 'Zeynep Arslan',
     department: 'Yazılım Mühendisliği',
     bio: 'Matematik ve algoritma dersi verebilirim.',
+    // Faz 5 puanlama: ham ortalama ve sayı (değerlendirme yoksa null ve 0).
+    average_rating: 4.46,
+    review_count: 13,
     courses: [
       { id: 1, code: 'BYM105', name: 'Matematik I' },
       { id: 3, code: 'BYM302', name: 'Algoritma Analizi' },
@@ -62,11 +65,22 @@ const mockOtherMentors = [
     full_name: 'Can Demir',
     department: 'Bilgisayar Mühendisliği',
     bio: 'Veri yapıları ve OOP konularında yardımcı olurum.',
+    average_rating: 4.83,
+    review_count: 23,
     courses: [
       { id: 2, code: 'BYM224', name: 'Veri Yapıları ve Algoritmalar' },
       { id: 5, code: 'BYM216', name: 'Nesne Yönelimli Programlama' },
       { id: 6, code: 'BYM222', name: 'Görüntü İşleme' },
     ],
+  },
+  {
+    mentor_id: 4,
+    full_name: 'Elif Kaya',
+    department: 'Elektrik-Elektronik Mühendisliği',
+    bio: 'Matematik I için soru çözebiliriz.',
+    average_rating: null, // henüz değerlendirme yok
+    review_count: 0,
+    courses: [{ id: 1, code: 'BYM105', name: 'Matematik I' }],
   },
 ]
 

@@ -1,0 +1,82 @@
+// reviewRules.js testleri (Faz 5 puanlama, sorumlu: Berat).
+
+import { describe, expect, it } from 'vitest'
+import {
+  canReview,
+  formatRating,
+  hasRating,
+  minRatingLabel,
+  passesMinRating,
+  toReviewBody,
+} from './reviewRules.js'
+
+describe('gösterim', () => {
+  it.each([
+    [4.46, '4,5'],
+    [4.83, '4,8'],
+    [5, '5,0'],
+    [3.04, '3,0'],
+  ])('ortalama %s ekranda %s yazılır', (value, text) => {
+    expect(formatRating(value)).toBe(text)
+  })
+
+  it.each([
+    [null, 'Tümü'],
+    [3, '3+'],
+    [3.5, '3,5+'],
+  ])('filtre seçeneği %s → %s', (value, label) => {
+    expect(minRatingLabel(value)).toBe(label)
+  })
+
+  it('ortalama yalnızca en az bir değerlendirme varsa gösterilir', () => {
+    expect(hasRating({ average_rating: 4.2, review_count: 3 })).toBe(true)
+    expect(hasRating({ average_rating: null, review_count: 0 })).toBe(false)
+    expect(hasRating({})).toBe(false)
+  })
+})
+
+describe('puan filtresi', () => {
+  const mentor = (average) => ({ average_rating: average })
+
+  it('filtre yokken puansız mentör de listelenir', () => {
+    expect(passesMinRating(mentor(null), null)).toBe(true)
+  })
+
+  it('filtre seçiliyken puansız mentör gizlenir', () => {
+    expect(passesMinRating(mentor(null), 3)).toBe(false)
+  })
+
+  it('ham ortalamaya uygulanır: 4,46 ekranda 4,5 görünse de 4,5+ filtresinde çıkmaz', () => {
+    expect(passesMinRating(mentor(4.46), 4.5)).toBe(false)
+    expect(passesMinRating(mentor(4.5), 4.5)).toBe(true)
+    expect(passesMinRating(mentor(4.46), 4)).toBe(true)
+  })
+})
+
+describe('değerlendirilebilir mi', () => {
+  const appointment = (overrides) => ({ my_role: 'mentee', my_rating: null, ...overrides })
+
+  it.each([
+    ['tamamlanmış, puanlanmamış', { status: 'completed' }, true],
+    ['tamamlanmış, puanlanmış', { status: 'completed', my_rating: 4 }, false],
+    ['onaylı', { status: 'approved' }, false],
+    ['iptal edilmiş', { status: 'cancelled' }, false],
+    ['mentör gözünden', { status: 'completed', my_role: 'mentor' }, false],
+    // Mentör hesabını kapatınca bitmiş onaylı randevu: yalnızca backend bilir.
+    ['backend can_review: true', { status: 'approved', can_review: true }, true],
+    ['backend can_review: false', { status: 'completed', can_review: false }, false],
+  ])('%s', (_, overrides, expected) => {
+    expect(canReview(appointment(overrides))).toBe(expected)
+  })
+})
+
+describe('istek gövdesi', () => {
+  it.each([
+    ['  Faydalıydı. ', 'Faydalıydı.'],
+    ['   ', null],
+    ['', null],
+    [undefined, null],
+  ])('yorum %j → %j', (comment, expected) => {
+    expect(toReviewBody({ rating: 4, comment })).toEqual({ rating: 4, comment: expected })
+  })
+})

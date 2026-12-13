@@ -12,6 +12,7 @@ import {
 } from '../../services/appointmentApi.js'
 import { courseLabel } from '../../services/mentorApi.js'
 import { formatDateParts, formatDay, formatTimeRange } from '../../utils/dateTime.js'
+import ReviewSection from '../rating/ReviewSection.jsx'
 import SafetyActions from './SafetyActions.jsx'
 import StatusBadge from './StatusBadge.jsx'
 
@@ -91,10 +92,12 @@ function CancelControls({ appointment, onCancelled }) {
 }
 
 // safety: "⋯" menüsünün durumu ve geri çağrıları (SafetyActions); verilmezse menü gösterilmez.
+// onReviewed: değerlendirme gönderilince güncel randevuyla çağrılır (Faz 5 puanlama).
 export default function AppointmentCard({
   appointment,
   highlighted = false,
   onCancelled,
+  onReviewed,
   safety = null,
 }) {
   const { slot, course, mentor, request_note: note } = appointment
@@ -122,6 +125,7 @@ export default function AppointmentCard({
         {note && <p className="text-muted appointment-note">Notun: {note}</p>}
         {cancelledBy && <p className="text-muted">{cancelledBy}</p>}
         {canCancel && <CancelControls appointment={appointment} onCancelled={onCancelled} />}
+        <ReviewSection appointment={appointment} onReviewed={onReviewed} />
         {safety && <SafetyActions appointment={appointment} {...safety} />}
       </div>
     </article>

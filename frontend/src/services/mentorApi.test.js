@@ -167,7 +167,7 @@ describe('örnek veri modu', () => {
     ['Türkçe büyük I → ı', 'YAPILARI', ['Can Demir']],
     ['ders adındaki İ, aramadaki i ile', 'işleme', ['Can Demir']],
     ['iki mentorda ortak ders', 'algoritma', ['Zeynep Arslan', 'Can Demir']],
-    ['baştaki ve sondaki boşluk', '  matematik ', ['Zeynep Arslan']],
+    ['baştaki ve sondaki boşluk', '  matematik ', ['Zeynep Arslan', 'Elif Kaya']],
     ['eşleşme yok', 'fizik', []],
   ])('arama: %s', async (_, query, names) => {
     const { value } = await call(mentorApi.searchMentors(query))

@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import RequestSummary from '../components/appointment/RequestSummary.jsx'
 import SlotPicker from '../components/appointment/SlotPicker.jsx'
+import MentorReviews, { RatingSummary } from '../components/rating/MentorReviews.jsx'
 import {
   appointmentErrorMessage,
   createAppointment,
@@ -109,6 +110,7 @@ function MentorAside({ mentor, showHint }) {
           {mentor.department && <p className="booking-aside-department">{mentor.department}</p>}
         </div>
       </div>
+      <RatingSummary mentor={mentor} />
       {showHint && (
         <p className="text-muted booking-aside-hint">
           Mentör talebini onayladığında bildirim alırsın.
@@ -383,6 +385,7 @@ function RequestFlow({ mentor }) {
           )}
         </section>
         <MentorAside mentor={mentor} showHint={step === 'select'} />
+        <MentorReviews mentor={mentor} />
       </div>
     </>
   )
