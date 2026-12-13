@@ -1015,8 +1015,8 @@ Kurallar:
 - Öğrenci hesabını kapattığında sayısal puan mentörün ortalamasında kalır, yorum metni (`comment`) `null` yapılır.
 
 ### Mevcut Uçlara Eklenen Alanlar
-- `GET /appointments` ve `GET /appointments/{appointment_id}`: `my_rating` (`int | null`, `1-5` veya `null`).
-- `GET /mentors/{mentor_id}` ve `GET /mentors/search`: `average_rating` (`float | null`) ve `review_count` (`int`).
+- `GET /appointments` ve `GET /appointments/{appointment_id}`: `my_rating` (`int | null`, `1-5` veya `null`) ve değerlendirme uygunsa `allowed_actions` listesinde `"review"` aksiyonu.
+- `GET /mentors/{mentor_id}` ve `GET /mentors/search`: `average_rating` (yuvarlanmamış ham `float | null`) ve `review_count` (`int`).
 - `GET /mentors/search`: `min_rating` (`float`, `1.0-5.0`) filtresi; seçildiğinde gerçek ortalaması `>= min_rating` olan mentörler döner, değerlendirmesi olmayanlar gizlenir.
 
 ### POST /appointments/{appointment_id}/reviews
