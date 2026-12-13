@@ -16,6 +16,9 @@ from app.database import SessionLocal
 from app.models import MentorAvailabilitySlot, User
 from app.models.appointment import Appointment
 from app.schemas.appointment import AppointmentCreate
+from app.routers.auth import change_password, update_current_user
+from app.schemas.auth import ChangePasswordRequest, UpdateProfileRequest
+from app.security.password import hash_password, verify_password
 from app.services.account import close_account
 from app.services.appointment import create_appointment, transition
 from test_appointments_postgres import (  # noqa: F401  (world: fixture)
@@ -290,3 +293,79 @@ def test_request_committed_after_party_read_does_not_deadlock_with_mentor_respon
     assert outcome["result"] in ("ok", 409), outcome["result"]
     assert world.active_count(mentor) == 0
     assert world.active_count(mentee) == 0
+
+
+def _profile_update_in_flight_while_account_closes(world, update, password=None):
+    """Kullanıcı okunmuş (hesap aktif) ve güncelleme kapatmanın tuttuğu kilidi beklerken kapatma
+    commit eder. Güncelleme 401 almalı ve anonim ad ezilmemelidir."""
+    mentee = world.user("Ogrenci")
+    if password is not None:
+        setup = SessionLocal()
+        setup.get(User, mentee).password_hash = hash_password(password)
+        setup.commit()
+        setup.close()
+
+    closer = SessionLocal()
+    closer.execute(select(User.id).where(User.id == mentee).with_for_update())
+
+    outcome = {}
+    finished = threading.Event()
+
+    def updater():
+        session = SessionLocal()
+        try:
+            user = session.get(User, mentee)  # kapatmadan önceki hali (deleted_at boş)
+            update(session, user)
+            outcome["result"] = "ok"
+        except HTTPException as exc:
+            session.rollback()
+            outcome["result"] = exc.status_code
+        finally:
+            session.close()
+            finished.set()
+
+    thread = threading.Thread(target=updater)
+    thread.start()
+    time.sleep(LOCK_SECONDS)
+    assert not finished.is_set()  # güncelleme, kapatmanın tuttuğu kullanıcı kilidini bekliyor
+
+    close_account(closer, closer.get(User, mentee))
+    closer.close()
+    thread.join(timeout=30)
+
+    assert finished.is_set()
+    assert outcome["result"] == 401
+    check = SessionLocal()
+    try:
+        user = check.get(User, mentee)
+        assert user.full_name == "Silinmiş kullanıcı"
+        assert user.deleted_at is not None
+        return user.password_hash
+    finally:
+        check.close()
+
+
+def test_profile_update_in_flight_while_account_closes_is_rejected(world):
+    """Tuğba'nın #51 incelemesi: PATCH /auth/me kullanıcıyı okuduktan sonra hesap kapatılıp
+    anonimleştirilirse eski kişisel ad geri yazılmamalı."""
+    _profile_update_in_flight_while_account_closes(
+        world,
+        lambda session, user: update_current_user(
+            UpdateProfileRequest(full_name="Eski Kisisel Ad"), user, session
+        ),
+    )
+
+
+def test_password_change_in_flight_while_account_closes_is_rejected(world):
+    """Aynı yarış parola değiştirmede: kapatmanın yazdığı rastgele parola özeti ezilmemeli."""
+    closed_hash = _profile_update_in_flight_while_account_closes(
+        world,
+        lambda session, user: change_password(
+            ChangePasswordRequest(current_password="EskiParola123!", new_password="YeniParola456!"),
+            user,
+            session,
+        ),
+        password="EskiParola123!",
+    )
+    assert not verify_password("YeniParola456!", closed_hash)
+    assert not verify_password("EskiParola123!", closed_hash)

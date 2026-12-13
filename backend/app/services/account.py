@@ -125,6 +125,23 @@ def _lock_for_close(
     )
 
 
+def lock_active_user(db: Session, user: User) -> None:
+    """Profil ve parola güncellemesinden önce çağrılır: kullanıcı satırını kilitler ve DB'den
+    yeniler. Hesap, kullanıcı okunduktan sonra kapatılıp anonimleştirilmişse güncelleme
+    reddedilir (401); aksi halde bekleyen PATCH, kapatmanın yazdığı anonim adı eski kişisel
+    adla ezerdi (Tuğba'nın #51 incelemesi). Kapatma da aynı satırı kilitlediği için ya bu
+    işlem önce biter ya da kapatma sonrası burada 401 alır."""
+    db.execute(
+        select(User.id)
+        .where(User.id == user.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    db.refresh(user)
+    if user.deleted_at is not None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Geçersiz veya eksik kimlik bilgisi.")
+
+
 def close_account(db: Session, user: User) -> None:
     """Tek işlemde: aktif randevuları kapatır, uygunluk aralıklarını pasifleştirir,
     mentör profilini ve doğrulama token'larını siler, hesabı anonimleştirir."""

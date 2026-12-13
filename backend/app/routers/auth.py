@@ -29,7 +29,7 @@ from app.schemas.auth import (
     UserResponse,
     VerifyEmailRequest,
 )
-from app.services.account import close_account
+from app.services.account import close_account, lock_active_user
 from app.services.email_verification import (
     seconds_until_resend,
     send_verification,
@@ -166,6 +166,7 @@ def update_current_user(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    lock_active_user(db, user)
     user.full_name = payload.full_name
     db.commit()
     db.refresh(user)
@@ -179,6 +180,7 @@ def change_password(
     db: Session = Depends(get_db),
 ):
     _require_password(user, payload.current_password)
+    lock_active_user(db, user)
 
     if payload.new_password == payload.current_password:
         raise HTTPException(

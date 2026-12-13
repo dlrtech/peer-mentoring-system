@@ -1049,6 +1049,7 @@ Hesap kapanınca:
 
 - Ad soyad "Silinmiş kullanıcı" olur, e-posta `silinmis-<id>@silinmis.invalid` ile değiştirilir; aynı e-postayla yeniden kayıt olunabilir.
 - Mevcut token'lar 401 alır.
+- Kapatma ile eşzamanlı gelen `PATCH /auth/me` ve `POST /auth/change-password` istekleri kullanıcı satırını kilitleyip yeniler; hesap bu sırada kapanmışsa 401 alır ve anonim ad ile rastgele parola özeti ezilmez.
 - Mentör profili, verilen dersler ve doğrulama token'ları silinir; uygunluk aralıkları pasifleşir.
 - Mentörün bekleyen talepleri `rejected`, diğer bekleyen ve henüz başlamamış onaylı randevular `cancelled` olur; karşı tarafa bildirim gider.
 - Geçmiş randevular, mesajlar, bildirimler ve şikâyetler saklanır. Eski bildirim metinlerinde ve kullanıcının yazdığı notlarda adı geçebilir.
@@ -1058,4 +1059,5 @@ Veri saklama gerekçesi (QR-09, KVKK): mesajlar şikâyet delilidir ve karşı t
 Kabul edilen riskler (güvenlik incelemesi, Mert):
 
 - Parola değişince eski token'lar süreleri dolana kadar (`ACCESS_TOKEN_EXPIRE_MINUTES`, varsayılan 30 dk) geçerli kalır. Kalıcı çözüm (`password_changed_at` ve token `iat` kontrolü) ayrı bir PR'da yapılacak.
+- Mentör hesabını kapatınca başlangıç saati geçmiş `approved` randevular olduğu gibi kalır (gerçekleşmiş sayılır). "Tamamlandı" geçişini yalnız mentör yapabildiği için bu randevular bir daha tamamlanamaz; öğrenci puanlama kurallarına bağlı olarak değerlendirme yapamayabilir. Bu durum Faz 5 puanlama kuralları belirlenirken ele alınacaktır (Berat'ın #51 notu).
 - Hesabını kapatan kullanıcı aynı e-postayla yeniden kayıt olunca yeni kullanıcı ID'si alır; ona konan engeller ve hakkındaki şikâyet geçmişi yeni hesaba geçmez. Admin'in ceza yetkisi olmadığı için risk düşüktür. Kalıcı yasak gelirse e-postanın tuzlu özeti saklanmalı ve KVKK ile tartılmalıdır.
