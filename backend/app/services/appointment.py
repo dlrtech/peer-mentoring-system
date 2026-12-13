@@ -484,10 +484,10 @@ def _load_as_party(
 
 
 def _recheck_approval(db: Session, appointment: Appointment, role: str) -> datetime:
-    """Onayda iki tarafın kullanıcı satırları kilitlenir; kilit beklenirken randevu
-    başlamış olabileceği için kurallar güncel saatle, çakışmalar da yeniden kontrol edilir."""
+    """Kullanıcı kilitleri `_load_as_party`'de alınır; burada çakışma ve engel yeniden
+    kontrol edilir. Kilit beklenirken randevu başlamış olabileceği için kurallar güncel
+    saatle değerlendirilir."""
     slot = appointment.slot
-    _lock_users(db, slot.mentor_user_id, appointment.mentee_user_id)
     now = utcnow()
     problem = _rejection("approve", appointment, role, now)
     if problem is not None:
