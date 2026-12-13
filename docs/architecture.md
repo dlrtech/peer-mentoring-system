@@ -319,8 +319,11 @@ Aynı mentörün aktif slotları çakışamaz: PostgreSQL'de `tstzrange(starts_a
 - **Ders:** `course_id` zorunludur ve seçilen ders mentörün verdiği dersler arasında olmalıdır.
 - **Çakışma kontrolü rolden bağımsızdır:** kullanıcının hem öğrenci hem mentör olduğu aktif
   randevular birlikte değerlendirilir. Kendi slotuna veya başlangıcı geçmiş slota talep açılamaz.
-- **Eşzamanlılık:** talepte önce slot, sonra iki kullanıcı satırı `SELECT ... FOR UPDATE` ile
-  kilitlenir; kullanıcı kilitleri kimlik sırasıyla alınır (deadlock önlemi). Slot doluluğu, çakışma,
+- **Eşzamanlılık ve kilit sırası:** talepte önce slot, sonra iki kullanıcı satırı
+  `SELECT ... FOR UPDATE` ile kilitlenir; kullanıcı kilitleri kimlik sırasıyla alınır. Onay, ret,
+  iptal ve tamamlama da aynı sırayı izler (slot, kullanıcılar, randevu satırı), hesap kapatma
+  da (slot, kullanıcılar, randevular). Sıra tutarsız olursa randevuyu önce kilitleyen bir geçiş
+  ile kullanıcıyı önce kilitleyen hesap kapatma PostgreSQL'de birbirini bekler (deadlock). Slot doluluğu, çakışma,
   engelleme ve **talep eden hesabın hâlâ aktif olması** kilitlerden sonra kontrol edilir. Son
   savunma partial unique index'tir (IntegrityError 409'a çevrilir). SQLite `FOR UPDATE`
   desteklemediği için bu davranış yalnızca PostgreSQL entegrasyon testlerinde doğrulanır
@@ -381,8 +384,9 @@ Uçlar: `PATCH /auth/me` (ad güncelleme), `POST /auth/change-password`,
 Kullanıcı satırı silinmez: randevu, mesaj ve şikâyet kayıtları ona RESTRICT ile bağlıdır ve karşı
 tarafın geçmişi korunmalıdır. Tek işlemde şunlar yapılır:
 
-1. Mentörün slotları ve kullanıcının aktif randevuları kilitlenir (kilit sırası randevu
-   talebiyle aynıdır: önce slot, sonra kullanıcı).
+1. Kilitler randevu geçişleriyle aynı sırayla alınır: mentörün slotları, kullanıcı ve aktif
+   randevulardaki karşı tarafların satırları (hepsi kimlik sırasıyla), sonra aktif randevular.
+   Karşı tarafların satırı da kilitlenir, çünkü bildirim eklemek o satırda paylaşımlı kilit ister.
 2. Aktif randevular kapatılır (başlamış onaylı randevu gerçekleşmiş sayılır ve değiştirilmez);
    karşı tarafa bildirim gider.
 3. Slotlar pasifleştirilir, mentör profili ve verdiği dersler ile doğrulama token'ları silinir.
@@ -394,8 +398,11 @@ Açık token'lar `get_current_user` içinde `deleted_at` kontrolüyle 401 alır.
 
 ### Kabul edilen riskler ve veri saklama gerekçesi (QR-09, KVKK)
 
-- **Mesajlar ve şikâyetler silinmez.** Şikâyet delilidir ve karşı tarafın geçmişidir; ad ve
-  e-posta anonimleştirildiği için satırlar kişiyi tanımlamaz.
+- **Mesajlar ve şikâyetler silinmez.** Şikâyet delilidir ve karşı tarafın geçmişidir. Ad ve
+  e-posta anonimleştirilir; ancak kullanıcının yazdığı metinler (mesaj, şikâyet açıklaması,
+  randevu notu) ve eski bildirim metinleri kişisel bilgi içerebilir. Bu yüzden kayıtların kişiyi
+  tanımlamadığı veya KVKK ile tamamen uyumlu olduğu iddia edilmez; saklama süresi ve silme
+  politikası ayrıca değerlendirilmelidir (README ve API sözleşmesi §23 ile aynı ifade).
 - **Kapat ve yeniden kaydol engelleri sıfırlar.** Aynı e-posta yeni kullanıcı kimliği alır;
   önceki engeller ve şikâyet geçmişi geçmez. Admin'in askı yetkisi olmadığı için risk düşüktür.
   Kalıcı yasak eklenirse e-postanın tuzlu özeti saklanmalı ve KVKK ile tartılmalıdır.
