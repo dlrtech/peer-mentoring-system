@@ -1000,3 +1000,31 @@ Başarılı yanıt: HTTP 201 Created
 ### GET /complaints
 
 Kullanıcının açtığı şikâyetleri yeniden eskiye listeler: `{ "items": [ şikâyet nesnesi, ... ] }`. Kullanıcı hakkında açılan şikâyetler bu listede yer almaz.
+
+## 23. Puanlama ve Yorum (Faz 5)
+
+Sorumlular: Tuğba (veri modeli ve migration), Hilal (değerlendirme API'si ve testler), Yusuf (puan ortalaması ve arama puan filtresi), Berat (arayüz).
+
+Kurallar:
+- Yalnızca randevunun öğrenci tarafındaki kullanıcısı değerlendirme yapabilir; mentör öğrenciyi değerlendiremez.
+- Randevu `completed` durumundaysa veya (`approved` + bitiş saati geçmiş + mentör hesabı kapatılmışsa) değerlendirme yapılabilir.
+- Puan tam sayı (`int`) olarak `1` ile `5` arasında olmalıdır (`0`, `6` ve ondalıklı puanlar `422` ile reddedilir).
+- Her randevu için en fazla bir değerlendirme oluşturulabilir (ikinci deneme `409 Conflict`). Gönderilen değerlendirme düzenlenemez ve silinemez.
+- Yorum isteğe bağlıdır (`null` gönderilebilir). Gönderilirse boşluklar temizlendikten sonra `1-1000` karakter olmalıdır; boş veya yalnızca boşluklardan oluşan string `422` ile reddedilir.
+- Değerlendirme yapan öğrencinin adı ve kimlik bilgisi herkese açık listelerde gösterilmez.
+- Öğrenci hesabını kapattığında sayısal puan mentörün ortalamasında kalır, yorum metni (`comment`) `null` yapılır.
+
+### Mevcut Uçlara Eklenen Alanlar
+- `GET /appointments` ve `GET /appointments/{appointment_id}`: `my_rating` (`int | null`, `1-5` veya `null`).
+- `GET /mentors/{mentor_id}` ve `GET /mentors/search`: `average_rating` (`float | null`) ve `review_count` (`int`).
+- `GET /mentors/search`: `min_rating` (`float`, `1.0-5.0`) filtresi; seçildiğinde gerçek ortalaması `>= min_rating` olan mentörler döner, değerlendirmesi olmayanlar gizlenir.
+
+### POST /appointments/{appointment_id}/reviews
+- İstek: `{"rating": 5, "comment": "..."}` (`comment` isteğe bağlı, max 1000 karakter).
+- Başarılı yanıt (`201 Created`): `{"id": 1, "appointment_id": 12, "rating": 5, "comment": "...", "created_at": "2026-12-13T18:30:00Z"}`.
+- Hatalar: `401` (kimlik doğrulama yok), `403` (doğrulanmamış veya randevu öğrencisi değil), `404` (randevu yok), `409` (randevu uygun durumda değil veya zaten değerlendirilmiş), `422` (geçersiz puan/yorum veya fazladan alan).
+
+### GET /mentors/{mentor_id}/reviews
+- Sorgu parametreleri: `limit` (varsayılan `20`, `1-100`), `offset` (varsayılan `0`, `>= 0`).
+- Başarılı yanıt (`200 OK`): `{"items": [{"id": 1, "rating": 5, "comment": "...", "created_at": "..."}], "limit": 20, "offset": 0, "has_more": false}` (öğrenci adı gizli, hesabı kapanan öğrencinin yorumunda `comment: null`).
+- Hatalar: `404` (mentör yok), `422` (geçersiz sayfalama).
