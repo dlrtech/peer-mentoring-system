@@ -197,6 +197,17 @@ def _lock_users(db: Session, *user_ids: int) -> None:
         db.execute(select(User.id).where(User.id == user_id).with_for_update())
 
 
+def _ensure_requester_active(db: Session, user: User) -> None:
+    """Kullanıcı kilidi alındıktan sonra çağrılır: hesap bu sırada kapatılmış veya
+    doğrulaması kaldırılmışsa randevu açılmaz. Kapatma kilidi bırakınca bekleyen talep
+    devam eder ve kapanmış hesap adına yeni randevu oluştururdu."""
+    db.refresh(user)
+    if user.deleted_at is not None:
+        raise _error(status.HTTP_401_UNAUTHORIZED, "Geçersiz veya eksik kimlik bilgisi.")
+    if not user.is_verified:
+        raise _error(status.HTTP_403_FORBIDDEN, "E-posta adresi doğrulanmamış.")
+
+
 def _has_conflict(
     db: Session,
     user_id: int,
@@ -311,6 +322,9 @@ def create_appointment(
     _ensure_course_taught(db, profile, data.course_id)
 
     _lock_users(db, user.id, slot.mentor_user_id)
+    # Kilit beklenirken talep eden hesap kapatılmış olabilir (Tuğba'nın #51 incelemesi);
+    # `user` nesnesi kilitten önce okunduğu için güncel hali DB'den yenilenir.
+    _ensure_requester_active(db, user)
     # Kilit beklenirken slot başlamış veya taraflardan biri engellemiş olabilir: kilitten sonra kontrol edilir.
     _ensure_not_started(slot, utcnow())
     ensure_not_blocked(db, user.id, slot.mentor_user_id)
@@ -446,11 +460,38 @@ TRANSITION_EFFECTS = {
 def _load_as_party(
     db: Session, user: User, appointment_id: int
 ) -> tuple[Appointment, str]:
-    """Randevuyu kilitleyerek yükler. Yoksa ya da kullanıcı taraf değilse 404."""
+    """Randevuyu kilitleyerek yükler. Yoksa ya da kullanıcı taraf değilse 404.
+
+    Kilit sırası her yerde aynıdır: slot, sonra iki kullanıcı (kimlik sırasıyla), sonra randevu
+    (create_appointment ve close_account ile aynı). Randevu satırını önce kilitleyen bir geçiş,
+    kullanıcı satırını önce kilitleyen hesap kapatma ile PostgreSQL'de kilitlenir (deadlock).
+    Tuğba'nın #51 incelemesi. Randevunun slotu ve öğrencisi değişmez; bu yüzden taraflar
+    kilitsiz okunabilir, rol ve durum kilitlerden sonra yeniden okunan satırdan belirlenir."""
+    parties = db.execute(
+        select(
+            Appointment.slot_id,
+            Appointment.mentee_user_id,
+            MentorAvailabilitySlot.mentor_user_id,
+        )
+        .join(Appointment.slot)
+        .where(Appointment.id == appointment_id)
+    ).first()
+    if parties is None or user.id not in (parties.mentee_user_id, parties.mentor_user_id):
+        raise _error(status.HTTP_404_NOT_FOUND, NOT_FOUND)
+
+    db.execute(
+        select(MentorAvailabilitySlot.id)
+        .where(MentorAvailabilitySlot.id == parties.slot_id)
+        .with_for_update()
+    )
+    _lock_users(db, parties.mentor_user_id, parties.mentee_user_id)
+
     appointment = db.scalar(
         _with_relations(
             select(Appointment).where(Appointment.id == appointment_id)
-        ).with_for_update(of=Appointment)
+        )
+        .with_for_update(of=Appointment)
+        .execution_options(populate_existing=True)
     )
     role = _role(appointment, user.id) if appointment is not None else None
     if role is None:
@@ -459,10 +500,10 @@ def _load_as_party(
 
 
 def _recheck_approval(db: Session, appointment: Appointment, role: str) -> datetime:
-    """Onayda iki tarafın kullanıcı satırları kilitlenir; kilit beklenirken randevu
-    başlamış olabileceği için kurallar güncel saatle, çakışmalar da yeniden kontrol edilir."""
+    """Kullanıcı kilitleri `_load_as_party`'de alınır; burada çakışma ve engel yeniden
+    kontrol edilir. Kilit beklenirken randevu başlamış olabileceği için kurallar güncel
+    saatle değerlendirilir."""
     slot = appointment.slot
-    _lock_users(db, slot.mentor_user_id, appointment.mentee_user_id)
     now = utcnow()
     problem = _rejection("approve", appointment, role, now)
     if problem is not None:
