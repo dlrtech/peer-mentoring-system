@@ -29,7 +29,9 @@ def upgrade() -> None:
     )
     op.create_check_constraint(
         'ck_complaint_decision', 'complaints',
-        "(status = 'open') = (decided_by_user_id IS NULL AND decision_reason IS NULL AND decided_at IS NULL)",
+        "(status = 'open' AND decided_by_user_id IS NULL AND decision_reason IS NULL AND decided_at IS NULL)"
+        " OR (status <> 'open' AND decided_by_user_id IS NOT NULL AND decision_reason IS NOT NULL"
+        " AND decided_at IS NOT NULL)",
     )
 
 

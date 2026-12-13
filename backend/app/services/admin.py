@@ -5,6 +5,7 @@ Faz 2 kararı: şikâyet otomatik ceza üretmez; admin gerekçeli karar verir ve
 """
 
 from datetime import datetime, timezone
+from typing import get_args
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
@@ -20,9 +21,10 @@ from app.schemas.admin import (
     UserStats,
 )
 from app.schemas.appointment import UserSummary
+from app.schemas.complaint import ComplaintStatus
+from app.services.appointment import ALL_STATUSES as APPOINTMENT_STATUSES
 
-APPOINTMENT_STATUSES = ("pending", "approved", "rejected", "cancelled", "completed")
-COMPLAINT_STATUSES = ("open", "resolved", "dismissed")
+COMPLAINT_STATUSES = get_args(ComplaintStatus)
 
 NOT_FOUND = "Şikâyet bulunamadı."
 ALREADY_DECIDED = "Bu şikâyet için zaten karar verilmiş."

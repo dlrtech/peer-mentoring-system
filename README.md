@@ -98,7 +98,7 @@ Testlerde çıkan `httpx` uyarısı (StarletteDeprecationWarning) FastAPI test a
 | Admin (Faz 5) | `GET /admin/complaints`, `POST /admin/complaints/{id}/decision`, `GET /admin/stats` | §23 |
 | Sağlık kontrolü | `GET /health` | — |
 
-Randevu mesajlaşması (§19) için veri modeli hazırdır; uç noktalar ve ekran sonraki adımdır. Engelleme ve şikâyet için API hazırdır; ekranları sonraki adımdır.
+Randevu mesajlaşması (§19) için veri modeli hazırdır; uç noktalar ve ekran sonraki adımdır. Engelleme ve şikâyet API'si ve Randevularım'daki "Şikâyet et / Engelle" menüsü hazırdır. Admin şikâyet kararı ve istatistikleri için API hazırdır (§23); admin ekranı henüz yoktur.
 
 ### Ekranlar
 

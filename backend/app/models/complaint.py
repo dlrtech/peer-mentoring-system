@@ -35,9 +35,11 @@ class Complaint(Base):
             "status IN ('open', 'resolved', 'dismissed')", name="ck_complaint_status"
         ),
         CheckConstraint("reporter_user_id <> reported_user_id", name="ck_complaint_not_self"),
-        # Açık şikâyette karar alanları boş, kapanmış şikâyette dolu olmalı.
+        # Açık şikâyette üç karar alanı da boş, kapanmış şikâyette üçü de dolu olmalı (yarım karar yok).
         CheckConstraint(
-            "(status = 'open') = (decided_by_user_id IS NULL AND decision_reason IS NULL AND decided_at IS NULL)",
+            "(status = 'open' AND decided_by_user_id IS NULL AND decision_reason IS NULL AND decided_at IS NULL)"
+            " OR (status <> 'open' AND decided_by_user_id IS NOT NULL AND decision_reason IS NOT NULL"
+            " AND decided_at IS NOT NULL)",
             name="ck_complaint_decision",
         ),
     )
