@@ -140,3 +140,25 @@ PR #43, #47 ve #48 ile sisteme eklenen engelleme (`POST/GET/DELETE /blocks`) ve 
 | **Bildirimler & Okunmam?? Sayac? (`#42`)** | Randevu talebi sonras? ?st men? okunmam?? bildirim sayac?n?n artmas? ve okundu olarak g?ncellenmesi | ? **Ge?ti** |
 | **?ik?yet Et (`#48`, `UC-7`)** | Randevu kart? `"..."` men?s?nden **?ik?yet Et** formunun a??lmas?, do?rulama kurallar? ve ?ik?yet g?nderimi | ? **Ge?ti** |
 | **Engelle & Gizle (`#43`, `#47`, `#48`)** | Randevu kart? `"..."` men?s?nden **Engelle** i?lemi sonras? ment?r?n arama sonu?lar?ndan ve m?sait saatlerden gizlenmesi | ? **Ge?ti** |
+
+
+---
+
+## Faz 5 Ara Regresyon ve Ön Doğrulama Raporu (13 Aralık 2026)
+
+PR #51 (Hesap Yönetimi - \UC-1\), PR #54 (Randevu Zaman Filtresi) ve Puanlama & Yorum (\§25\) şema doğrulamaları sonrası yerel PostgreSQL migration (\lembic upgrade head\) uygulanarak gerçekleştirilen otomatik ve manuel test sonuçlarıdır.
+
+### 1. Otomatik Test Koşusu Özeti (\pytest\)
+
+| Test Katmanı | Komut / Kapsam | Toplam Test | Geçen | Kalan | Durum |
+|---|---|---:|---:|---:|---|
+| **Backend Birim Testleri** | \pytest tests/unit\ (Hesap Yönetimi \#51\, Tarih Filtresi \#54\, Review Şemaları \§25\ dahil) | **445** | **445** | 0 | ✅ **Geçti** |
+| **PostgreSQL Entegrasyon Testleri** | \pytest tests/integration\ (\lembic upgrade head\ sonrası canlı veritabanı kilit ve kısıt testleri) | **67** | **67** | 0 | ✅ **Geçti** |
+| **Backend Toplam** | Tüm Backend Test Paketi | **512** | **512** | **0** | ✅ **Başarılı** |
+
+### 2. Manuel API & Swagger UI Doğrulaması (13 Aralık 2026)
+
+| Kontrol Alanı | Test Edilen Uç / Senaryo | Beklenen ve Gözlemlenen Sonuç | Durum |
+| :--- | :--- | :--- | :--- |
+| **Randevu Zaman Filtresi (\#54\)** | Swagger UI üzerinden \GET /appointments?role=all&limit=20&offset=0&starts_from=2026-12-13T18:09:00Z\ | \200 OK\ döndü; yalnızca belirtilen zaman damgasından sonraki gelecek randevular (\slot.starts_at > starts_from\) listelendi | ✅ **Geçti** |
+| **Veritabanı Şema Senkronizasyonu (\#51\)** | \lembic upgrade head\ ve \python -m app.seed_demo_data\ | Hesap kapatma (\deleted_at\) migration'ı sorunsuz uygulandı ve demo verileri yüklendi | ✅ **Geçti** |
