@@ -2,6 +2,7 @@
 // Servis sahte; düğme, form doğrulaması, gönderim, hata ve klavye odağı denenir.
 
 import { render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../services/api.js'
@@ -138,5 +139,21 @@ describe('form', () => {
     await openForm(user)
     await user.click(screen.getByRole('button', { name: 'Vazgeç' }))
     expect(screen.getByRole('button', { name: 'Değerlendir' })).toHaveFocus()
+  })
+
+  // Randevularım listeyi güncelleyince form kaybolur; odak body'ye düşmemeli (klavye/ekran okuyucu).
+  it('gönderilince odak verilen puana geçer', async () => {
+    appointmentApi.createReview.mockResolvedValue({ id: 1, appointment_id: 97, rating: 4 })
+    function Page() {
+      const [item, setItem] = useState(appointment())
+      return <ReviewSection appointment={item} onReviewed={setItem} />
+    }
+    const user = userEvent.setup()
+    render(<Page />)
+    await openForm(user)
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}')
+    await submit(user)
+    expect(await screen.findByText('Değerlendirdin:')).toBeInTheDocument()
+    expect(screen.getByText('Değerlendirdin:').closest('p')).toHaveFocus()
   })
 })

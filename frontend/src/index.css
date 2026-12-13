@@ -2454,6 +2454,13 @@ a.btn-primary:hover {
   margin-right: var(--space-1);
 }
 
+/* Dar ekranda başlık kendi satırında; düğmeler alt satırda yan yana kalır, ikiye bölünmez. */
+@media (max-width: 479px) {
+  .rating-filter-label {
+    flex-basis: 100%;
+  }
+}
+
 .rating-filter .day-chip {
   align-items: center;
   min-width: 56px;
@@ -2564,7 +2571,10 @@ a.btn-primary:hover {
   grid-area: reviews;
 }
 
+/* Tek sütunda da genişlik sınırlı olsun: aksi hâlde örtük "auto" sütun içeriğin en geniş
+   hâline uyar ve dar ekranda yan panel ile yorumlar sayfayı yatay taşırır. */
 .booking-layout {
+  grid-template-columns: minmax(0, 1fr);
   grid-template-areas: 'main' 'aside' 'reviews';
 }
 
