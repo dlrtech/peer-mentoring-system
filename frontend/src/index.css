@@ -819,6 +819,11 @@ a.btn-primary:hover {
   font-weight: 600;
 }
 
+/* "Şu an devam ediyor": .next-appointment-body p'nin margin: 0'ını ezmesi için iki sınıf */
+.next-appointment-body .next-appointment-now {
+  margin-bottom: var(--space-1);
+}
+
 .next-appointment-course {
   font-family: var(--font-display);
   font-size: var(--text-xl);
@@ -2387,4 +2392,26 @@ a.btn-primary:hover {
 
 .not-found p {
   max-width: 52ch;
+}
+
+/* --- Hesabım (Dilara'nın sayfası, Berat'ın tasarımı) --- */
+
+.account-page {
+  max-width: 640px;
+  display: grid;
+  gap: var(--space-6);
+}
+
+.account-page h1 {
+  margin: 0;
+}
+
+.account-section h2 {
+  margin-top: 0;
+}
+
+/* Geri alınamaz işlem: kenar kırmızı, düğme btn-danger. Renk tek başına anlam taşımaz;
+   başlık ve metin "geri alınamaz" diye söyler. */
+.account-danger {
+  border-color: var(--color-error);
 }
