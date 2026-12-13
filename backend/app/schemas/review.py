@@ -1,4 +1,4 @@
-﻿"""Puanlama ve yorum şemaları (Faz 5, docs/api-contract.md §23). Sorumlu: Hilal."""
+﻿"""Puanlama ve yorum şemaları (Faz 5, docs/api-contract.md §25). Sorumlu: Hilal."""
 
 from datetime import datetime
 from typing import Annotated

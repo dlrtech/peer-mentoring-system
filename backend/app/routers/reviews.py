@@ -1,4 +1,4 @@
-﻿"""Puanlama ve yorum uç noktaları (Faz 5, docs/api-contract.md §23). Sorumlu: Hilal."""
+﻿"""Puanlama ve yorum uç noktaları (Faz 5, docs/api-contract.md §25). Sorumlu: Hilal."""
 
 from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import Session

@@ -1,4 +1,4 @@
-﻿"""Puanlama ve yorum servisi (Faz 5, docs/api-contract.md §23). Sorumlu: Hilal.
+﻿"""Puanlama ve yorum servisi (Faz 5, docs/api-contract.md §25). Sorumlu: Hilal.
 
 NOT: Tuğba'nın Review modeli develop dalına merge edildiğinde `Review` importu
 aktif edilecek ve randevu motorundaki review uygunluk kontrolüne bağlanacaktır.
@@ -61,7 +61,14 @@ def create_review(
     if appointment is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, APPOINTMENT_NOT_FOUND)
 
-    if appointment.mentee_user_id != user.id:
+    is_mentor = (
+        appointment.slot is not None
+        and appointment.slot.mentor_user_id == user.id
+    )
+    if appointment.mentee_user_id != user.id and not is_mentor:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, APPOINTMENT_NOT_FOUND)
+
+    if is_mentor:
         raise HTTPException(status.HTTP_403_FORBIDDEN, ONLY_MENTEE_CAN_REVIEW)
 
     if not can_review_appointment(db, appointment, user):

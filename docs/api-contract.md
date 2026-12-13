@@ -1001,7 +1001,7 @@ Başarılı yanıt: HTTP 201 Created
 
 Kullanıcının açtığı şikâyetleri yeniden eskiye listeler: `{ "items": [ şikâyet nesnesi, ... ] }`. Kullanıcı hakkında açılan şikâyetler bu listede yer almaz.
 
-## 23. Puanlama ve Yorum (Faz 5)
+## 25. Puanlama ve Yorum (Faz 5)
 
 Sorumlular: Tuğba (veri modeli ve migration), Hilal (değerlendirme API'si ve testler), Yusuf (puan ortalaması ve arama puan filtresi), Berat (arayüz).
 
@@ -1022,7 +1022,7 @@ Kurallar:
 ### POST /appointments/{appointment_id}/reviews
 - İstek: `{"rating": 5, "comment": "..."}` (`comment` isteğe bağlı, max 1000 karakter).
 - Başarılı yanıt (`201 Created`): `{"id": 1, "appointment_id": 12, "rating": 5, "comment": "...", "created_at": "2026-12-13T18:30:00Z"}`.
-- Hatalar: `401` (kimlik doğrulama yok), `403` (doğrulanmamış veya randevu öğrencisi değil), `404` (randevu yok), `409` (randevu uygun durumda değil veya zaten değerlendirilmiş), `422` (geçersiz puan/yorum veya fazladan alan).
+- Hatalar: `401` (kimlik doğrulama yok), `403` (doğrulanmamış veya randevunun mentörü değerlendirme yapmaya çalışıyor), `404` (randevu yok veya kullanıcı randevunun tarafı değil), `409` (randevu uygun durumda değil veya zaten değerlendirilmiş), `422` (geçersiz puan/yorum veya fazladan alan).
 
 ### GET /mentors/{mentor_id}/reviews
 - Sorgu parametreleri: `limit` (varsayılan `20`, `1-100`), `offset` (varsayılan `0`, `>= 0`).
