@@ -389,7 +389,7 @@ Uçlar: `PATCH /auth/me` (ad güncelleme), `POST /auth/change-password`,
 Kullanıcı satırı silinmez: randevu, mesaj ve şikâyet kayıtları ona RESTRICT ile bağlıdır ve karşı
 tarafın geçmişi korunmalıdır. Tek işlemde şunlar yapılır:
 
-1. Kilitler randevu geçişleriyle aynı sırayla alınır: mentörün slotları, kullanıcı ve aktif
+1. Kilitler randevu geçişleriyle aynı sırayla alınır: kapatılan kullanıcının (mentörse) kendi slotları, kullanıcı ve aktif
    randevulardaki karşı tarafların satırları (hepsi kimlik sırasıyla), sonra aktif randevular.
    Karşı tarafların satırı da kilitlenir, çünkü bildirim eklemek o satırda paylaşımlı kilit ister.
    Karşı tarafların kümesi kilitler alınmadan önce kesin bilinemez (bu sırada yeni bir randevu
