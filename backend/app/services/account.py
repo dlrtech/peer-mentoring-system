@@ -14,6 +14,7 @@ ile tamamen uyumlu olduğu iddia edilmez; saklama süresi ve silme politikası a
 import secrets
 from datetime import datetime, timezone
 
+from fastapi import HTTPException, status
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
@@ -59,24 +60,27 @@ def _close_appointment(db: Session, user: User, appointment: Appointment, now: d
     )
 
 
-def close_account(db: Session, user: User) -> None:
-    """Tek işlemde: aktif randevuları kapatır, uygunluk aralıklarını pasifleştirir,
-    mentör profilini ve doğrulama token'larını siler, hesabı anonimleştirir."""
-    now = datetime.now(timezone.utc)
+MAX_LOCK_ATTEMPTS = 5
 
-    # Kilit sırası randevu talebiyle aynıdır (önce slot, sonra kullanıcı): aynı anda
-    # gelen bir talep kapanan hesaba randevu açamaz ve kilitlenme (deadlock) oluşmaz.
-    slots = db.scalars(
-        select(MentorAvailabilitySlot)
-        .where(MentorAvailabilitySlot.mentor_user_id == user.id)
-        .order_by(MentorAvailabilitySlot.id)
-        .with_for_update()
-    ).all()
-    # Kapatma, karşı tarafa bildirim yazar; bildirimin yabancı anahtarı karşı tarafın kullanıcı
-    # satırında paylaşımlı kilit ister. Karşı taraf onay/ret işlemiyle o satırı tutuyorsa ve
-    # biz yalnızca kendi satırımızı tutuyorsak iki işlem birbirini bekler (deadlock). Bu
-    # yüzden bildirim gidecek karşı tarafların satırları da, hepsi kimlik sırasıyla (randevu
-    # geçişleriyle aynı sıra) randevu satırlarından önce kilitlenir (Tuğba'nın #51 incelemesi).
+
+def _parties(appointments: list[Appointment]) -> set[int]:
+    return {i for a in appointments for i in (a.mentee_user_id, a.slot.mentor_user_id)}
+
+
+def _lock_for_close(
+    db: Session, user: User
+) -> tuple[list[MentorAvailabilitySlot], list[Appointment]]:
+    """Kapatmanın kilitlerini randevu motoruyla aynı sırayla alır: kullanıcının slotları,
+    ilgili tüm kullanıcılar (kimlik sırasıyla), sonra aktif randevular.
+
+    Karşı tarafların satırları da kilitlenir: bildirimin yabancı anahtarı o satırda paylaşımlı
+    kilit ister; onay/ret işlemi o satırı tutuyorsa ve biz yalnızca kendimizinkini tutuyorsak
+    iki işlem birbirini bekler (deadlock). Hangi kullanıcıların gerektiği, kilitler alınmadan
+    önce bilinemez; kilitler alınırken yeni bir randevu oluşmuş olabilir (Tuğba'nın #51
+    incelemesi). Sonradan çıkan karşı tarafı sırasız kilitlemek ortak sırayı bozar. Bu yüzden
+    alınan kilitler bir SAVEPOINT içindedir: kümede eksik kullanıcı çıkarsa SAVEPOINT geri
+    alınır (kilitler bırakılır) ve genişleyen kümeyle baştan, yine kimlik sırasıyla denenir.
+    Kilitleri tutarken yeni randevu açılamaz: talepler kullanıcı satırını ve slotu kilitler."""
     active_filter = (
         Appointment.status.in_(ACTIVE_STATUSES),
         or_(
@@ -89,25 +93,44 @@ def close_account(db: Session, user: User) -> None:
         .join(Appointment.slot)
         .where(*active_filter)
     ).all()
-    locked_users = {user.id, *(i for row in party_rows for i in row)}
-    _lock_users(db, *locked_users)
+    known = {user.id, *(i for row in party_rows for i in row)}
 
-    appointments = db.scalars(
-        select(Appointment)
-        .join(Appointment.slot)
-        .where(*active_filter)
-        .order_by(Appointment.id)
-        .with_for_update(of=Appointment)
-        .execution_options(populate_existing=True)
-    ).all()
-    # Kilitler beklenirken karşı taraf kümesi değişmiş olabilir: eksik kalanlar da kilitlenir.
-    late_users = {
-        i
-        for a in appointments
-        for i in (a.mentee_user_id, a.slot.mentor_user_id)
-        if i not in locked_users
-    }
-    _lock_users(db, *late_users)
+    for _ in range(MAX_LOCK_ATTEMPTS):
+        savepoint = db.begin_nested()
+        slots = db.scalars(
+            select(MentorAvailabilitySlot)
+            .where(MentorAvailabilitySlot.mentor_user_id == user.id)
+            .order_by(MentorAvailabilitySlot.id)
+            .with_for_update()
+        ).all()
+        _lock_users(db, *known)
+        appointments = db.scalars(
+            select(Appointment)
+            .join(Appointment.slot)
+            .where(*active_filter)
+            .order_by(Appointment.id)
+            .with_for_update(of=Appointment)
+            .execution_options(populate_existing=True)
+        ).all()
+        missing = _parties(appointments) - known
+        if not missing:
+            savepoint.commit()  # kilitler işlemin sonuna kadar tutulur
+            return list(slots), list(appointments)
+        savepoint.rollback()
+        known |= missing
+
+    raise HTTPException(
+        status.HTTP_409_CONFLICT,
+        "Hesap şu anda kapatılamadı, yoğun randevu işlemi var. Lütfen tekrar deneyin.",
+    )
+
+
+def close_account(db: Session, user: User) -> None:
+    """Tek işlemde: aktif randevuları kapatır, uygunluk aralıklarını pasifleştirir,
+    mentör profilini ve doğrulama token'larını siler, hesabı anonimleştirir."""
+    now = datetime.now(timezone.utc)
+
+    slots, appointments = _lock_for_close(db, user)
 
     for appointment in appointments:
         # Başlamış onaylı randevu gerçekleşmiş olabilir; geçmiş kaydı değiştirilmez.

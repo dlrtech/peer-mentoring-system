@@ -217,3 +217,76 @@ def test_both_parties_closing_accounts_at_the_same_time_never_deadlock(world, at
     assert results == ["ok", "ok"], results
     assert world.active_count(a) == 0
     assert world.active_count(b) == 0
+
+
+@pytest.mark.parametrize("action", ["approve", "reject"])
+def test_request_committed_after_party_read_does_not_deadlock_with_mentor_response(
+    world, monkeypatch, action
+):
+    """Tuğba'nın #51 incelemesi: kapatma karşı tarafları okuduktan sonra, kullanıcı kilitlerini
+    almadan önce yeni bir talep commit edilir; ardından aynı randevuda mentör yanıtı başlar.
+
+    Kapatma o ana kadar randevuyu bilmediği için mentörün satırı kümesinde yoktur. Mentörün kimliği
+    kapatılan öğrencinin kimliğinden küçüktür. Sonradan sırasız kilitlemek burada deadlock üretirdi;
+    kümenin genişleyip baştan, kimlik sırasıyla denenmesi gerekir."""
+    import app.services.account as account_module
+
+    mentor = world.user("Mentor", mentor=True)  # kimliği öğrencininkinden küçük
+    mentee = world.user("Ogrenci")
+    assert mentor < mentee
+    slot_id = world.slot(mentor, 0)
+
+    real_lock_users = account_module._lock_users
+    calls = {"n": 0}
+    outcome = {}
+    threads = []
+
+    def responder(appointment_id):
+        session = SessionLocal()
+        try:
+            transition(session, session.get(User, mentor), appointment_id, action)
+            outcome["result"] = "ok"
+        except HTTPException as exc:
+            session.rollback()
+            outcome["result"] = exc.status_code
+        except Exception as exc:  # deadlock vb. beklenmeyen hatalar testi düşürsün
+            session.rollback()
+            outcome["result"] = repr(exc)
+        finally:
+            session.close()
+
+    def hooked(db, *user_ids):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            # party_rows okundu (randevu yok); kullanıcı kilitleri henüz alınmadı: talep commit olur.
+            other = SessionLocal()
+            try:
+                created = create_appointment(
+                    other,
+                    other.get(User, mentee),
+                    AppointmentCreate(slot_id=slot_id, course_id=world.course.id),
+                )
+            finally:
+                other.close()
+            real_lock_users(db, *user_ids)  # kapatma öğrencinin satırını alır
+            thread = threading.Thread(target=responder, args=(created.id,))
+            thread.start()  # mentör yanıtı slotu ve mentörü alır, öğrenci satırını bekler
+            threads.append(thread)
+            time.sleep(LOCK_SECONDS)
+            return
+        real_lock_users(db, *user_ids)
+
+    monkeypatch.setattr(account_module, "_lock_users", hooked)
+
+    closer = SessionLocal()
+    try:
+        close_account(closer, closer.get(User, mentee))  # deadlock olursa burada patlar
+    finally:
+        closer.close()
+    for thread in threads:
+        thread.join(timeout=30)
+
+    assert calls["n"] >= 2  # küme genişledi, kilitler baştan alındı
+    assert outcome["result"] in ("ok", 409), outcome["result"]
+    assert world.active_count(mentor) == 0
+    assert world.active_count(mentee) == 0
