@@ -341,9 +341,13 @@ Aynı mentörün aktif slotları çakışamaz: PostgreSQL'de `tstzrange(starts_a
 `appointment_id` (FK, RESTRICT), `sender_user_id` (FK users, RESTRICT), `body` (Text,
 boş olamaz: `length(trim(body)) > 0`), `created_at`, `read_at`.
 
+Mesajlaşma servisi ve API uçları henüz uygulanmamıştır; `develop`'ta yalnızca veri modeli vardır
+(README'de "sonraki adım"). Aşağıdaki kurallar **planlanan/kararlaştırılan** kurallardır, mevcut
+uygulama davranışı değildir:
+
 - Mesaj yalnızca `pending` ve `approved` randevuda yazılabilir; `rejected`, `cancelled` ve
-  `completed` durumunda salt okunurdur.
-- Taraf ve engelleme kontrolü her istekte yapılır.
+  `completed` durumunda salt okunur olacaktır.
+- Taraf ve engelleme kontrolü her mesaj isteğinde yapılacaktır.
 
 ### notifications
 
@@ -361,8 +365,9 @@ bulunur (`ix_notifications_recipient_created`, kısmi `ix_notifications_unread`)
 
 `blocker_user_id` ve `blocked_user_id` (ikisi de users, CASCADE). Çift benzersizdir
 (`uq_user_blocks_pair`) ve kimse kendini engelleyemez (CHECK). Engel, randevu talebinde ve
-onayında kilitlerden sonra, mesajlaşmada her istekte kontrol edilir. Mevcut randevular
-engelleme ile otomatik iptal edilmez.
+onayında kilitlerden sonra kontrol edilir; mesajlaşmada her istekte kontrol edilmesi planlanan
+kuraldır (mesajlaşma uçları henüz yok, bkz. Bölüm 16). Mevcut randevular engelleme ile otomatik
+iptal edilmez.
 
 ### complaints
 
@@ -387,6 +392,11 @@ tarafın geçmişi korunmalıdır. Tek işlemde şunlar yapılır:
 1. Kilitler randevu geçişleriyle aynı sırayla alınır: mentörün slotları, kullanıcı ve aktif
    randevulardaki karşı tarafların satırları (hepsi kimlik sırasıyla), sonra aktif randevular.
    Karşı tarafların satırı da kilitlenir, çünkü bildirim eklemek o satırda paylaşımlı kilit ister.
+   Karşı tarafların kümesi kilitler alınmadan önce kesin bilinemez (bu sırada yeni bir randevu
+   commit edilebilir). Kilitler bu yüzden bir SAVEPOINT içinde alınır; kümede eksik kullanıcı
+   çıkarsa SAVEPOINT geri alınır (kilitler bırakılır) ve genişleyen kümeyle baştan, yine kimlik
+   sırasıyla denenir (en fazla 5 deneme, aşılırsa 409). Sonradan çıkan karşı tarafı randevu
+   satırından sonra kilitlemek ortak sırayı bozacağı için bu yol kullanılmaz.
 2. Aktif randevular kapatılır (başlamış onaylı randevu gerçekleşmiş sayılır ve değiştirilmez);
    karşı tarafa bildirim gider.
 3. Slotlar pasifleştirilir, mentör profili ve verdiği dersler ile doğrulama token'ları silinir.
