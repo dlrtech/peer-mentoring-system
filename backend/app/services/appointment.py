@@ -369,8 +369,9 @@ def parse_statuses(raw: str | None) -> list[str]:
     return statuses
 
 
-def parse_starts_from(value: datetime | None) -> datetime | None:
-    """`starts_from` saat dilimli olmalıdır (17. bölümdeki tarih kuralıyla aynı)."""
+def parse_instant(value: datetime | None) -> datetime | None:
+    """Liste filtrelerindeki tarihler (`starts_from`, `ends_after`) saat dilimli olmalıdır
+    (17. bölümdeki tarih kuralıyla aynı)."""
     if value is None:
         return None
     if value.tzinfo is None:
@@ -381,6 +382,17 @@ def parse_starts_from(value: datetime | None) -> datetime | None:
     return as_utc(value)
 
 
+def _time_filters(starts_from: datetime | None, ends_after: datetime | None) -> list:
+    """Ana sayfa özeti gibi ekranlar için (#50): `starts_from` başlamamış randevuları,
+    `ends_after` henüz bitmemiş (devam eden dahil) randevuları seçer."""
+    conditions = []
+    if starts_from is not None:
+        conditions.append(MentorAvailabilitySlot.starts_at >= starts_from)
+    if ends_after is not None:
+        conditions.append(MentorAvailabilitySlot.ends_at > ends_after)
+    return conditions
+
+
 def list_appointments(
     db: Session,
     user: User,
@@ -389,6 +401,7 @@ def list_appointments(
     limit: int,
     offset: int,
     starts_from: datetime | None = None,
+    ends_after: datetime | None = None,
 ) -> AppointmentListResponse:
     statement = select(Appointment).join(Appointment.slot)
 
@@ -406,9 +419,7 @@ def list_appointments(
 
     if statuses:
         statement = statement.where(Appointment.status.in_(statuses))
-    if starts_from is not None:
-        # Ana sayfa özeti gibi ekranlar yalnız gelecekteki randevuları ister (#50).
-        statement = statement.where(MentorAvailabilitySlot.starts_at >= starts_from)
+    statement = statement.where(*_time_filters(starts_from, ends_after))
 
     statement = (
         _with_relations(statement)
