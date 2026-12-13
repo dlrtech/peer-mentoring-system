@@ -18,7 +18,7 @@ const appointment = (overrides = {}) => ({
   status: 'completed',
   my_role: 'mentee',
   my_rating: null,
-  can_review: true,
+  allowed_actions: ['review'],
   mentor: { id: 102, full_name: 'Zeynep Arslan' },
   ...overrides,
 })
@@ -43,7 +43,7 @@ describe('ne gösterilir', () => {
   })
 
   it('puanlanmış randevuda verilen puan, düğme yok', () => {
-    renderSection(appointment({ my_rating: 4, can_review: false }))
+    renderSection(appointment({ my_rating: 4, allowed_actions: [] }))
     expect(screen.getByText('Değerlendirdin:').parentElement).toHaveTextContent(
       /^Değerlendirdin:\s*5 üzerinden\s*4, Faydalı$/,
     )
@@ -51,22 +51,22 @@ describe('ne gösterilir', () => {
   })
 
   it('iptal edilmiş randevuda kısa açıklama', () => {
-    renderSection(appointment({ status: 'cancelled', can_review: false }))
+    renderSection(appointment({ status: 'cancelled', allowed_actions: [] }))
     expect(screen.getByText('İptal edilen randevu değerlendirilemez.')).toBeInTheDocument()
   })
 
   it.each(['pending', 'approved', 'rejected'])('%s randevuda hiçbir şey çizilmez', (status) => {
     const { container } = render(
       <ReviewSection
-        appointment={appointment({ status, can_review: false })}
+        appointment={appointment({ status, allowed_actions: [] })}
         onReviewed={vi.fn()}
       />,
     )
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('can_review: true ise onaylı randevuda da düğme çıkar (mentör hesabı kapalı)', () => {
-    renderSection(appointment({ status: 'approved', can_review: true }))
+  it('"review" varsa onaylı randevuda da düğme çıkar (mentör hesabı kapalı)', () => {
+    renderSection(appointment({ status: 'approved', allowed_actions: ['review'] }))
     expect(screen.getByRole('button', { name: 'Değerlendir' })).toBeInTheDocument()
   })
 })

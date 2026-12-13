@@ -161,21 +161,22 @@ const isBooked = (slot) =>
 
 // Öğrenci gözünden izin verilen işlemler (backend'deki _rejection kurallarının öğrenci kısmı).
 // "message", mesaj uç noktaları gelene kadar backend'de de dönmüyor (§18).
+// "review" kuralı backend'de randevu motorundadır (Yusuf; Hilal'in ucu da aynı fonksiyonu çağırır):
+// tamamlanmış ve puanlanmamış, ya da mentörün hesabı kapalıyken bitmiş onaylı randevu.
+// Örnek veride kapalı mentör olmadığı için ilk kural yeter.
+const mockCanReview = (appointment) =>
+  appointment.status === 'completed' && appointment.my_rating == null
+
 function mockAllowedActions(appointment) {
+  if (mockCanReview(appointment)) return ['review']
   if (!ACTIVE.includes(appointment.status)) return []
   const canCancel = appointment.status === 'pending' || !hasStarted(appointment.slot)
   return canCancel ? ['cancel'] : []
 }
 
-// can_review backend'de hesaplanır (Hilal): tamamlanmış ve puanlanmamış, ya da mentörün hesabı
-// kapalıyken bitmiş onaylı randevu. Örnek veride kapalı mentör olmadığı için ilk kural yeter.
-const mockCanReview = (appointment) =>
-  appointment.status === 'completed' && appointment.my_rating == null
-
 const withActions = (appointment) => ({
   ...structuredClone(appointment),
   allowed_actions: mockAllowedActions(appointment),
-  can_review: mockCanReview(appointment),
 })
 
 // Talep kuralları sırayla denenir; ilk sağlanmayan kuralın hatası döner (backend ile aynı sıra).

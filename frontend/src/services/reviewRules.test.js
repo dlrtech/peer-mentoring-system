@@ -57,14 +57,18 @@ describe('değerlendirilebilir mi', () => {
   const appointment = (overrides) => ({ my_role: 'mentee', my_rating: null, ...overrides })
 
   it.each([
-    ['can_review: true', { status: 'completed', can_review: true }, true],
-    ['can_review: false', { status: 'completed', can_review: false }, false],
-    // Kural backend'de: alan gelmezse tamamlanmış randevuda da düğme yok.
-    ['can_review gelmedi', { status: 'completed' }, false],
+    ['"review" var', { status: 'completed', allowed_actions: ['review'] }, true],
+    ['"review" yok', { status: 'completed', allowed_actions: [] }, false],
+    // Kural backend'de: liste gelmezse tamamlanmış randevuda da düğme yok.
+    ['allowed_actions gelmedi', { status: 'completed' }, false],
     // Mentör hesabını kapatınca bitmiş onaylı randevu: yalnızca backend bilir.
-    ['onaylı, can_review: true', { status: 'approved', can_review: true }, true],
-    ['puanlanmış (can_review yanlışlıkla true)', { can_review: true, my_rating: 4 }, false],
-    ['mentör gözünden', { status: 'completed', can_review: true, my_role: 'mentor' }, false],
+    ['onaylı, "review" var', { status: 'approved', allowed_actions: ['review'] }, true],
+    ['puanlanmış ("review" yanlışlıkla var)', { allowed_actions: ['review'], my_rating: 4 }, false],
+    [
+      'mentör gözünden',
+      { status: 'completed', allowed_actions: ['review'], my_role: 'mentor' },
+      false,
+    ],
   ])('%s', (_, overrides, expected) => {
     expect(canReview(appointment(overrides))).toBe(expected)
   })

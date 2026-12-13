@@ -291,11 +291,15 @@ describe('örnek veri modu', () => {
   })
 
   it('değerlendirme: tamamlanmış randevuyu bir kez puanlar, listede my_rating görünür', async () => {
+    const before = await run(mock.listAppointments({ statuses: ['completed'] }))
+    expect(before.value.items.find((item) => item.id === 97).allowed_actions).toEqual(['review'])
+
     const { value } = await run(mock.createReview(97, { rating: 5, comment: ' ' }))
     expect(value).toMatchObject({ appointment_id: 97, rating: 5, comment: null })
 
     const list = await run(mock.listAppointments({ statuses: ['completed'] }))
-    expect(list.value.items.find((item) => item.id === 97).my_rating).toBe(5)
+    const rated = list.value.items.find((item) => item.id === 97)
+    expect(rated).toMatchObject({ my_rating: 5, allowed_actions: [] })
 
     const again = await run(mock.createReview(97, { rating: 4 }))
     expect(again.error).toMatchObject({ status: 409 })
