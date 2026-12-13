@@ -310,11 +310,13 @@ def _profile_update_in_flight_while_account_closes(world, update, password=None)
 
     outcome = {}
     finished = threading.Event()
+    user_read = threading.Event()
 
     def updater():
         session = SessionLocal()
         try:
             user = session.get(User, mentee)  # kapatmadan önceki hali (deleted_at boş)
+            user_read.set()
             update(session, user)
             outcome["result"] = "ok"
         except HTTPException as exc:
@@ -326,6 +328,9 @@ def _profile_update_in_flight_while_account_closes(world, update, password=None)
 
     thread = threading.Thread(target=updater)
     thread.start()
+    # Eski (aktif) kullanıcı nesnesi bellekteyken kapatma commit etmeli; thread okumadan
+    # kapatmanın bitmesi testi anlamsız kılardı (Tuğba'nın #51 incelemesi).
+    assert user_read.wait(timeout=10)
     time.sleep(LOCK_SECONDS)
     assert not finished.is_set()  # güncelleme, kapatmanın tuttuğu kullanıcı kilidini bekliyor
 
@@ -369,3 +374,40 @@ def test_password_change_in_flight_while_account_closes_is_rejected(world):
     )
     assert not verify_password("YeniParola456!", closed_hash)
     assert not verify_password("EskiParola123!", closed_hash)
+
+
+def test_concurrent_password_changes_with_same_old_password_only_one_succeeds(world):
+    """Tuğba'nın #51 incelemesi: iki istek aynı eski parola özetini kilitten önce okur. Kilit
+    parola doğrulamasından önce alındığı için ikincisi birincinin yazdığı güncel özetle
+    doğrulanır ve 400 alır; eski parolayla ikinci bir değişiklik geçemez."""
+    user_id = world.user("Ogrenci")
+    setup = SessionLocal()
+    setup.get(User, user_id).password_hash = hash_password("EskiParola123!")
+    setup.commit()
+    setup.close()
+
+    both_read = threading.Barrier(2)
+
+    def change(new_password):
+        def action(session):
+            user = session.get(User, user_id)  # ikisi de eski özeti okur
+            both_read.wait(timeout=10)
+            change_password(
+                ChangePasswordRequest(current_password="EskiParola123!", new_password=new_password),
+                user,
+                session,
+            )
+
+        return action
+
+    results = run_concurrently(change("YeniParolaBir1!"), change("YeniParolaIki2!"))
+
+    assert sorted(results, key=str) == [400, "ok"], results
+    check = SessionLocal()
+    try:
+        stored = check.get(User, user_id).password_hash
+    finally:
+        check.close()
+    winner = "YeniParolaBir1!" if results[0] == "ok" else "YeniParolaIki2!"
+    assert verify_password(winner, stored)
+    assert not verify_password("EskiParola123!", stored)

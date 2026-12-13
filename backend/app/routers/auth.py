@@ -179,8 +179,10 @@ def change_password(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    _require_password(user, payload.current_password)
+    # Kilit parola doğrulamasından önce alınır: aynı eski parolayla gelen iki eşzamanlı
+    # değişiklikten ikincisi, birincinin yazdığı güncel özetle doğrulanır ve 400 alır.
     lock_active_user(db, user)
+    _require_password(user, payload.current_password)
 
     if payload.new_password == payload.current_password:
         raise HTTPException(
