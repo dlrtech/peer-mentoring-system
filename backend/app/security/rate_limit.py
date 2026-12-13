@@ -59,8 +59,16 @@ class RateLimiter:
 LOGIN_PER_IP = RateLimiter(max_calls=100, window_seconds=15 * 60)
 LOGIN_PER_ACCOUNT = RateLimiter(max_calls=5, window_seconds=15 * 60)
 REGISTER_PER_IP = RateLimiter(max_calls=20, window_seconds=60 * 60)
+# Oturum açıkken parola soran uçlar (parola değiştirme, hesap kapatma): ele geçirilmiş
+# bir oturumdan parola tahmin edilmesini sınırlar.
+PASSWORD_CHECK_PER_USER = RateLimiter(max_calls=5, window_seconds=15 * 60)
 
-ALL_LIMITERS = (LOGIN_PER_IP, LOGIN_PER_ACCOUNT, REGISTER_PER_IP)
+ALL_LIMITERS = (
+    LOGIN_PER_IP,
+    LOGIN_PER_ACCOUNT,
+    REGISTER_PER_IP,
+    PASSWORD_CHECK_PER_USER,
+)
 
 
 def client_ip(request: Request) -> str:

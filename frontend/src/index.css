@@ -1092,6 +1092,23 @@ a.btn-primary:hover {
   margin-top: var(--space-3);
 }
 
+.user-menu-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: var(--space-3) calc(-1 * var(--space-2)) 0;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.user-menu-link:hover,
+.user-menu-link.active {
+  background: var(--color-bg);
+}
+
 .navbar-toggle {
   display: none;
   place-items: center;

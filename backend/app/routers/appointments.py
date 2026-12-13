@@ -20,6 +20,7 @@ from app.services.appointment import (
     get_appointment,
     list_appointments,
     list_available_slots,
+    parse_starts_from,
     parse_statuses,
     transition,
     validate_time_range,
@@ -68,11 +69,14 @@ def get_my_appointments(
     status_filter: str | None = Query(default=None, alias="status"),
     limit: int = Query(default=20, ge=1, le=50),
     offset: int = Query(default=0, ge=0),
+    starts_from: datetime | None = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_verified_user),
 ):
     statuses = parse_statuses(status_filter)
-    return list_appointments(db, current_user, role, statuses, limit, offset)
+    return list_appointments(
+        db, current_user, role, statuses, limit, offset, parse_starts_from(starts_from)
+    )
 
 
 @router.get(
