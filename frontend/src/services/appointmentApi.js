@@ -5,7 +5,7 @@
 // Örnek veriler sözleşmedeki alan adlarını ve #35'teki Türkçe hata metinlerini kullanır.
 
 import { api, ApiError } from './api.js'
-import { COMMENT_MAX_LENGTH, canReview, toReviewBody } from './reviewRules.js'
+import { COMMENT_MAX_LENGTH, toReviewBody } from './reviewRules.js'
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
 
@@ -167,9 +167,15 @@ function mockAllowedActions(appointment) {
   return canCancel ? ['cancel'] : []
 }
 
+// can_review backend'de hesaplanır (Hilal): tamamlanmış ve puanlanmamış, ya da mentörün hesabı
+// kapalıyken bitmiş onaylı randevu. Örnek veride kapalı mentör olmadığı için ilk kural yeter.
+const mockCanReview = (appointment) =>
+  appointment.status === 'completed' && appointment.my_rating == null
+
 const withActions = (appointment) => ({
   ...structuredClone(appointment),
   allowed_actions: mockAllowedActions(appointment),
+  can_review: mockCanReview(appointment),
 })
 
 // Talep kuralları sırayla denenir; ilk sağlanmayan kuralın hatası döner (backend ile aynı sıra).
@@ -263,7 +269,7 @@ function mockReviewProblem(appointment, { rating, comment }) {
       'Bu randevu için zaten değerlendirme yaptın.',
     ],
     [
-      appointment && !canReview(appointment),
+      appointment && !mockCanReview(appointment),
       409,
       'Bu randevu değerlendirme için uygun durumda değil.',
     ],

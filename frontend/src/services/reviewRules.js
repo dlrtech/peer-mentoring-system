@@ -40,13 +40,12 @@ export function passesMinRating(mentor, minRating) {
 export const hasRating = (mentor) =>
   typeof mentor?.average_rating === 'number' && (mentor.review_count ?? 0) > 0
 
-// "Değerlendir" düğmesi gösterilsin mi? Backend can_review döndürürse o esas alınır (mentör
-// hesabını kapatınca bitmiş onaylı randevu da puanlanabilir; bunu yalnızca backend bilir).
-// Dönmezse sözleşmedeki temel kural: tamamlanmış ve henüz puanlanmamış.
+// "Değerlendir" düğmesi gösterilsin mi? Kural backend'dedir: GET /appointments her randevuda
+// can_review döndürür (Hilal). Mentör hesabını kapatınca bitmiş onaylı randevu da puanlanabilir;
+// bunu yalnızca backend bilir. Alan gelmezse düğme gösterilmez.
 export function canReview(appointment) {
   if (appointment?.my_role && appointment.my_role !== 'mentee') return false
-  if (typeof appointment?.can_review === 'boolean') return appointment.can_review
-  return appointment?.status === 'completed' && appointment.my_rating == null
+  return appointment?.can_review === true && appointment.my_rating == null
 }
 
 // Boş veya yalnızca boşluk olan yorum gönderilmez: API boş metni 422 ile reddeder.

@@ -95,6 +95,14 @@ describe('gerçek API modu', () => {
       options,
     )
   })
+
+  it('searchMentors puan filtresini min_rating olarak ekler, sinyali ayrı iletir', async () => {
+    const signal = new AbortController().signal
+    await mentorApi.searchMentors('Matematik', { signal, minRating: 3.5 })
+    expect(api.get).toHaveBeenCalledWith('/mentors/search?course_name=Matematik&min_rating=3.5', {
+      signal,
+    })
+  })
 })
 
 describe('örnek veri modu', () => {
@@ -172,6 +180,14 @@ describe('örnek veri modu', () => {
   ])('arama: %s', async (_, query, names) => {
     const { value } = await call(mentorApi.searchMentors(query))
     expect(value.map((mentor) => mentor.full_name)).toEqual(names)
+  })
+
+  it('puan filtresi: ham ortalamaya uygulanır, puansız mentör çıkmaz', async () => {
+    const at = async (minRating) =>
+      (await call(mentorApi.searchMentors('a', { minRating }))).value.map((m) => m.full_name)
+    expect(await at(null)).toEqual(['Zeynep Arslan', 'Can Demir', 'Elif Kaya'])
+    expect(await at(4)).toEqual(['Zeynep Arslan', 'Can Demir'])
+    expect(await at(4.5)).toEqual(['Can Demir']) // Zeynep 4,46: ekranda 4,5 ama eşiğin altında
   })
 
   it('kendi profili aynı dersi verse de aramada çıkmaz', async () => {

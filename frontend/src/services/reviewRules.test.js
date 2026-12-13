@@ -57,14 +57,14 @@ describe('değerlendirilebilir mi', () => {
   const appointment = (overrides) => ({ my_role: 'mentee', my_rating: null, ...overrides })
 
   it.each([
-    ['tamamlanmış, puanlanmamış', { status: 'completed' }, true],
-    ['tamamlanmış, puanlanmış', { status: 'completed', my_rating: 4 }, false],
-    ['onaylı', { status: 'approved' }, false],
-    ['iptal edilmiş', { status: 'cancelled' }, false],
-    ['mentör gözünden', { status: 'completed', my_role: 'mentor' }, false],
+    ['can_review: true', { status: 'completed', can_review: true }, true],
+    ['can_review: false', { status: 'completed', can_review: false }, false],
+    // Kural backend'de: alan gelmezse tamamlanmış randevuda da düğme yok.
+    ['can_review gelmedi', { status: 'completed' }, false],
     // Mentör hesabını kapatınca bitmiş onaylı randevu: yalnızca backend bilir.
-    ['backend can_review: true', { status: 'approved', can_review: true }, true],
-    ['backend can_review: false', { status: 'completed', can_review: false }, false],
+    ['onaylı, can_review: true', { status: 'approved', can_review: true }, true],
+    ['puanlanmış (can_review yanlışlıkla true)', { can_review: true, my_rating: 4 }, false],
+    ['mentör gözünden', { status: 'completed', can_review: true, my_role: 'mentor' }, false],
   ])('%s', (_, overrides, expected) => {
     expect(canReview(appointment(overrides))).toBe(expected)
   })

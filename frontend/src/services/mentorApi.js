@@ -6,6 +6,7 @@
 // Örnek veriler docs/api-contract.md'deki JSON örnekleriyle aynı alan adlarını kullanır.
 
 import { api, ApiError } from './api.js'
+import { passesMinRating } from './reviewRules.js'
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
 
@@ -26,8 +27,14 @@ const realApi = {
       letterGrade ? { course_id: courseId, letter_grade: letterGrade } : { course_id: courseId },
     ),
   removeCourse: (courseId) => api.delete(`/mentors/courses/${courseId}`),
-  searchMentors: (courseName, options) =>
-    api.get(`/mentors/search?course_name=${encodeURIComponent(courseName)}`, options),
+  // min_rating (Faz 5): yalnızca filtre seçiliyse gönderilir; süzme backend'de yapılır.
+  searchMentors: (courseName, { minRating = null, ...options } = {}) => {
+    const rating = minRating === null ? '' : `&min_rating=${encodeURIComponent(minRating)}`
+    return api.get(
+      `/mentors/search?course_name=${encodeURIComponent(courseName)}${rating}`,
+      options,
+    )
+  },
 }
 
 // --- Örnek veri (yalnızca VITE_USE_MOCK=true iken) ---
@@ -158,13 +165,15 @@ const mockApi = {
     mockMyProfile.courses.splice(index, 1)
     return null // 204 No Content
   },
-  async searchMentors(courseName) {
+  async searchMentors(courseName, { minRating = null } = {}) {
     await delay()
     const query = courseName.trim().toLocaleLowerCase('tr')
     // Kendi profili sözleşme gereği aramada çıkmaz; bu yüzden mockMyProfile eklenmez.
     return copy(
-      mockOtherMentors.filter((mentor) =>
-        mentor.courses.some((course) => course.name.toLocaleLowerCase('tr').includes(query)),
+      mockOtherMentors.filter(
+        (mentor) =>
+          mentor.courses.some((course) => course.name.toLocaleLowerCase('tr').includes(query)) &&
+          passesMinRating(mentor, minRating),
       ),
     )
   },
@@ -199,5 +208,7 @@ export const addCourse = (courseId, letterGrade) => source.addCourse(courseId, l
 // DELETE /mentors/courses/{course_id} — 204, gövde yok. Profilde yoksa ApiError(404).
 export const removeCourse = (courseId) => source.removeCourse(courseId)
 
-// GET /mentors/search?course_name=... — sonuç yoksa []
+// GET /mentors/search?course_name=...&min_rating=... — sonuç yoksa []
+// options: { signal?, minRating? } — minRating null ise filtre gönderilmez. Filtre seçiliyken
+// puansız mentörler dönmez; eşik ham ortalamaya uygulanır (Hilal ve Yusuf, Faz 5).
 export const searchMentors = (courseName, options) => source.searchMentors(courseName, options)

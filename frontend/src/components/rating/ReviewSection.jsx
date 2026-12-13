@@ -2,7 +2,7 @@
 //   puanlanmış → "Değerlendirdin: ★★★★☆ 4, Faydalı"
 //   puanlanabilir → "Değerlendir" düğmesi; tıklanınca form kartın içinde açılır
 //   iptal edilmiş → neden puanlanamadığını söyleyen kısa not
-// Puanlanabilirlik kuralı reviewRules.canReview'dadır (backend can_review döndürürse o esas).
+// Puanlanabilirlik backend'in can_review alanından gelir (reviewRules.canReview).
 
 import { useEffect, useRef, useState } from 'react'
 import { RATING_LABELS, canReview } from '../../services/reviewRules.js'
