@@ -193,3 +193,27 @@ def test_concurrent_close_and_mentor_response_never_deadlock(world, attempt, act
     assert results[1] in ("ok", 404, 409), results[1]
     assert world.active_count(mentor) == 0
     assert world.active_count(mentee) == 0
+
+
+@pytest.mark.parametrize("attempt", range(REPEATS))
+def test_both_parties_closing_accounts_at_the_same_time_never_deadlock(world, attempt):
+    """Tuğba'nın #51 incelemesinden kalan risk: iki taraf aynı anda hesabını kapatır.
+
+    Her kapatma karşı tarafa bildirim yazar; bildirim karşı tarafın kullanıcı satırında paylaşımlı
+    kilit ister. Kullanıcı satırları kimlik sırasıyla kilitlendiği için ikisi de hatasız bitmeli.
+    İki yönde de randevu vardır (A mentör B öğrenci, B mentör A öğrenci)."""
+    a = world.user("A", mentor=True)
+    b = world.user("B", mentor=True)
+    world.pending(world.slot(a, 0), b)
+    world.pending(world.slot(b, 300), a)
+
+    def close(user_id):
+        def action(session):
+            close_account(session, session.get(User, user_id))
+        return action
+
+    results = run_concurrently(close(a), close(b))
+
+    assert results == ["ok", "ok"], results
+    assert world.active_count(a) == 0
+    assert world.active_count(b) == 0
