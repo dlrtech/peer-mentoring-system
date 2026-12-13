@@ -48,9 +48,20 @@ function toRequestBody({ slotId, courseId, requestNote }) {
   return { slot_id: slotId, course_id: courseId, ...(note ? { request_note: note } : {}) }
 }
 
-function listQuery({ role = 'all', statuses = [], limit = 20, offset = 0 } = {}) {
+// startsFrom / endsAfter: saat dilimli ISO tarih (toISOString → "Z"). URLSearchParams değeri
+// kodlar; "+03:00" gönderilse bile "+" boşluğa dönmez (§18).
+function listQuery({
+  role = 'all',
+  statuses = [],
+  limit = 20,
+  offset = 0,
+  startsFrom = null,
+  endsAfter = null,
+} = {}) {
   const params = new URLSearchParams({ role, limit: String(limit), offset: String(offset) })
   if (statuses.length > 0) params.set('status', statuses.join(','))
+  if (startsFrom) params.set('starts_from', startsFrom)
+  if (endsAfter) params.set('ends_after', endsAfter)
   return params.toString()
 }
 
@@ -224,9 +235,11 @@ const mockApi = {
   },
   async listAppointments(filters = {}) {
     await delay()
-    const { statuses = [], limit = 20, offset = 0 } = filters
+    const { statuses = [], limit = 20, offset = 0, startsFrom = null, endsAfter = null } = filters
     const items = mockAppointments
       .filter((item) => statuses.length === 0 || statuses.includes(item.status))
+      .filter((item) => !startsFrom || Date.parse(item.slot.starts_at) >= Date.parse(startsFrom))
+      .filter((item) => !endsAfter || Date.parse(item.slot.ends_at) > Date.parse(endsAfter))
       .sort((a, b) => Date.parse(a.slot.starts_at) - Date.parse(b.slot.starts_at) || a.id - b.id)
     return {
       items: items.slice(offset, offset + limit).map(withActions),

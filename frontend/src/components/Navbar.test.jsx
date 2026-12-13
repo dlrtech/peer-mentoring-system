@@ -95,6 +95,18 @@ describe('Navbar', () => {
     expect(accountButton()).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it("kullanıcı menüsünde Çıkış yap'ın üstünde Hesabım vardır; tıklanınca menü kapanır", async () => {
+    renderNavbar()
+    await userEvent.click(accountButton())
+    const link = screen.getByRole('link', { name: 'Hesabım' })
+    expect(link).toHaveAttribute('href', '/hesabim')
+    const logout = screen.getByRole('button', { name: 'Çıkış yap' })
+    expect(link.compareDocumentPosition(logout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    await userEvent.click(link)
+    expect(accountButton()).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('Çıkış yap oturumu kapatır', async () => {
     const { logout } = renderNavbar()
     await userEvent.click(accountButton())

@@ -326,6 +326,64 @@ def test_list_invalid_status_returns_422(client, world):
     assert client.get("/appointments", params={"status": "pending,beklemede"}, headers=h(world["mehmet"])).status_code == 422
 
 
+# --- Tarih filtresi (starts_from, #50 ana sayfa özeti) --------------------------
+
+
+def ids(client, user_id, **params):
+    response = client.get("/appointments", params=params, headers=h(user_id))
+    assert response.status_code == 200
+    return [item["id"] for item in response.json()["items"]]
+
+
+def test_starts_from_hides_appointments_that_started_earlier(client, session_factory, world):
+    past_slot = add_slot(session_factory, world["ayse"], NOW - timedelta(days=1))
+    past = add_appointment(session_factory, past_slot, world["mehmet"], world["mat"], "approved")
+    a = request(client, world["mehmet"], world["ayse_10"], world["mat"]).json()["id"]
+    b = request(client, world["mehmet"], world["ayse_11"], world["mat"]).json()["id"]
+
+    assert ids(client, world["mehmet"]) == [past, a, b]
+    assert ids(client, world["mehmet"], starts_from=NOW.isoformat()) == [a, b]
+    # Sınır dahil: tam başlangıç anı listelenir.
+    assert ids(client, world["mehmet"], starts_from=TOMORROW_10.isoformat()) == [a, b]
+    assert ids(client, world["mehmet"], starts_from=(TOMORROW_10 + timedelta(seconds=1)).isoformat()) == [b]
+
+
+def test_starts_from_accepts_other_timezones(client, world):
+    a = request(client, world["mehmet"], world["ayse_10"], world["mat"]).json()["id"]
+    istanbul = timezone(timedelta(hours=3))
+
+    # Aynı an, +03:00 ile yazılmış: 10:00Z == 13:00+03:00.
+    assert ids(client, world["mehmet"], starts_from=TOMORROW_10.astimezone(istanbul).isoformat()) == [a]
+    assert ids(client, world["mehmet"], starts_from=(TOMORROW_10 + timedelta(minutes=1)).astimezone(istanbul).isoformat()) == []
+
+
+def test_starts_from_combines_with_role_status_and_pagination(client, session_factory, world):
+    past_slot = add_slot(session_factory, world["ayse"], NOW - timedelta(days=1))
+    add_appointment(session_factory, past_slot, world["mehmet"], world["mat"], "pending")
+    a = request(client, world["mehmet"], world["ayse_10"], world["mat"]).json()["id"]
+    b = request(client, world["mehmet"], world["ayse_11"], world["mat"]).json()["id"]
+    act(client, world["ayse"], a, "approve")
+    since = NOW.isoformat()
+
+    # Ana sayfadaki üç özetin sorguları.
+    assert ids(client, world["mehmet"], role="mentee", status="approved", starts_from=since) == [a]
+    assert ids(client, world["mehmet"], role="mentee", status="pending", starts_from=since) == [b]
+    assert ids(client, world["ayse"], role="mentor", status="pending", starts_from=since) == [b]
+
+    page = client.get("/appointments", params={"starts_from": since, "limit": 1}, headers=h(world["mehmet"])).json()
+    assert [i["id"] for i in page["items"]] == [a]
+    assert page["has_more"] is True
+
+
+@pytest.mark.parametrize("value", ["2026-12-13T10:00:00", "dun", "2026-13-40T10:00:00Z"])
+def test_starts_from_requires_valid_timezone_aware_datetime(client, world, value):
+    response = client.get("/appointments", params={"starts_from": value}, headers=h(world["mehmet"]))
+
+    assert response.status_code == 422
+    if value == "2026-12-13T10:00:00":
+        assert response.json()["detail"] == "Tarihler saat dilimi bilgisi içermelidir."
+
+
 # --- Durum geçişleri -----------------------------------------------------------
 
 

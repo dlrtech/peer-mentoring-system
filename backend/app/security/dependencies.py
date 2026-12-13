@@ -33,14 +33,15 @@ def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
     db: Session = Depends(get_db),
 ) -> User:
-    """Token yok, geçersiz veya kullanıcı DB'de yoksa 401; aksi halde giriş yapan User."""
+    """Token yok, geçersiz, kullanıcı DB'de yok veya hesap kapatılmışsa 401; aksi halde giriş yapan User."""
     if credentials is None:
         raise _unauthorized()
     user_id = decode_access_token(credentials.credentials)
     if user_id is None:
         raise _unauthorized()
     user = db.get(User, user_id)
-    if user is None:
+    # Kapatılmış hesabın süresi dolmamış token'ı da geçersizdir.
+    if user is None or user.deleted_at is not None:
         raise _unauthorized()
     return user
 

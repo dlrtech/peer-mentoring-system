@@ -58,6 +58,17 @@ const page = (items, { offset = 0, hasMore = false } = {}) => ({
   has_more: hasMore,
 })
 
+// İki istek: sıradaki randevu (ends_after, limit 1) ve bekleyen talepler (starts_from, sayfalı).
+// Yanıtlar isteğin durum filtresine göre verilir.
+function serve({ approved = [], pending = [] } = {}) {
+  listAppointments.mockImplementation((filters) =>
+    Promise.resolve(page(filters.statuses.includes('approved') ? approved : pending)),
+  )
+}
+
+const callFor = (status) =>
+  listAppointments.mock.calls.map(([filters]) => filters).filter((f) => f.statuses[0] === status)
+
 beforeEach(() => vi.clearAllMocks())
 
 describe('Ana sayfa — giriş yapmamış', () => {
@@ -82,32 +93,58 @@ describe('Ana sayfa — giriş yapmamış', () => {
 })
 
 describe('Ana sayfa — giriş yapmış', () => {
-  it('ilk adla selamlar; tek sayfa yetiyorsa randevuları tek istekte ister', async () => {
-    listAppointments.mockResolvedValue(page([]))
+  it("ilk adla selamlar; geçmiş randevuları tarih filtreleriyle backend'de eler", async () => {
+    serve()
+    const before = Date.now()
     renderHome()
     expect(screen.getByRole('heading', { level: 1, name: 'Merhaba, Mehmet' })).toBeInTheDocument()
     await screen.findByText('Onaylanmış yaklaşan bir randevun yok.')
-    expect(listAppointments).toHaveBeenCalledOnce()
-    expect(listAppointments.mock.calls[0][0]).toEqual({
+    expect(listAppointments).toHaveBeenCalledTimes(2)
+
+    const [next] = callFor('approved')
+    expect(next).toEqual({
       role: 'all',
-      statuses: ['pending', 'approved'],
+      statuses: ['approved'],
+      endsAfter: expect.any(String),
+      limit: 1,
+    })
+    const [pending] = callFor('pending')
+    expect(pending).toEqual({
+      role: 'all',
+      statuses: ['pending'],
+      startsFrom: next.endsAfter,
       limit: 50,
       offset: 0,
     })
+    // Saat dilimli ("Z") ve sayfanın açıldığı an.
+    expect(next.endsAfter).toMatch(/Z$/)
+    expect(Date.parse(next.endsAfter)).toBeGreaterThanOrEqual(before - 1000)
   })
 
-  // Mert (#50): geçmişte kalmış açık randevular 50'yi bulursa yaklaşan randevu 2. sayfada kalır.
-  it('ilk sayfa geçmiş randevularla dolsa da sonraki sayfadaki yaklaşanı bulur', async () => {
-    const past = Array.from({ length: 50 }, (_, i) =>
-      appointment({ id: i + 1, status: 'approved', startsIn: -(100 - i) * HOUR }),
-    )
-    listAppointments
-      .mockResolvedValueOnce(page(past, { hasMore: true }))
-      .mockResolvedValueOnce(page([appointment({ id: 99, status: 'approved' })], { offset: 50 }))
+  it('bekleyen talepler birden çok sayfaysa hepsini sayar', async () => {
+    const pending = (from) =>
+      Array.from({ length: 50 }, (_, i) =>
+        appointment({ id: from + i, status: 'pending', role: 'mentor' }),
+      )
+    listAppointments.mockImplementation((filters) => {
+      if (filters.statuses[0] === 'approved') return Promise.resolve(page([]))
+      return Promise.resolve(
+        filters.offset === 0
+          ? page(pending(1), { hasMore: true })
+          : page(pending(51).slice(0, 10), { offset: 50 }),
+      )
+    })
     renderHome()
-    expect(await screen.findByText('MAT101 · Matematik I')).toBeInTheDocument()
-    expect(listAppointments).toHaveBeenCalledTimes(2)
-    expect(listAppointments.mock.calls[1][0]).toMatchObject({ limit: 50, offset: 50 })
+    expect(await screen.findByRole('link', { name: '60 talep yanıtını bekliyor' })).toBeVisible()
+    expect(callFor('pending').map((f) => f.offset)).toEqual([0, 50])
+  })
+
+  it('şu an devam eden randevuyu sıradaki olarak gösterir ve işaretler', async () => {
+    serve({ approved: [appointment({ id: 1, status: 'approved', startsIn: -20 * 60 * 1000 })] })
+    renderHome()
+    const panel = screen.getByRole('region', { name: 'Sıradaki randevun' })
+    expect(await within(panel).findByText('Şu an devam ediyor')).toBeInTheDocument()
+    expect(within(panel).getByText('MAT101 · Matematik I')).toBeInTheDocument()
   })
 
   // Mert (#50): randevu uçları doğrulanmış hesap ister; doğrulanmamışta 403 metni görünmesin.
@@ -120,10 +157,11 @@ describe('Ana sayfa — giriş yapmış', () => {
   })
 
   it('sıradaki onaylı randevuyu ders ve mentör adıyla gösterir', async () => {
-    listAppointments.mockResolvedValue(page([appointment({ id: 1, status: 'approved' })]))
+    serve({ approved: [appointment({ id: 1, status: 'approved' })] })
     renderHome()
     const panel = screen.getByRole('region', { name: 'Sıradaki randevun' })
     expect(await within(panel).findByText('MAT101 · Matematik I')).toBeInTheDocument()
+    expect(within(panel).queryByText('Şu an devam ediyor')).not.toBeInTheDocument()
     expect(within(panel).getByText('Mentörün: Ayşe Yılmaz')).toBeInTheDocument()
     expect(within(panel).getByRole('link', { name: 'Randevularım' })).toHaveAttribute(
       'href',
@@ -132,9 +170,7 @@ describe('Ana sayfa — giriş yapmış', () => {
   })
 
   it('mentör olunan randevuda öğrenciyi ve mentör takvimini gösterir', async () => {
-    listAppointments.mockResolvedValue(
-      page([appointment({ id: 1, status: 'approved', role: 'mentor' })]),
-    )
+    serve({ approved: [appointment({ id: 1, status: 'approved', role: 'mentor' })] })
     renderHome()
     expect(await screen.findByText('Öğrencin: Mehmet Kaya')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Mentör takvimi' })).toHaveAttribute(
@@ -144,7 +180,7 @@ describe('Ana sayfa — giriş yapmış', () => {
   })
 
   it('randevu yoksa mentor aramaya yönlendirir', async () => {
-    listAppointments.mockResolvedValue(page([]))
+    serve()
     renderHome()
     const panel = screen.getByRole('region', { name: 'Sıradaki randevun' })
     await within(panel).findByText('Onaylanmış yaklaşan bir randevun yok.')
@@ -162,13 +198,13 @@ describe('Ana sayfa — giriş yapmış', () => {
   })
 
   it('yanıt bekleyen talepleri ve okunmamış bildirimleri link olarak gösterir', async () => {
-    listAppointments.mockResolvedValue(
-      page([
+    serve({
+      pending: [
         appointment({ id: 1, status: 'pending', role: 'mentor' }),
         appointment({ id: 2, status: 'pending', role: 'mentor' }),
         appointment({ id: 3, status: 'pending', role: 'mentee' }),
-      ]),
-    )
+      ],
+    })
     renderHome({ unread: 4 })
     expect(await screen.findByRole('link', { name: '2 talep yanıtını bekliyor' })).toHaveAttribute(
       'href',
@@ -185,7 +221,7 @@ describe('Ana sayfa — giriş yapmış', () => {
   })
 
   it('bekleyen bir şey yoksa yapılacaklar listesi çizilmez', async () => {
-    listAppointments.mockResolvedValue(page([]))
+    serve()
     renderHome()
     await screen.findByText('Onaylanmış yaklaşan bir randevun yok.')
     expect(screen.queryByRole('region', { name: 'Seni bekleyenler' })).not.toBeInTheDocument()
@@ -218,17 +254,30 @@ describe('collectPages', () => {
 })
 
 describe('summarize', () => {
-  it('başlamış randevuları atlar, ilk onaylıyı sıradaki sayar', () => {
-    const items = [
-      appointment({ id: 1, status: 'approved', startsIn: -HOUR }),
-      appointment({ id: 2, status: 'pending', role: 'mentor', startsIn: -HOUR }),
-      appointment({ id: 3, status: 'pending', role: 'mentor', startsIn: HOUR }),
-      appointment({ id: 4, status: 'approved', startsIn: 2 * HOUR }),
-      appointment({ id: 5, status: 'approved', startsIn: 3 * HOUR }),
+  it('bitmemiş ilk onaylıyı sıradaki sayar; devam edeni işaretler', () => {
+    const approved = [
+      appointment({ id: 1, status: 'approved', startsIn: -2 * HOUR }), // bitmiş (güvence)
+      appointment({ id: 2, status: 'approved', startsIn: -HOUR / 2 }), // devam ediyor
+      appointment({ id: 3, status: 'approved', startsIn: HOUR }),
     ]
-    const summary = summarize(items)
-    expect(summary.next.id).toBe(4)
-    expect(summary.toAnswer).toBe(1)
-    expect(summary.waiting).toBe(0)
+    const summary = summarize({ approved, pending: [] })
+    expect(summary.next).toMatchObject({ id: 2, ongoing: true })
+    expect(summarize({ approved: approved.slice(2), pending: [] }).next).toMatchObject({
+      id: 3,
+      ongoing: false,
+    })
+  })
+
+  it('başlamış talepleri saymaz, rolü ayırır', () => {
+    const pending = [
+      appointment({ id: 1, status: 'pending', role: 'mentor', startsIn: -HOUR }),
+      appointment({ id: 2, status: 'pending', role: 'mentor', startsIn: HOUR }),
+      appointment({ id: 3, status: 'pending', role: 'mentee', startsIn: HOUR }),
+    ]
+    expect(summarize({ approved: [], pending })).toMatchObject({
+      next: null,
+      toAnswer: 1,
+      waiting: 1,
+    })
   })
 })

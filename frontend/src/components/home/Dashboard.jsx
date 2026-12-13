@@ -1,8 +1,11 @@
 // Giriş yapmış kullanıcının ana sayfası (sorumlu: Berat).
 // Üstte sıradaki onaylı randevu, altında yapılacaklar (yanıt bekleyen talepler, okunmamış
 // bildirimler), en altta iki yol: Ders al / Ders ver.
-// İstek: GET /appointments?role=all&status=pending,approved (starts_at'e göre artan, §18),
-// has_more bitene kadar sayfa sayfa. Randevu uçları doğrulanmış hesap ister (403); doğrulanmamış
+// İstekler (§18, Yusuf #54 #55), ikisi aynı anda:
+//   sıradaki randevu → GET /appointments?status=approved&ends_after=<şimdi>&limit=1
+//                      (şu an devam eden randevu da gelir)
+//   bekleyen talepler → GET /appointments?status=pending&starts_from=<şimdi>, has_more bitene kadar
+// Randevu uçları doğrulanmış hesap ister (403); doğrulanmamış
 // hesapta istek atılmaz, randevu kartı çizilmez (yalnız doğrulama uyarısı görünür).
 // İstek başarısız olursa sayfa yine çalışır; yalnız randevu kartı hata metni gösterir.
 
@@ -18,7 +21,7 @@ import { collectPages, summarize } from './summary.js'
 import VerificationNotice from '../VerificationNotice.jsx'
 
 const PAGE_SIZE = 50 // API'nin izin verdiği en büyük sayfa (§18)
-const MAX_PAGES = 10 // en fazla 500 açık randevu
+const MAX_PAGES = 10 // en fazla 500 bekleyen talep
 
 function useAppointmentSummary(enabled) {
   const [state, setState] = useState({ status: 'loading', summary: null, error: '' })
@@ -26,18 +29,32 @@ function useAppointmentSummary(enabled) {
   useEffect(() => {
     if (!enabled) return undefined
     const controller = new AbortController()
-    const fetchPage = (page) =>
+    const options = { signal: controller.signal }
+    const now = Date.now()
+    const since = new Date(now).toISOString()
+    const nextRequest = listAppointments(
+      { role: 'all', statuses: ['approved'], endsAfter: since, limit: 1 },
+      options,
+    )
+    const fetchPendingPage = (page) =>
       listAppointments(
         {
           role: 'all',
-          statuses: ['pending', 'approved'],
+          statuses: ['pending'],
+          startsFrom: since,
           limit: PAGE_SIZE,
           offset: page * PAGE_SIZE,
         },
-        { signal: controller.signal },
+        options,
       )
-    collectPages(fetchPage, MAX_PAGES)
-      .then((items) => setState({ status: 'ready', summary: summarize(items), error: '' }))
+    Promise.all([nextRequest, collectPages(fetchPendingPage, MAX_PAGES)])
+      .then(([next, pending]) =>
+        setState({
+          status: 'ready',
+          summary: summarize({ approved: next.items, pending }, now),
+          error: '',
+        }),
+      )
       .catch((error) => {
         if (error?.name === 'AbortError') return
         setState({ status: 'error', summary: null, error: appointmentErrorMessage(error) })
@@ -68,6 +85,9 @@ function NextAppointment({ appointment }) {
         <span className="date-leaf-weekday">{weekday}</span>
       </p>
       <div className="next-appointment-body">
+        {appointment.ongoing && (
+          <p className="badge badge-count next-appointment-now">Şu an devam ediyor</p>
+        )}
         <p className="next-appointment-when">
           {formatDay(appointment.slot.starts_at)},{' '}
           {formatTimeRange(appointment.slot.starts_at, appointment.slot.ends_at)}

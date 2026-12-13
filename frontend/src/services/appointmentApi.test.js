@@ -72,6 +72,19 @@ describe('gerçek API istekleri', () => {
     )
   })
 
+  it('tarih filtrelerini starts_from / ends_after olarak, + işaretini kodlayarak gönderir', async () => {
+    const fetchMock = mockFetch(200, { items: [] })
+    await listAppointments({
+      statuses: ['pending'],
+      startsFrom: '2026-12-13T20:00:00+03:00',
+      endsAfter: '2026-12-13T17:00:00.000Z',
+    })
+    expect(sentRequest(fetchMock).url).toBe(
+      `${API_URL}/appointments?role=all&limit=20&offset=0&status=pending` +
+        '&starts_from=2026-12-13T20%3A00%3A00%2B03%3A00&ends_after=2026-12-13T17%3A00%3A00.000Z',
+    )
+  })
+
   it('iptali PATCH ile gönderir', async () => {
     const fetchMock = mockFetch(200, { id: 15, status: 'cancelled' })
     await cancelAppointment(15)
@@ -260,6 +273,17 @@ describe('örnek veri modu', () => {
 
     const approved = await run(mock.listAppointments({ statuses: ['approved'] }))
     expect(approved.value.items).toHaveLength(1)
+  })
+
+  it('örnek veride tarih filtreleri backend gibi uygulanır', async () => {
+    const year = (n) => new Date(Date.UTC(n, 0, 1)).toISOString()
+    const ids = async (filters) =>
+      (await run(mock.listAppointments(filters))).value.items.map((item) => item.id)
+    const all = await ids({})
+    expect(await ids({ startsFrom: year(2000) })).toEqual(all)
+    expect(await ids({ endsAfter: year(2000) })).toEqual(all)
+    expect(await ids({ startsFrom: year(3000) })).toEqual([])
+    expect(await ids({ endsAfter: year(3000) })).toEqual([])
   })
 
   it('sayfalama: limit aşılırsa has_more true olur', async () => {

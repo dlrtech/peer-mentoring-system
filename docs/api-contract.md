@@ -682,6 +682,7 @@ Parametreler:
 - `role`: `mentor`, `mentee` veya `all` (varsayılan `all`).
 - `status`: Virgülle ayrılmış durum listesi, ör. `pending,approved`. Verilmezse tüm durumlar.
 - `limit`: 1-50, varsayılan 20. `offset`: en az 0, varsayılan 0.
+- `starts_from` (isteğe bağlı): Saat dilimli tarih (`Z` veya `+03:00`). Verilirse yalnız slotun başlangıcı bu ana eşit veya sonra olan randevular döner. Ana sayfa özeti gibi yaklaşan randevuları gösteren ekranlar için `starts_from=<şimdi>` gönderilir; geçmiş kayıtlar sayfa sayfa çekilip ekranda ayıklanmaz. Şu an devam eden randevu (başlangıcı geçmiş, bitişi gelmemiş) bu filtreyle listelenmez. Saat dilimi olmayan tarih: 422, "Tarihler saat dilimi bilgisi içermelidir."; tarih olarak okunamayan değer: 422.
 
 Sıralama: slotun `starts_at` değerine göre artan, eşitlikte `id` artan. Yaklaşan randevular için uygundur; geçmiş randevular (`completed`, `cancelled`, `rejected`) listelenirken en eski kayıt başta gelir. İleride bir `order` parametresi eklenebilir.
 
@@ -1000,3 +1001,65 @@ Başarılı yanıt: HTTP 201 Created
 ### GET /complaints
 
 Kullanıcının açtığı şikâyetleri yeniden eskiye listeler: `{ "items": [ şikâyet nesnesi, ... ] }`. Kullanıcı hakkında açılan şikâyetler bu listede yer almaz.
+
+---
+
+## 23. Hesap Yönetimi (Faz 5)
+
+Üç uç da `Authorization: Bearer <token>` ister; e-posta doğrulaması gerekmez.
+
+### PATCH /auth/me
+
+Ad soyadı günceller. E-posta bu uçtan değiştirilemez.
+
+İstek: `{ "full_name": "Ayşe Demir" }` (2–100 karakter, fazla boşluklar temizlenir; yalnızca harf, boşluk, tire ve kesme işareti kabul edilir, rakam ve simge 422 döner. Aynı kural kayıtta da geçerlidir)
+
+Yanıt 200: `GET /auth/me` ile aynı nesne.
+
+| Kod | Durum |
+|---|---|
+| 401 | Token yok veya geçersiz |
+| 422 | Geçersiz ad soyad veya fazladan alan |
+
+### POST /auth/change-password
+
+İstek: `{ "current_password": "...", "new_password": "..." }` (yeni parola 8–128 karakter)
+
+Yanıt 200: `{ "detail": "Parolanız değiştirildi." }`
+
+| Kod | Durum | `detail` |
+|---|---|---|
+| 400 | Mevcut parola yanlış | "Mevcut parola hatalı." |
+| 409 | Yeni parola eskisiyle aynı | "Yeni parola mevcut paroladan farklı olmalıdır." |
+| 422 | Parola uzunluğu geçersiz | Doğrulama hata listesi |
+| 429 | 15 dakikada 5 hatalı parola denemesi (`Retry-After`) | "Çok fazla deneme yapıldı. Lütfen daha sonra tekrar deneyin." |
+
+Daha önce verilmiş token'lar süreleri dolana kadar geçerli kalır.
+
+### POST /auth/delete-account
+
+Hesabı kapatır. Geri alınamaz.
+
+İstek: `{ "password": "..." }`
+
+Yanıt 200: `{ "detail": "Hesabınız kapatıldı." }`
+
+400 ve 429 durumları parola değiştirme ile aynıdır (deneme sayacı ortaktır).
+
+Hesap kapanınca:
+
+- Ad soyad "Silinmiş kullanıcı" olur, e-posta `silinmis-<id>@silinmis.invalid` ile değiştirilir; aynı e-postayla yeniden kayıt olunabilir.
+- Mevcut token'lar 401 alır.
+- Kapatma ile eşzamanlı gelen `PATCH /auth/me` ve `POST /auth/change-password` istekleri kullanıcı satırını kilitleyip yeniler; hesap bu sırada kapanmışsa 401 alır ve anonim ad ile rastgele parola özeti ezilmez.
+- `POST /auth/delete-account` parolayı kilitlerden önce hızlı doğrular, kullanıcı satırı kilitlenip yenilendikten sonra bir kez daha doğrular: kilit beklerken parola değiştirilmişse eski parolayla kapatma 400 alır ve hesap kapanmaz; hesap bu sırada kapanmışsa 401 alır.
+- Mentör profili, verilen dersler ve doğrulama token'ları silinir; uygunluk aralıkları pasifleşir.
+- Mentörün bekleyen talepleri `rejected`, diğer bekleyen ve henüz başlamamış onaylı randevular `cancelled` olur; karşı tarafa bildirim gider.
+- Geçmiş randevular, mesajlar, bildirimler ve şikâyetler saklanır. Eski bildirim metinlerinde ve kullanıcının yazdığı notlarda adı geçebilir.
+
+Veri saklama gerekçesi (QR-09, KVKK): mesajlar şikâyet delilidir ve karşı tarafın randevu geçmişinin parçasıdır, bu yüzden silinmez. Ad ve e-posta anonimleştirilir; ancak kullanıcının yazdığı metinler (mesaj, şikâyet açıklaması, randevu notu) ve eski bildirim metinleri kişisel bilgi içerebileceği için kayıtların kişiyi tanımlamadığı kesin olarak söylenemez. Saklama süresi ve silme politikası KVKK açısından ayrıca değerlendirilmelidir.
+
+Kabul edilen riskler (güvenlik incelemesi, Mert):
+
+- Parola değişince eski token'lar süreleri dolana kadar (`ACCESS_TOKEN_EXPIRE_MINUTES`, varsayılan 30 dk) geçerli kalır. Kalıcı çözüm (`password_changed_at` ve token `iat` kontrolü) ayrı bir PR'da yapılacak.
+- Mentör hesabını kapatınca başlangıç saati geçmiş `approved` randevular olduğu gibi kalır (gerçekleşmiş sayılır). "Tamamlandı" geçişini yalnız mentör yapabildiği için bu randevular bir daha tamamlanamaz; öğrenci puanlama kurallarına bağlı olarak değerlendirme yapamayabilir. Bu durum Faz 5 puanlama kuralları belirlenirken ele alınacaktır (Berat'ın #51 notu).
+- Hesabını kapatan kullanıcı aynı e-postayla yeniden kayıt olunca yeni kullanıcı ID'si alır; ona konan engeller ve hakkındaki şikâyet geçmişi yeni hesaba geçmez. Admin'in ceza yetkisi olmadığı için risk düşüktür. Kalıcı yasak gelirse e-postanın tuzlu özeti saklanmalı ve KVKK ile tartılmalıdır.

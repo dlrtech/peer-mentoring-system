@@ -88,6 +88,9 @@ function UserMenu({ user, onLogout, onOpen }) {
       <div id={panelId} className="user-menu-panel" hidden={!open}>
         <p className="user-menu-name">{name}</p>
         {user.full_name && <p className="user-menu-email">{user.email}</p>}
+        <NavLink to="/hesabim" className="user-menu-link" onClick={close}>
+          Hesabım
+        </NavLink>
         <button type="button" className="btn btn-secondary btn-small btn-block" onClick={onLogout}>
           Çıkış yap
         </button>

@@ -1,11 +1,11 @@
 // Ana sayfa randevu özeti (sorumlu: Berat). Liste starts_at'e göre artan gelir (§18).
-//   next     → başlamamış ilk onaylı randevu
+//   next     → bitmemiş ilk onaylı randevu (şu an devam eden dahil; ongoing ile işaretlenir)
 //   toAnswer → mentör olarak yanıtlanmayı bekleyen talepler
 //   waiting  → öğrenci olarak gönderilmiş, onay bekleyen talepler
+// Süzme backend'de yapılır (ends_after / starts_from, Yusuf #54 #55); buradaki tarih kontrolü
+// yalnızca istekle yanıt arasında geçen süre için bir güvencedir.
 
-// Sayfalı listeyi has_more bitene kadar toplar (en fazla maxPages sayfa).
-// Liste starts_at'e göre artan gelir ve geçmişte kalmış açık randevuları da içerir; yalnız ilk
-// sayfaya bakılırsa yaklaşan randevular sonraki sayfalarda kalabilir. Sayfalar arasında kayan
+// Sayfalı listeyi has_more bitene kadar toplar (en fazla maxPages sayfa). Sayfalar arasında kayan
 // kayıtlar (araya yeni randevu girmesi) id ile tekilleştirilir.
 export async function collectPages(fetchPage, maxPages) {
   const items = []
@@ -23,12 +23,18 @@ export async function collectPages(fetchPage, maxPages) {
   return items
 }
 
-export function summarize(items, now = Date.now()) {
-  const upcoming = items.filter((item) => Date.parse(item.slot.starts_at) > now)
-  const pendingAs = (role) =>
-    upcoming.filter((item) => item.status === 'pending' && item.my_role === role).length
+// approved: ends_after=<şimdi> ile gelen onaylı randevular; pending: starts_from=<şimdi> ile
+// gelen talepler.
+export function summarize({ approved, pending }, now = Date.now()) {
+  const next =
+    approved.find((item) => item.status === 'approved' && Date.parse(item.slot.ends_at) > now) ??
+    null
+  const open = pending.filter(
+    (item) => item.status === 'pending' && Date.parse(item.slot.starts_at) >= now,
+  )
+  const pendingAs = (role) => open.filter((item) => item.my_role === role).length
   return {
-    next: upcoming.find((item) => item.status === 'approved') ?? null,
+    next: next && { ...next, ongoing: Date.parse(next.slot.starts_at) <= now },
     toAnswer: pendingAs('mentor'),
     waiting: pendingAs('mentee'),
   }
