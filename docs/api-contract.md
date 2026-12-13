@@ -682,7 +682,9 @@ Parametreler:
 - `role`: `mentor`, `mentee` veya `all` (varsayılan `all`).
 - `status`: Virgülle ayrılmış durum listesi, ör. `pending,approved`. Verilmezse tüm durumlar.
 - `limit`: 1-50, varsayılan 20. `offset`: en az 0, varsayılan 0.
-- `starts_from` (isteğe bağlı): Saat dilimli tarih (`Z` veya `+03:00`). Verilirse yalnız slotun başlangıcı bu ana eşit veya sonra olan randevular döner. Ana sayfa özeti gibi yaklaşan randevuları gösteren ekranlar için `starts_from=<şimdi>` gönderilir; geçmiş kayıtlar sayfa sayfa çekilip ekranda ayıklanmaz. Şu an devam eden randevu (başlangıcı geçmiş, bitişi gelmemiş) bu filtreyle listelenmez. Saat dilimi olmayan tarih: 422, "Tarihler saat dilimi bilgisi içermelidir."; tarih olarak okunamayan değer: 422.
+- `starts_from` (isteğe bağlı): Saat dilimli tarih (`Z` veya `+03:00`). Verilirse yalnız slotun başlangıcı bu ana eşit veya sonra olan randevular döner (başlamamış randevular). Bekleyen talep sayıları gibi özetler için `starts_from=<şimdi>` gönderilir.
+- `ends_after` (isteğe bağlı): Saat dilimli tarih. Verilirse yalnız slotun bitişi bu andan sonra olan randevular döner (henüz bitmemiş, şu an devam eden dahil). Tam bu anda biten randevu dahil edilmez. Ana sayfadaki "sıradaki randevu" için `status=approved&ends_after=<şimdi>&limit=1` gönderilir.
+- İkisi birlikte de verilebilir. Saat dilimi olmayan tarih: 422, "Tarihler saat dilimi bilgisi içermelidir."; tarih olarak okunamayan değer: 422. Değer sorgu dizgesinde URL kodlanmalıdır: `+03:00` kodlanmazsa `+` boşluğa döner ve 422 alınır (`%2B03:00` veya `Z` kullanın).
 
 Sıralama: slotun `starts_at` değerine göre artan, eşitlikte `id` artan. Yaklaşan randevular için uygundur; geçmiş randevular (`completed`, `cancelled`, `rejected`) listelenirken en eski kayıt başta gelir. İleride bir `order` parametresi eklenebilir.
 
