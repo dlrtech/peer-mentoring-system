@@ -2,6 +2,7 @@ import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router
 import { useAuth } from './auth/AuthContext.jsx'
 import Navbar from './components/Navbar.jsx'
 import { UnreadCountProvider } from './notifications/UnreadCountContext.jsx'
+import Account from './pages/Account.jsx'
 import AppointmentRequest from './pages/AppointmentRequest.jsx'
 import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
@@ -56,6 +57,8 @@ export default function App() {
             {/* UC-4 randevu talebi (Berat) */}
             <Route path="/mentors/:mentorId/randevu-talebi" element={<AppointmentRequest />} />
             <Route path="/randevularim" element={<MyAppointments />} />
+            {/* Hesap yönetimi (Dilara, Faz 5) */}
+            <Route path="/hesabim" element={<Account />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>
