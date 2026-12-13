@@ -1050,6 +1050,7 @@ Hesap kapanınca:
 - Ad soyad "Silinmiş kullanıcı" olur, e-posta `silinmis-<id>@silinmis.invalid` ile değiştirilir; aynı e-postayla yeniden kayıt olunabilir.
 - Mevcut token'lar 401 alır.
 - Kapatma ile eşzamanlı gelen `PATCH /auth/me` ve `POST /auth/change-password` istekleri kullanıcı satırını kilitleyip yeniler; hesap bu sırada kapanmışsa 401 alır ve anonim ad ile rastgele parola özeti ezilmez.
+- `POST /auth/delete-account` parolayı kilitlerden önce hızlı doğrular, kullanıcı satırı kilitlenip yenilendikten sonra bir kez daha doğrular: kilit beklerken parola değiştirilmişse eski parolayla kapatma 400 alır ve hesap kapanmaz; hesap bu sırada kapanmışsa 401 alır.
 - Mentör profili, verilen dersler ve doğrulama token'ları silinir; uygunluk aralıkları pasifleşir.
 - Mentörün bekleyen talepleri `rejected`, diğer bekleyen ve henüz başlamamış onaylı randevular `cancelled` olur; karşı tarafa bildirim gider.
 - Geçmiş randevular, mesajlar, bildirimler ve şikâyetler saklanır. Eski bildirim metinlerinde ve kullanıcının yazdığı notlarda adı geçebilir.

@@ -16,8 +16,8 @@ from app.database import SessionLocal
 from app.models import MentorAvailabilitySlot, User
 from app.models.appointment import Appointment
 from app.schemas.appointment import AppointmentCreate
-from app.routers.auth import change_password, update_current_user
-from app.schemas.auth import ChangePasswordRequest, UpdateProfileRequest
+from app.routers.auth import change_password, delete_account, update_current_user
+from app.schemas.auth import ChangePasswordRequest, DeleteAccountRequest, UpdateProfileRequest
 from app.security.password import hash_password, verify_password
 from app.services.account import close_account
 from app.services.appointment import create_appointment, transition
@@ -411,3 +411,59 @@ def test_concurrent_password_changes_with_same_old_password_only_one_succeeds(wo
     winner = "YeniParolaBir1!" if results[0] == "ok" else "YeniParolaIki2!"
     assert verify_password(winner, stored)
     assert not verify_password("EskiParola123!", stored)
+
+
+def test_account_close_after_concurrent_password_change_is_rejected(world):
+    """Tuğba'nın #51 incelemesi: kapatma parolayı kilitten önce doğrular. Kullanıcıyı okuyup
+    eski parolayı doğruladıktan sonra kilidi beklerken başka bir istek parolayı değiştirip
+    commit ederse, kapatma eski parolayla geçmemeli (kilitten sonra yeniden doğrulanır)."""
+    user_id = world.user("Ogrenci")
+    setup = SessionLocal()
+    setup.get(User, user_id).password_hash = hash_password("EskiParola123!")
+    setup.commit()
+    setup.close()
+
+    changer = SessionLocal()  # parola değişikliğini yazıp commit etmeden kullanıcı kilidini tutar
+    locked = changer.execute(
+        select(User).where(User.id == user_id).with_for_update()
+    ).scalar_one()
+    locked.password_hash = hash_password("YeniParola456!")
+    changer.flush()
+
+    outcome = {}
+    finished = threading.Event()
+    user_read = threading.Event()
+
+    def closer():
+        session = SessionLocal()
+        try:
+            user = session.get(User, user_id)  # eski özet bellekte
+            user_read.set()
+            delete_account(DeleteAccountRequest(password="EskiParola123!"), user, session)
+            outcome["result"] = "ok"
+        except HTTPException as exc:
+            session.rollback()
+            outcome["result"] = exc.status_code
+        finally:
+            session.close()
+            finished.set()
+
+    thread = threading.Thread(target=closer)
+    thread.start()
+    assert user_read.wait(timeout=10)
+    time.sleep(LOCK_SECONDS)
+    assert not finished.is_set()  # kapatma kullanıcı kilidini bekliyor
+
+    changer.commit()
+    changer.close()
+    thread.join(timeout=30)
+
+    assert finished.is_set()
+    assert outcome["result"] == 400
+    check = SessionLocal()
+    try:
+        user = check.get(User, user_id)
+        assert user.deleted_at is None
+        assert verify_password("YeniParola456!", user.password_hash)
+    finally:
+        check.close()

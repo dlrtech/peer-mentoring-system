@@ -12,6 +12,7 @@ ile tamamen uyumlu olduğu iddia edilmez; saklama süresi ve silme politikası a
 """
 
 import secrets
+from collections.abc import Callable
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
@@ -142,12 +143,31 @@ def lock_active_user(db: Session, user: User) -> None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Geçersiz veya eksik kimlik bilgisi.")
 
 
-def close_account(db: Session, user: User) -> None:
+def close_account(
+    db: Session, user: User, recheck: Callable[[], None] | None = None
+) -> None:
     """Tek işlemde: aktif randevuları kapatır, uygunluk aralıklarını pasifleştirir,
-    mentör profilini ve doğrulama token'larını siler, hesabı anonimleştirir."""
+    mentör profilini ve doğrulama token'larını siler, hesabı anonimleştirir.
+
+    `recheck`, kullanıcı satırı kilitlenip DB'den yenilendikten sonra çağrılır (örn. parolayı
+    güncel özetle yeniden doğrulamak). Kilit beklerken eşzamanlı bir parola değişikliği commit
+    olduysa, kilit öncesi yapılan doğrulama eskimiş olur (Tuğba'nın #51 incelemesi). Burada
+    doğrudan kullanıcı kilidi alınmaz: ortak sıra (slot, kullanıcılar, randevu) `_lock_for_close`
+    içinde korunur. `recheck` veya hesap durumu reddederse işlem geri alınıp kilitler bırakılır."""
     now = datetime.now(timezone.utc)
 
     slots, appointments = _lock_for_close(db, user)
+    try:
+        db.refresh(user)  # kilit beklerken commit edilen değişiklikleri al
+        if user.deleted_at is not None:
+            raise HTTPException(
+                status.HTTP_401_UNAUTHORIZED, "Geçersiz veya eksik kimlik bilgisi."
+            )
+        if recheck is not None:
+            recheck()
+    except HTTPException:
+        db.rollback()
+        raise
 
     for appointment in appointments:
         # Başlamış onaylı randevu gerçekleşmiş olabilir; geçmiş kaydı değiştirilmez.

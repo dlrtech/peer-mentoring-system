@@ -205,7 +205,16 @@ def delete_account(
     db: Session = Depends(get_db),
 ):
     _require_password(user, payload.password)
-    close_account(db, user)
+
+    def recheck_password() -> None:
+        # Kilit beklerken parola değişmiş olabilir; sayaç tekrar artırılmaz.
+        if not verify_password(payload.password, user.password_hash):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=WRONG_PASSWORD,
+            )
+
+    close_account(db, user, recheck=recheck_password)
     return MessageResponse(detail="Hesabınız kapatıldı.")
 
 
