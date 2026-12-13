@@ -8,6 +8,7 @@ Senaryo ve yardımcılar randevu motoru eşzamanlılık testlerinden alınır.
 import threading
 import time
 
+import pytest
 from fastapi import HTTPException
 from sqlalchemy import select
 
@@ -16,8 +17,13 @@ from app.models import MentorAvailabilitySlot, User
 from app.models.appointment import Appointment
 from app.schemas.appointment import AppointmentCreate
 from app.services.account import close_account
-from app.services.appointment import create_appointment
-from test_appointments_postgres import LOCK_SECONDS, world  # noqa: F401  (fixture)
+from app.services.appointment import create_appointment, transition
+from test_appointments_postgres import (  # noqa: F401  (world: fixture)
+    LOCK_SECONDS,
+    REPEATS,
+    run_concurrently,
+    world,
+)
 
 
 def test_request_in_flight_while_mentor_closes_account_is_rejected(world):
@@ -108,3 +114,82 @@ def test_request_in_flight_while_mentee_closes_account_is_not_created(world):
     assert outcome["result"] == 401
     assert world.active_count(mentee) == 0
     assert world.active_count(mentor) == 0
+
+
+@pytest.mark.parametrize("action", ["approve", "reject"])
+def test_mentor_response_while_mentee_closes_account_does_not_deadlock(world, action):
+    """Tuğba'nın #51 incelemesi: kilit sırası. Randevu geçişi slot, kullanıcılar (kimlik sırası),
+    sonra randevu satırını kilitler; hesap kapatma da kullanıcıları randevudan önce kilitlemelidir.
+
+    Kapatmanın aldığı kullanıcı kilitleri elle tutulur (iki taraf, kimlik sırasıyla). Mentör yanıtı
+    başlar ve bekler. Randevu satırını önce kilitleyen eski sıra, kapatma o satıra uzandığında
+    PostgreSQL deadlock'u üretirdi. Doğru sırada kapatma sorunsuz biter, bekleyen işlem randevunun
+    artık bekleyen durumda olmadığını görüp 409 alır."""
+    mentor = world.user("Mentor", mentor=True)
+    mentee = world.user("Ogrenci")
+    slot_id = world.slot(mentor, 0)
+    appointment_id = world.pending(slot_id, mentee)
+
+    closer = SessionLocal()
+    for user_id in sorted((mentor, mentee)):
+        closer.execute(select(User.id).where(User.id == user_id).with_for_update())
+
+    outcome = {}
+    finished = threading.Event()
+
+    def responder():
+        session = SessionLocal()
+        try:
+            transition(session, session.get(User, mentor), appointment_id, action)
+            outcome["result"] = "ok"
+        except HTTPException as exc:
+            session.rollback()
+            outcome["result"] = exc.status_code
+        except Exception as exc:  # deadlock vb. beklenmeyen hatalar testi düşürsün
+            session.rollback()
+            outcome["result"] = repr(exc)
+        finally:
+            session.close()
+            finished.set()
+
+    thread = threading.Thread(target=responder)
+    thread.start()
+    time.sleep(LOCK_SECONDS)
+    assert not finished.is_set()  # yanıt, kapatmanın tuttuğu kullanıcı kilidini bekliyor
+
+    try:
+        close_account(closer, closer.get(User, mentee))  # deadlock olursa burada patlar
+    finally:
+        closer.close()
+    thread.join(timeout=30)
+
+    assert finished.is_set()
+    assert outcome["result"] == 409
+    assert world.status_of(appointment_id) == "cancelled"
+    assert world.active_count(mentor) == 0
+
+
+@pytest.mark.parametrize("closer_is_mentor", [False, True])
+@pytest.mark.parametrize("action", ["approve", "reject"])
+@pytest.mark.parametrize("attempt", range(REPEATS))
+def test_concurrent_close_and_mentor_response_never_deadlock(world, attempt, action, closer_is_mentor):
+    """Aynı randevu için hesap kapatma ve mentör yanıtı aynı anda başlar (iki yönde, 5 tekrar).
+
+    Hangisi önce kilidi alırsa alsın ikisi de hatasız bitmeli; randevu sonunda aktif kalmamalı."""
+    mentor = world.user("Mentor", mentor=True)
+    mentee = world.user("Ogrenci")
+    appointment_id = world.pending(world.slot(mentor, 0), mentee)
+    closing_id = mentor if closer_is_mentor else mentee
+
+    def close(session):
+        close_account(session, session.get(User, closing_id))
+
+    def respond(session):
+        transition(session, session.get(User, mentor), appointment_id, action)
+
+    results = run_concurrently(close, respond)
+
+    assert results[0] == "ok"  # kapatma hiçbir zaman deadlock veya başka hata almamalı
+    assert results[1] in ("ok", 404, 409), results[1]
+    assert world.active_count(mentor) == 0
+    assert world.active_count(mentee) == 0

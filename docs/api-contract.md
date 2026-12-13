@@ -1053,7 +1053,7 @@ Hesap kapanınca:
 - Mentörün bekleyen talepleri `rejected`, diğer bekleyen ve henüz başlamamış onaylı randevular `cancelled` olur; karşı tarafa bildirim gider.
 - Geçmiş randevular, mesajlar, bildirimler ve şikâyetler saklanır. Eski bildirim metinlerinde ve kullanıcının yazdığı notlarda adı geçebilir.
 
-Veri saklama gerekçesi (QR-09, KVKK): mesajlar şikâyet delilidir ve karşı tarafın randevu geçmişinin parçasıdır, bu yüzden silinmez. Ad ve e-posta anonimleştirildiği için kayıtlar artık kişiyi tanımlamaz.
+Veri saklama gerekçesi (QR-09, KVKK): mesajlar şikâyet delilidir ve karşı tarafın randevu geçmişinin parçasıdır, bu yüzden silinmez. Ad ve e-posta anonimleştirilir; ancak kullanıcının yazdığı metinler (mesaj, şikâyet açıklaması, randevu notu) ve eski bildirim metinleri kişisel bilgi içerebileceği için kayıtların kişiyi tanımlamadığı kesin olarak söylenemez. Saklama süresi ve silme politikası KVKK açısından ayrıca değerlendirilmelidir.
 
 Kabul edilen riskler (güvenlik incelemesi, Mert):
 
