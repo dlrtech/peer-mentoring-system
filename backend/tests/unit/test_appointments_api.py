@@ -326,7 +326,7 @@ def test_list_invalid_status_returns_422(client, world):
     assert client.get("/appointments", params={"status": "pending,beklemede"}, headers=h(world["mehmet"])).status_code == 422
 
 
-# --- Tarih filtresi (starts_from, #50 ana sayfa özeti) --------------------------
+# --- Tarih filtresi (starts_from, ends_after; #50 ana sayfa özeti) ------------
 
 
 def ids(client, user_id, **params):
@@ -383,6 +383,34 @@ def test_date_filters_require_valid_timezone_aware_datetime(client, world, param
     assert response.status_code == 422
     if value == "2026-12-13T10:00:00":
         assert response.json()["detail"] == "Tarihler saat dilimi bilgisi içermelidir."
+
+
+def test_ends_after_includes_ongoing_appointment(client, session_factory, world):
+    ongoing_slot = add_slot(session_factory, world["ayse"], NOW - timedelta(minutes=30))  # 30 dk önce başladı, 30 dk sonra biter
+    ongoing = add_appointment(session_factory, ongoing_slot, world["mehmet"], world["mat"], "approved")
+    ended_slot = add_slot(session_factory, world["ayse"], NOW - timedelta(hours=2))
+    add_appointment(session_factory, ended_slot, world["mehmet"], world["mat"], "approved")
+    upcoming = request(client, world["mehmet"], world["ayse_10"], world["mat"]).json()["id"]
+    since = NOW.isoformat()
+
+    # starts_from devam edeni göstermez; ends_after gösterir, bitmişi göstermez.
+    assert ids(client, world["mehmet"], starts_from=since) == [upcoming]
+    assert ids(client, world["mehmet"], ends_after=since) == [ongoing, upcoming]
+    # Ana sayfadaki "sıradaki randevu": onaylı ve bitmemiş ilk randevu.
+    first = client.get(
+        "/appointments",
+        params={"status": "approved", "ends_after": since, "limit": 1},
+        headers=h(world["mehmet"]),
+    ).json()["items"]
+    assert [item["id"] for item in first] == [ongoing]
+
+
+def test_ends_after_boundary_is_exclusive(client, session_factory, world):
+    slot_id = add_slot(session_factory, world["ayse"], NOW - timedelta(hours=1))  # tam NOW'da bitiyor
+    appointment = add_appointment(session_factory, slot_id, world["mehmet"], world["mat"], "approved")
+
+    assert ids(client, world["mehmet"], ends_after=NOW.isoformat()) == []
+    assert ids(client, world["mehmet"], ends_after=(NOW - timedelta(seconds=1)).isoformat()) == [appointment]
 
 
 # --- Durum geçişleri -----------------------------------------------------------
@@ -537,31 +565,3 @@ def test_add_notification_skips_the_actor(session_factory, world):
     db.commit()
     db.close()
     assert notifications(session_factory, world["ayse"]) == []
-
-
-def test_ends_after_includes_ongoing_appointment(client, session_factory, world):
-    ongoing_slot = add_slot(session_factory, world["ayse"], NOW - timedelta(minutes=30))  # 30 dk önce başladı, 30 dk sonra biter
-    ongoing = add_appointment(session_factory, ongoing_slot, world["mehmet"], world["mat"], "approved")
-    ended_slot = add_slot(session_factory, world["ayse"], NOW - timedelta(hours=2))
-    add_appointment(session_factory, ended_slot, world["mehmet"], world["mat"], "approved")
-    upcoming = request(client, world["mehmet"], world["ayse_10"], world["mat"]).json()["id"]
-    since = NOW.isoformat()
-
-    # starts_from devam edeni göstermez; ends_after gösterir, bitmişi göstermez.
-    assert ids(client, world["mehmet"], starts_from=since) == [upcoming]
-    assert ids(client, world["mehmet"], ends_after=since) == [ongoing, upcoming]
-    # Ana sayfadaki "sıradaki randevu": onaylı ve bitmemiş ilk randevu.
-    first = client.get(
-        "/appointments",
-        params={"status": "approved", "ends_after": since, "limit": 1},
-        headers=h(world["mehmet"]),
-    ).json()["items"]
-    assert [item["id"] for item in first] == [ongoing]
-
-
-def test_ends_after_boundary_is_exclusive(client, session_factory, world):
-    slot_id = add_slot(session_factory, world["ayse"], NOW - timedelta(hours=1))  # tam NOW'da bitiyor
-    appointment = add_appointment(session_factory, slot_id, world["mehmet"], world["mat"], "approved")
-
-    assert ids(client, world["mehmet"], ends_after=NOW.isoformat()) == []
-    assert ids(client, world["mehmet"], ends_after=(NOW - timedelta(seconds=1)).isoformat()) == [appointment]
