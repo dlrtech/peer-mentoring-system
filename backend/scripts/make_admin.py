@@ -17,7 +17,14 @@ from app.models import User
 
 
 def make_admin(db, email: str) -> User:
-    user = db.scalar(select(User).where(User.email == email.strip().lower()))
+    # Kilit + güncel satır: eşzamanlı hesap kapatma önce commit ederse burada kapatılmış hali
+    # (veya anonimleşmiş e-posta yüzünden hiç satır) görülür; kapatılmış hesap admin yapılmaz.
+    user = db.scalar(
+        select(User)
+        .where(User.email == email.strip().lower())
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     if user is None:
         raise SystemExit(f"Kullanıcı bulunamadı: {email}")
     if user.deleted_at is not None:

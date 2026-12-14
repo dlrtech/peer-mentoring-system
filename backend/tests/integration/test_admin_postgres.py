@@ -4,6 +4,7 @@
 decide_complaint şikâyet satırını FOR UPDATE ile kilitler; kilit olmadan ikinci istek
 eski 'open' durumunu okuyup ilk kararı ezer (mutasyon kontrolüyle doğrulandı).
 ck_complaint_decision yarım kaydedilmiş kararı (alanlardan biri boş) veritabanında reddeder.
+make_admin kullanıcı satırını kilitler; eşzamanlı kapatılan hesap admin yapılamaz.
 """
 
 import threading
@@ -18,7 +19,9 @@ from sqlalchemy.exc import IntegrityError
 from app.database import SessionLocal
 from app.models import Complaint, User
 from app.schemas.admin import ComplaintDecisionCreate
+from app.services.account import close_account
 from app.services.admin import decide_complaint
+from scripts.make_admin import make_admin
 from test_appointments_postgres import LOCK_SECONDS, world  # noqa: F401  (fixture)
 
 
@@ -99,3 +102,47 @@ def test_partial_decision_is_rejected_by_check(world, status, with_admin, reason
     with pytest.raises(IntegrityError, match="ck_complaint_decision"):
         world.db.flush()
     world.db.rollback()
+
+
+def test_make_admin_waits_for_account_closing_and_rejects_closed_account(world):
+    """Tuğba'nın #52 bulgusu: kapatma kullanıcı kilidini tutarken make_admin başlar.
+
+    Kilit olmadan make_admin hesabı aktif okur ve kapatma commit ettikten sonra is_admin=True
+    yazardı (kapatılmış hesapta admin yetkisi). Kilitle bekler ve kapatılmış hesabı reddeder."""
+    user_id = world.user("KapanacakAdmin")
+    email = world.db.get(User, user_id).email
+    result = {}
+
+    def promoter():
+        session = SessionLocal()
+        try:
+            make_admin(session, email)
+            result["value"] = "admin yapıldı"
+        except SystemExit as exc:
+            session.rollback()
+            result["value"] = str(exc)
+        except Exception as exc:  # noqa: BLE001  beklenmeyen hata assert'te görünsün
+            session.rollback()
+            result["value"] = repr(exc)
+        finally:
+            session.close()
+
+    thread = threading.Thread(target=promoter)
+
+    def start_promoter_while_locked():
+        # close_account kilitleri aldıktan sonra, commit etmeden önce çağırır.
+        thread.start()
+        time.sleep(LOCK_SECONDS)
+        assert thread.is_alive(), f"make_admin kullanıcı kilidini beklemedi: {result}"
+
+    closer = SessionLocal()
+    try:
+        close_account(closer, closer.get(User, user_id), recheck=start_promoter_while_locked)
+    finally:
+        closer.close()
+    thread.join(timeout=30)
+
+    assert result.get("value") in ("Kapatılmış hesap admin yapılamaz.", f"Kullanıcı bulunamadı: {email}")
+    world.db.rollback()
+    saved = world.db.get(User, user_id)
+    assert saved.deleted_at is not None and saved.is_admin is False
