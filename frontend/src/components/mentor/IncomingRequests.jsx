@@ -2,6 +2,7 @@
 // Sekmeler: Onay bekleyen / Onaylanan / Geçmiş. İşlem sonrası kart, sekmeye artık uymuyorsa listeden çıkar.
 
 import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import {
   actOnRequest,
   detailMessage,
@@ -110,7 +111,9 @@ function RequestList({ filter, state, busy, loadingMore, onAction, onRetry, onLo
 }
 
 export default function IncomingRequests() {
-  const [filter, setFilter] = useState('pending')
+  // "Yeni mesaj" bildiriminden gelindiyse randevunun bulunduğu sekme açılır (Berat, Faz 5).
+  const initialFilter = useLocation().state?.requestFilter
+  const [filter, setFilter] = useState(REQUEST_FILTERS[initialFilter] ? initialFilter : 'pending')
   const [attempt, setAttempt] = useState(0)
   const [state, setState] = useRequestPage(filter, attempt)
   const [busy, setBusy] = useState(null) // { id, action }

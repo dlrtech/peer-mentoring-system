@@ -18,6 +18,7 @@ function Landing({ name }) {
   return (
     <p>
       {name}: {String(location.state?.openMessagesFor)}
+      {location.state?.requestFilter && ` / ${location.state.requestFilter}`}
     </p>
   )
 }
@@ -48,10 +49,24 @@ describe('AppointmentMessages', () => {
     expect(appointmentApi.getAppointment).toHaveBeenCalledWith('15', expect.any(Object))
   })
 
-  it('mentörü Mentör takvimine yönlendirir', async () => {
-    appointmentApi.getAppointment.mockResolvedValue({ id: 15, my_role: 'mentor' })
+  it('mentörü Mentör takviminde randevunun sekmesine yönlendirir', async () => {
+    appointmentApi.getAppointment.mockResolvedValue({
+      id: 15,
+      my_role: 'mentor',
+      status: 'approved',
+    })
     renderAt('/randevular/15/mesajlar')
-    expect(await screen.findByText('Mentör takvimi: 15')).toBeInTheDocument()
+    expect(await screen.findByText('Mentör takvimi: 15 / approved')).toBeInTheDocument()
+  })
+
+  it('kapanmış randevuda mentörü "Geçmiş" sekmesine yönlendirir', async () => {
+    appointmentApi.getAppointment.mockResolvedValue({
+      id: 15,
+      my_role: 'mentor',
+      status: 'completed',
+    })
+    renderAt('/randevular/15/mesajlar')
+    expect(await screen.findByText('Mentör takvimi: 15 / past')).toBeInTheDocument()
   })
 
   it('randevu yoksa ya da taraf değilse açıklama ve bildirimlere dönüş bağlantısı gösterir', async () => {

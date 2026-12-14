@@ -176,15 +176,19 @@ describe('Gelen talepler', () => {
     expect(card.getAllByRole('button')).toHaveLength(2)
   })
 
-  it('"Yeni mesaj" bildiriminden gelindiyse o kartın mesajları açık gelir', async () => {
+  it('"Yeni mesaj" bildiriminden gelindiyse doğru sekme ve o kartın mesajları açık gelir', async () => {
     await openPage({
       requests: [appointment(1, { status: 'approved', allowed_actions: ['cancel', 'message'] })],
-      state: { openMessagesFor: 1 },
+      state: { openMessagesFor: 1, requestFilter: 'approved' },
     })
-    expect(within(cards()[0]).getByRole('button', { name: 'Mesajları gizle' })).toHaveAttribute(
-      'aria-expanded',
-      'true',
+    expect(tab('Onaylanan')).toHaveAttribute('aria-pressed', 'true')
+    expect(listRequests).toHaveBeenCalledWith(
+      expect.objectContaining({ statuses: ['approved'] }),
+      expect.anything(),
     )
+    expect(
+      within(cards('Onaylanan')[0]).getByRole('button', { name: 'Mesajları gizle' }),
+    ).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('allowed_actions alanı yoksa düğme yok; bilinmeyen durum adıyla gösterilir', async () => {

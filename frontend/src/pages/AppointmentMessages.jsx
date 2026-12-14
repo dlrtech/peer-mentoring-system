@@ -29,8 +29,18 @@ export default function AppointmentMessages() {
 
   if (result?.appointment) {
     const { appointment } = result
-    const to = appointment.my_role === 'mentor' ? '/mentor/randevular' : '/randevularim'
-    return <Navigate to={to} replace state={{ openMessagesFor: appointment.id }} />
+    if (appointment.my_role === 'mentor') {
+      // Mentör takvimi sekmeli: onaylı randevu "Onaylanan"da, kapanmışlar "Geçmiş"te.
+      const requestFilter = appointment.status === 'approved' ? 'approved' : 'past'
+      return (
+        <Navigate
+          to="/mentor/randevular"
+          replace
+          state={{ openMessagesFor: appointment.id, requestFilter }}
+        />
+      )
+    }
+    return <Navigate to="/randevularim" replace state={{ openMessagesFor: appointment.id }} />
   }
 
   return (
