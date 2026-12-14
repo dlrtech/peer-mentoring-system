@@ -134,3 +134,10 @@ class Appointment(Base):
         back_populates="appointment",
         passive_deletes="all",
     )
+
+    review = relationship(
+        "AppointmentReview",
+        back_populates="appointment",
+        uselist=False,
+        passive_deletes="all",
+    )
