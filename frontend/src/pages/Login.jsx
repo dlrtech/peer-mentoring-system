@@ -11,6 +11,7 @@ export default function Login() {
   const location = useLocation()
   const redirectTo = location.state?.from ?? '/'
   const sessionExpired = Boolean(location.state?.sessionExpired)
+  const passwordChanged = Boolean(location.state?.passwordChanged)
 
   const [form, setForm] = useState({ email: '', password: '' })
   const [errors, setErrors] = useState({})
@@ -58,6 +59,12 @@ export default function Login() {
         {sessionExpired && !submitError && (
           <div className="alert alert-info" role="status">
             Oturumunun süresi doldu. Devam etmek için tekrar giriş yap.
+          </div>
+        )}
+
+        {passwordChanged && !submitError && (
+          <div className="alert alert-info" role="status">
+            Parolan değiştirildi. Güvenlik için tüm oturumların kapatıldı; yeni parolanla giriş yap.
           </div>
         )}
 

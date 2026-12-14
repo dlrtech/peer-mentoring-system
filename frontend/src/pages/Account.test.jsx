@@ -77,6 +77,19 @@ describe('Hesabım', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Mevcut parola hatalı.')
   })
 
+  it('parola değişince oturumu kapatıp girişe yönlendirir (eski token geçersiz)', async () => {
+    accountApi.changePassword.mockResolvedValue({})
+    const user = setup()
+
+    await fillPasswords(user, 'EskiParola1', 'YeniParola1')
+
+    expect(accountApi.changePassword).toHaveBeenCalledWith({
+      currentPassword: 'EskiParola1',
+      newPassword: 'YeniParola1',
+    })
+    await vi.waitFor(() => expect(logout).toHaveBeenCalled())
+  })
+
   it('hesabı onay ve parola olmadan kapatmaz', async () => {
     const user = setup()
 

@@ -1036,7 +1036,7 @@ Yanıt 200: `{ "detail": "Parolanız değiştirildi." }`
 | 422 | Parola uzunluğu geçersiz | Doğrulama hata listesi |
 | 429 | 15 dakikada 5 hatalı parola denemesi (`Retry-After`) | "Çok fazla deneme yapıldı. Lütfen daha sonra tekrar deneyin." |
 
-Daha önce verilmiş token'lar süreleri dolana kadar geçerli kalır.
+Parola değişince `users.password_changed_at` doldurulur; bu andan önce verilmiş tüm token'lar (isteği yapan oturum dahil) sonraki istekte 401 alır. Kullanıcı yeni parolayla tekrar giriş yapar; frontend başarılı değişiklikten sonra oturumu kapatıp giriş sayfasına yönlendirir. Token `iat` saniyeye yuvarlı olduğu için değişiklikle aynı saniyede verilmiş eski bir token geçerli kalabilir (en fazla 1 sn).
 
 ### POST /auth/delete-account
 
@@ -1062,6 +1062,6 @@ Veri saklama gerekçesi (QR-09, KVKK): mesajlar şikâyet delilidir ve karşı t
 
 Kabul edilen riskler (güvenlik incelemesi, Mert):
 
-- Parola değişince eski token'lar süreleri dolana kadar (`ACCESS_TOKEN_EXPIRE_MINUTES`, varsayılan 30 dk) geçerli kalır. Kalıcı çözüm (`password_changed_at` ve token `iat` kontrolü) ayrı bir PR'da yapılacak.
+- ~~Parola değişince eski token'lar 30 dk geçerli kalır.~~ Kapatıldı (token iptali PR'ı): `get_current_user`, token `iat` değeri `password_changed_at`'ten eskiyse 401 döner. Kalan pencere en fazla 1 saniyedir (`iat` saniye çözünürlüklü).
 - Mentör hesabını kapatınca başlangıç saati geçmiş `approved` randevular olduğu gibi kalır (gerçekleşmiş sayılır). "Tamamlandı" geçişini yalnız mentör yapabildiği için bu randevular bir daha tamamlanamaz; öğrenci puanlama kurallarına bağlı olarak değerlendirme yapamayabilir. Bu durum Faz 5 puanlama kuralları belirlenirken ele alınacaktır (Berat'ın #51 notu).
 - Hesabını kapatan kullanıcı aynı e-postayla yeniden kayıt olunca yeni kullanıcı ID'si alır; ona konan engeller ve hakkındaki şikâyet geçmişi yeni hesaba geçmez. Admin'in ceza yetkisi olmadığı için risk düşüktür. Kalıcı yasak gelirse e-postanın tuzlu özeti saklanmalı ve KVKK ile tartılmalıdır.
