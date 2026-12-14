@@ -1,4 +1,4 @@
-// Mentor profili ekranı (sorumlu: Miraç). Rota: /mentor/profile
+// Mentör profili ekranı (sorumlu: Miraç). Rota: /mentor/profile
 // - Profil yoksa (GET 404) profil oluşturma formu gösterilir.
 // - Profil varsa bilgiler (düzenlenebilir), verilen dersler, ders çıkarma ve ders ekleme gösterilir.
 // Aynı hesap ders vermeye devam ederken /mentor/search ile başka mentor da arayabilir.
@@ -59,9 +59,9 @@ function CreateProfile({ onCreated }) {
   return (
     <div className="profile-start">
       <section className="card">
-        <h2>Mentor profili oluştur</h2>
+        <h2>Mentör profili oluştur</h2>
         <p className="text-muted">
-          Henüz mentor profilin yok. Profil oluşturunca ders ekleyebilir ve diğer öğrencilerin
+          Henüz mentör profilin yok. Profil oluşturunca ders ekleyebilir ve diğer öğrencilerin
           aramalarında görünebilirsin. Ders almaya devam etmek için ayrı hesap gerekmez.
         </p>
         <ProfileForm submitLabel="Profili oluştur" onSubmit={create} />
@@ -171,7 +171,7 @@ export default function MentorProfile() {
 
   return (
     <main className="container">
-      <h1>Mentor profilim</h1>
+      <h1>Mentör profilim</h1>
 
       {status === 'loading' && <p className="text-muted">Profil yükleniyor…</p>}
 
@@ -188,7 +188,7 @@ export default function MentorProfile() {
       {status === 'ready' && <ReadyProfile profile={profile} setProfile={setProfile} />}
 
       <p className="page-footnote">
-        Sen de destek almak mı istiyorsun? <Link to="/mentor/search">Başka mentorları ara</Link>
+        Sen de destek almak mı istiyorsun? <Link to="/mentor/search">Başka mentörleri ara</Link>
       </p>
     </main>
   )

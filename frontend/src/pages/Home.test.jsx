@@ -179,12 +179,12 @@ describe('Ana sayfa — giriş yapmış', () => {
     )
   })
 
-  it('randevu yoksa mentor aramaya yönlendirir', async () => {
+  it('randevu yoksa mentör aramaya yönlendirir', async () => {
     serve()
     renderHome()
     const panel = screen.getByRole('region', { name: 'Sıradaki randevun' })
     await within(panel).findByText('Onaylanmış yaklaşan bir randevun yok.')
-    expect(within(panel).getByRole('link', { name: 'Mentor ara' })).toHaveAttribute(
+    expect(within(panel).getByRole('link', { name: 'Mentör ara' })).toHaveAttribute(
       'href',
       '/mentor/search',
     )

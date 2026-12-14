@@ -19,7 +19,7 @@ const PATHS = [
     id: 'teach',
     title: 'Ders vermek için',
     steps: [
-      'Mentor profilini oluştur; verebileceğin dersleri ve aldığın harf notunu ekle.',
+      'Mentör profilini oluştur; verebileceğin dersleri ve aldığın harf notunu ekle.',
       'Mentör takviminde uygun olduğun gün ve saatleri aç.',
       'Gelen talepleri onayla ya da reddet; görüşme bitince tamamlandı olarak işaretle.',
     ],

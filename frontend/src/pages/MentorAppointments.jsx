@@ -37,10 +37,10 @@ function LoadError({ error, onRetry }) {
   if (error.status === 404) {
     return (
       <section className="card">
-        <h2>Önce mentor profili oluştur</h2>
-        <p>Uygun saat ekleyebilmek ve randevu talebi alabilmek için bir mentor profilin olmalı.</p>
+        <h2>Önce mentör profili oluştur</h2>
+        <p>Uygun saat ekleyebilmek ve randevu talebi alabilmek için bir mentör profilin olmalı.</p>
         <Link to="/mentor/profile" className="btn btn-primary">
-          Mentor profili oluştur
+          Mentör profili oluştur
         </Link>
       </section>
     )
