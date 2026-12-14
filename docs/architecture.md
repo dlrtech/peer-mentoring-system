@@ -131,7 +131,8 @@ Güvenlik modülünde kullanılan bileşenler:
 Faz 4 ve Faz 5 ile eklenenler:
 
 - `get_current_user` her istekte kullanıcıyı DB'den okur; kapatılmış hesabın (`deleted_at`)
-  süresi dolmamış token'ı da 401 alır.
+  ve parola değişiminden (`password_changed_at`) önce verilmiş token'ın süresi dolmamış olsa da
+  401 alır. Token'da `exp`, `sub` ve `iat` zorunludur.
 - `get_verified_user` doğrulanmamış kullanıcıya 403 döner; `is_admin` istemciden verilemez.
 - Parola kontrolü yapan hassas uçlarda kullanıcı başına deneme sınırı (15 dakikada 5)
   Argon2'den önce uygulanır.
@@ -422,8 +423,10 @@ Açık token'lar `get_current_user` içinde `deleted_at` kontrolüyle 401 alır.
 - **Kapat ve yeniden kaydol engelleri sıfırlar.** Aynı e-posta yeni kullanıcı kimliği alır;
   önceki engeller ve şikâyet geçmişi geçmez. Admin'in askı yetkisi olmadığı için risk düşüktür.
   Kalıcı yasak eklenirse e-postanın tuzlu özeti saklanmalı ve KVKK ile tartılmalıdır.
-- **Parola değişince eski oturumlar açık kalır** (`ACCESS_TOKEN_EXPIRE_MINUTES`, varsayılan 30
-  dakika). Çözüm ayrı PR'dır: `users.password_changed_at` ve token `iat` karşılaştırması.
+- **Parola değişince eski oturumlar kapanır.** `users.password_changed_at` doldurulur;
+  `get_current_user` token `iat` değeri bundan eskiyse 401 döner (ele geçirilmiş oturum da,
+  değişikliği yapan oturum da). `iat` saniye çözünürlüklü olduğu için en fazla 1 saniyelik
+  pencere kalır; daha sıkı iptal gerekirse token'a sürüm sayacı eklenmelidir.
 
 ## 19. Migration Zinciri (Faz 5 başlangıcı)
 
@@ -438,7 +441,8 @@ Açık token'lar `get_current_user` içinde `deleted_at` kontrolüyle 401 alır.
 | 87ef6a1e1f7b | Bildirimler |
 | 498af8accd3a | Engelleme ve şikâyet |
 | b7e2c4a91d3f | users.deleted_at (PR #51) |
-| e4a8d2c61f07 | Şikâyet kararı alanları (head, PR #52) |
+| e4a8d2c61f07 | Şikâyet kararı alanları (PR #52) |
+| c3d9f1a7b5e2 | users.password_changed_at (head, token iptali) |
 
 Puanlama ve yorum
 modeli de eklendiğinde bu tablo ve Bölüm 13 güncellenir.

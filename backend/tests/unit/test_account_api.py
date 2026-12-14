@@ -9,6 +9,9 @@ FOR UPDATE kilitleri burada denenmez (bkz. tests/integration/test_account_postgr
   test_delete_account_wrong_password_keeps_account,
   test_delete_account_removes_mentor_presence,
   test_email_can_be_registered_again_after_deletion
+- QR-02 / F3-03 (token iptali, Mert'in #51 incelemesi madde 1):
+  test_password_change_revokes_older_tokens, test_new_login_after_password_change_works,
+  test_password_change_does_not_touch_other_users
 """
 
 import os
@@ -17,6 +20,7 @@ os.environ.setdefault("DATABASE_URL", "sqlite://")
 
 from datetime import datetime, timedelta, timezone
 
+import jwt
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
@@ -184,6 +188,49 @@ def test_change_password_replaces_old_one(client, ayse):
 
     assert login(client).status_code == 401
     assert login(client, password=NEW_PASSWORD).status_code == 200
+
+
+def old_token(user_id, seconds_ago=10):
+    """Parola değişiminden önceki bir saniyede verilmiş token (iat saniyeye yuvarlıdır)."""
+    issued = datetime.now(timezone.utc) - timedelta(seconds=seconds_ago)
+    payload = {"sub": str(user_id), "iat": issued, "exp": issued + timedelta(minutes=30)}
+    return jwt.encode(payload, os.environ["SECRET_KEY"], algorithm="HS256")
+
+
+def test_password_change_revokes_older_tokens(client, ayse):
+    stolen, own = old_token(ayse), old_token(ayse, seconds_ago=5)
+    assert client.get("/auth/me", headers={"Authorization": f"Bearer {stolen}"}).status_code == 200
+
+    response = client.post(
+        "/auth/change-password",
+        json={"current_password": PASSWORD, "new_password": NEW_PASSWORD},
+        headers={"Authorization": f"Bearer {own}"},
+    )
+
+    assert response.status_code == 200
+    for token in (stolen, own):  # ele geçirilmiş oturum da, değişikliği yapan oturum da kapanır
+        assert client.get("/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401
+
+
+def test_new_login_after_password_change_works(client, ayse):
+    assert change_password(client, ayse).status_code == 200
+
+    token = login(client, password=NEW_PASSWORD).json()["access_token"]
+    assert client.get("/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+
+
+def test_password_change_does_not_touch_other_users(client, session_factory, ayse):
+    db = session_factory()
+    other = User(full_name="Başka Kullanıcı", email="baska@example.com",
+                 password_hash=hash_password(PASSWORD), is_verified=True)
+    db.add(other)
+    db.commit()
+    other_id = other.id
+    db.close()
+    other_token = old_token(other_id)
+
+    assert change_password(client, ayse).status_code == 200
+    assert client.get("/auth/me", headers={"Authorization": f"Bearer {other_token}"}).status_code == 200
 
 
 def test_change_password_wrong_current_returns_400(client, ayse):

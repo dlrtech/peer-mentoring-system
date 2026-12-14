@@ -11,6 +11,8 @@ POST /auth/delete-account      -> 200  hesabı kapatır ve anonimleştirir (Faz 
 Parola hash'leme ve token üretimi Mert'in app.security modüllerinden gelir.
 """
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -190,9 +192,10 @@ def change_password(
             detail=SAME_PASSWORD,
         )
 
-    # Daha önce verilmiş token'lar süreleri dolana kadar geçerli kalır
-    # (token yalnız kullanıcı ID'si taşır).
+    # Bu andan önce verilmiş token'lar (bu oturum dahil) get_current_user'da 401 alır;
+    # kullanıcı yeni parolayla tekrar giriş yapar.
     user.password_hash = hash_password(payload.new_password)
+    user.password_changed_at = datetime.now(timezone.utc)
     db.commit()
 
     return MessageResponse(detail="Parolanız değiştirildi.")

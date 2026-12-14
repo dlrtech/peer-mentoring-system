@@ -2,12 +2,13 @@
 
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuth } from '../auth/AuthContext.jsx'
 import * as accountApi from '../services/accountApi.js'
 import { ApiError } from '../services/api.js'
 import Account from './Account.jsx'
+import Login from './Login.jsx'
 
 vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }))
 vi.mock('../services/accountApi.js', () => ({
@@ -75,6 +76,39 @@ describe('Hesabım', () => {
     await fillPasswords(user, 'yanlis-parola', 'YeniParola1')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Mevcut parola hatalı.')
+  })
+
+  it('parola değişince oturumu kapatıp girişe yönlendirir (eski token geçersiz)', async () => {
+    accountApi.changePassword.mockResolvedValue({})
+    const user = setup()
+
+    await fillPasswords(user, 'EskiParola1', 'YeniParola1')
+
+    expect(accountApi.changePassword).toHaveBeenCalledWith({
+      currentPassword: 'EskiParola1',
+      newPassword: 'YeniParola1',
+    })
+    await vi.waitFor(() => expect(logout).toHaveBeenCalled())
+  })
+
+  it('parola değişince giriş sayfasına gidip bilgi mesajını gösterir', async () => {
+    accountApi.changePassword.mockResolvedValue({})
+    render(
+      <MemoryRouter initialEntries={['/hesabim']}>
+        <Routes>
+          <Route path="/hesabim" element={<Account />} />
+          <Route path="/login" element={<Login />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const user = userEvent.setup()
+
+    await fillPasswords(user, 'EskiParola1', 'YeniParola1')
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Parolan değiştirildi. Güvenlik için tüm oturumların kapatıldı',
+    )
+    expect(screen.queryByLabelText('Mevcut parola')).not.toBeInTheDocument()
   })
 
   it('hesabı onay ve parola olmadan kapatmaz', async () => {
