@@ -38,11 +38,11 @@ def create_access_token(user_id: int) -> str:
     return jwt.encode(payload, secret, algorithm=algorithm)
 
 
-def decode_access_token(token: str) -> Optional[int]:
-    """Geçerli token'da kullanıcı ID'sini, süresi dolmuş/imzası bozuk/eksik alanlı token'da None döndürür."""
+def decode_access_token(token: str) -> Optional[tuple[int, int]]:
+    """Geçerli token'da (kullanıcı ID'si, iat saniyesi), süresi dolmuş/imzası bozuk/eksik alanlı token'da None."""
     secret, algorithm, _ = _settings()
     try:
-        payload = jwt.decode(token, secret, algorithms=[algorithm], options={"require": ["exp", "sub"]})
-        return int(payload["sub"])
-    except (jwt.InvalidTokenError, ValueError):
+        payload = jwt.decode(token, secret, algorithms=[algorithm], options={"require": ["exp", "sub", "iat"]})
+        return int(payload["sub"]), int(payload["iat"])
+    except (jwt.InvalidTokenError, ValueError, TypeError):
         return None

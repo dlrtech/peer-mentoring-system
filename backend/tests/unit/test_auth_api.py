@@ -190,7 +190,7 @@ def test_login_returns_bearer_token_for_registered_user(client):
     assert response.status_code == 200
     body = response.json()
     assert body["token_type"] == "bearer"
-    assert decode_access_token(body["access_token"]) == user_id
+    assert decode_access_token(body["access_token"])[0] == user_id
 
 
 def test_login_accepts_email_in_any_case(client):

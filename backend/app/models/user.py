@@ -29,6 +29,9 @@ class User(Base):
     # Dolu ise hesap kapatılmıştır: kişisel veriler anonimleştirilir, giriş yapılamaz.
     deleted_at = Column(DateTime(timezone=True), nullable=True)
 
+    # Dolu ise bu andan önce verilmiş token'lar geçersizdir (parola değişince eski oturumlar kapanır).
+    password_changed_at = Column(DateTime(timezone=True), nullable=True)
+
     mentor_profile = relationship(
         "MentorProfile",
         back_populates="user",
