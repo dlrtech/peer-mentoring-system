@@ -107,6 +107,8 @@ function PasswordForm() {
     try {
       await accountApi.changePassword({ currentPassword: form.current, newPassword: form.next })
       // Backend parola değişiminden önce verilmiş tüm token'ları (bu oturum dahil) geçersiz kılar.
+      // Önce yönlendir: logout() önce çalışsa korumalı rota /login'e kendi state'iyle ({ from })
+      // gönderir, passwordChanged bilgisi kaybolur ve girişten sonra /hesabim'a dönülür.
       navigate('/login', { replace: true, state: { passwordChanged: true } })
       logout()
     } catch (error) {

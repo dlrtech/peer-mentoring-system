@@ -12,13 +12,21 @@ const LOGIN_POINTS = [
   'Ders vermek istersen profilin ve takvimin aynı hesapta.',
 ]
 
+// Başka bir sayfa buraya state ile yönlendirdiyse gösterilecek bilgi (Login'in CC'si artmasın diye ayrı).
+function loginNotice(state) {
+  if (state?.passwordChanged) {
+    return 'Parolan değiştirildi. Güvenlik için tüm oturumların kapatıldı; yeni parolanla giriş yap.'
+  }
+  if (state?.sessionExpired) return 'Oturumunun süresi doldu. Devam etmek için tekrar giriş yap.'
+  return null
+}
+
 export default function Login() {
   const { login, isAuthenticated } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const redirectTo = location.state?.from ?? '/'
-  const sessionExpired = Boolean(location.state?.sessionExpired)
-  const passwordChanged = Boolean(location.state?.passwordChanged)
+  const notice = loginNotice(location.state)
 
   const [form, setForm] = useState({ email: '', password: '' })
   const [errors, setErrors] = useState({})
@@ -63,15 +71,9 @@ export default function Login() {
       <section className="card auth-card">
         <h1>Giriş yap</h1>
 
-        {sessionExpired && !submitError && (
+        {notice && !submitError && (
           <div className="alert alert-info" role="status">
-            Oturumunun süresi doldu. Devam etmek için tekrar giriş yap.
-          </div>
-        )}
-
-        {passwordChanged && !submitError && (
-          <div className="alert alert-info" role="status">
-            Parolan değiştirildi. Güvenlik için tüm oturumların kapatıldı; yeni parolanla giriş yap.
+            {notice}
           </div>
         )}
 
