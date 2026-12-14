@@ -142,7 +142,7 @@ def test_tampered_payload_returns_401(client, data):
     assert me(client, forged).status_code == 401
 
 
-@pytest.mark.parametrize("missing", ["exp", "sub"])
+@pytest.mark.parametrize("missing", ["exp", "sub", "iat"])
 def test_token_without_required_claim_returns_401(client, data, missing):
     token = jwt.encode(_payload(data["mehmet"], **{missing: None}), SECRET, algorithm="HS256")
     assert me(client, token).status_code == 401

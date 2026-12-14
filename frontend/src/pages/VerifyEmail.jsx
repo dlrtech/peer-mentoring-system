@@ -61,8 +61,8 @@ function useEmailVerification(token) {
 
 // Sol paneldeki maddeler (görünüm: Berat): doğrulamadan sonra neler açılır.
 const VERIFY_POINTS = [
-  'Doğrulanan hesapla mentor arayabilir ve randevu talep edebilirsin.',
-  'Ders vermek istersen mentor profilini aynı hesaptan açarsın.',
+  'Doğrulanan hesapla mentör arayabilir ve randevu talep edebilirsin.',
+  'Ders vermek istersen mentör profilini aynı hesaptan açarsın.',
   'Bağlantı tek kullanımlık; süresi dolarsa yenisini isteyebilirsin.',
 ]
 
@@ -87,7 +87,7 @@ function SuccessResult({ isAuthenticated }) {
   return (
     <>
       <div className="alert alert-success" role="status">
-        <strong>Hesabın doğrulandı.</strong> Artık mentor profili oluşturabilir ve mentor
+        <strong>Hesabın doğrulandı.</strong> Artık mentör profili oluşturabilir ve mentör
         arayabilirsin.
       </div>
       <NextStepLink isAuthenticated={isAuthenticated} />

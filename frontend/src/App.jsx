@@ -37,7 +37,7 @@ function NotFound() {
           Ana sayfaya dön
         </Link>
         <Link to="/mentor/search" className="btn btn-secondary">
-          Mentor ara
+          Mentör ara
         </Link>
       </div>
     </main>

@@ -115,7 +115,7 @@ function NextAppointmentPanel({ status, summary, error }) {
       <div className="next-empty">
         <p>Onaylanmış yaklaşan bir randevun yok.</p>
         <Link to="/mentor/search" className="btn btn-primary">
-          Mentor ara
+          Mentör ara
         </Link>
       </div>
     )
@@ -193,18 +193,18 @@ export default function Dashboard() {
           <h2 id="choice-learn">Ders al</h2>
           <p className="text-muted">Zorlandığın dersin adını yaz, o dersi veren akranlarını bul.</p>
           <Link to="/mentor/search" className="btn btn-primary">
-            Mentor ara
+            Mentör ara
           </Link>
         </section>
 
         <section className="card choice-card choice-teach" aria-labelledby="choice-teach">
           <h2 id="choice-teach">Ders ver</h2>
           <p className="text-muted">
-            Mentor profilini oluştur, verebileceğin dersleri ekle; diğer öğrenciler seni aramada
+            Mentör profilini oluştur, verebileceğin dersleri ekle; diğer öğrenciler seni aramada
             bulsun.
           </p>
           <Link to="/mentor/profile" className="btn btn-primary">
-            Mentor profilime git
+            Mentör profilime git
           </Link>
         </section>
       </div>

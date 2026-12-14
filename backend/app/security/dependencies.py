@@ -7,6 +7,7 @@ Kullanım (router'larda):
 Token yalnız kullanıcı ID'si taşır; kullanıcı ve is_verified/is_admin her istekte DB'den okunur.
 """
 
+from datetime import timezone
 from typing import Optional
 
 from fastapi import Depends, HTTPException, status
@@ -33,17 +34,29 @@ def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
     db: Session = Depends(get_db),
 ) -> User:
-    """Token yok, geçersiz, kullanıcı DB'de yok veya hesap kapatılmışsa 401; aksi halde giriş yapan User."""
+    """Token yok/geçersiz, kullanıcı yok, hesap kapatılmış veya token parola değişiminden eskiyse 401."""
     if credentials is None:
         raise _unauthorized()
-    user_id = decode_access_token(credentials.credentials)
-    if user_id is None:
+    decoded = decode_access_token(credentials.credentials)
+    if decoded is None:
         raise _unauthorized()
+    user_id, issued_at = decoded
     user = db.get(User, user_id)
-    # Kapatılmış hesabın süresi dolmamış token'ı da geçersizdir.
-    if user is None or user.deleted_at is not None:
+    # Kapatılmış hesabın ve parola değişmeden önce verilmiş token'ın süresi dolmamış olsa da geçersizdir.
+    if user is None or user.deleted_at is not None or _issued_before_password_change(user, issued_at):
         raise _unauthorized()
     return user
+
+
+def _issued_before_password_change(user: User, issued_at: int) -> bool:
+    # shortcut: iat saniyeye yuvarlıdır; değişiklikle aynı saniyede verilmiş eski token geçerli kalır
+    # (en fazla 1 sn). Daha sıkı iptal gerekirse token'a sürüm sayacı (token_version) eklenmeli.
+    changed = user.password_changed_at
+    if changed is None:
+        return False
+    if changed.tzinfo is None:  # SQLite saat dilimini saklamaz; değer UTC yazılır
+        changed = changed.replace(tzinfo=timezone.utc)
+    return issued_at < int(changed.timestamp())
 
 
 def get_verified_user(user: User = Depends(get_current_user)) -> User:

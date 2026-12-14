@@ -1,4 +1,4 @@
-// Ders adına göre mentor arama ekranı (sorumlu: Miraç). Rota: /mentor/search
+// Ders adına göre mentör arama ekranı (sorumlu: Miraç). Rota: /mentor/search
 // Durumlar: başlangıç, yükleniyor, sonuç listesi, boş sonuç ([]), hata.
 // Kendi profilini dışarıda bırakma işi backend'dedir (Yusuf, search.py).
 //
@@ -192,7 +192,7 @@ function NoResults({ searchedFor }) {
     <div className="card search-empty">
       <h2>Sonuç bulunamadı</h2>
       <p className="text-muted">
-        “{searchedFor}” dersini veren başka bir mentor yok. Farklı bir ders adı veya daha kısa bir
+        “{searchedFor}” dersini veren başka bir mentör yok. Farklı bir ders adı veya daha kısa bir
         kelime dene.
       </p>
     </div>
@@ -223,17 +223,17 @@ function RatingFilter({ value, onChange }) {
 }
 
 function countText(searchedFor, count, minRating) {
-  if (minRating === null) return `“${searchedFor}” için ${count} mentor bulundu.`
-  return `“${searchedFor}” için ${minRatingLabel(minRating)} puanlı ${count} mentor bulundu.`
+  if (minRating === null) return `“${searchedFor}” için ${count} mentör bulundu.`
+  return `“${searchedFor}” için ${minRatingLabel(minRating)} puanlı ${count} mentör bulundu.`
 }
 
 // Filtreyle hiç sonuç gelmediyse ders aramasının boş sonucundan ayrı bir mesaj gösterilir.
 function FilteredEmpty({ onClear }) {
   return (
     <div className="card search-empty">
-      <p>Bu puan filtresine uyan mentor yok.</p>
+      <p>Bu puan filtresine uyan mentör yok.</p>
       <button type="button" className="btn btn-secondary" onClick={onClear}>
-        Tüm mentorları göster
+        Tüm mentörleri göster
       </button>
     </div>
   )
@@ -339,7 +339,7 @@ export default function MentorSearch() {
 
   return (
     <main className="container">
-      <h1>Mentor ara</h1>
+      <h1>Mentör ara</h1>
       <p className="text-muted">
         Destek almak istediğin dersi yaz; o dersi veren öğrencileri listeleyelim.
       </p>

@@ -40,7 +40,7 @@ async function searchFor(user, text) {
   )
   await user.type(screen.getByLabelText('Ders adı'), text)
   await user.click(screen.getByRole('button', { name: 'Ara' }))
-  await screen.findByText(/mentor bulundu/)
+  await screen.findByText(/mentör bulundu/)
 }
 
 beforeEach(() => {
@@ -69,7 +69,7 @@ describe('"En az puan" filtresi', () => {
     const user = userEvent.setup()
     await user.type(screen.getByLabelText('Ders adı'), 'matematik')
     await user.click(screen.getByRole('button', { name: 'Ara' }))
-    await screen.findByText(/mentor bulundu/)
+    await screen.findByText(/mentör bulundu/)
     expect(filterButton('Tümü')).toHaveAttribute('aria-pressed', 'true')
     expect(searchMentors).toHaveBeenCalledWith('matematik', { signal: expect.any(AbortSignal) })
   })
@@ -83,7 +83,7 @@ describe('"En az puan" filtresi', () => {
       signal: expect.any(AbortSignal),
       minRating: 4,
     })
-    expect(await screen.findByText('“matematik” için 4+ puanlı 2 mentor bulundu.')).toBeVisible()
+    expect(await screen.findByText('“matematik” için 4+ puanlı 2 mentör bulundu.')).toBeVisible()
     expect(names()).toEqual(['Zeynep Arslan', 'Can Demir'])
     expect(filterButton('4+')).toHaveAttribute('aria-pressed', 'true')
     expect(
@@ -105,15 +105,15 @@ describe('"En az puan" filtresi', () => {
     })
   })
 
-  it('filtreyle sonuç yoksa ayrı mesaj; "Tüm mentorları göster" filtresiz yeniden arar', async () => {
+  it('filtreyle sonuç yoksa ayrı mesaj; "Tüm mentörleri göster" filtresiz yeniden arar', async () => {
     const user = userEvent.setup()
     await searchFor(user, 'matematik')
     searchMentors.mockResolvedValueOnce([])
     await user.click(filterButton('4,5+'))
-    expect(await screen.findByText('Bu puan filtresine uyan mentor yok.')).toBeInTheDocument()
+    expect(await screen.findByText('Bu puan filtresine uyan mentör yok.')).toBeInTheDocument()
     expect(screen.queryByText('Sonuç bulunamadı')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Tüm mentorları göster' }))
-    expect(await screen.findByText('“matematik” için 3 mentor bulundu.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tüm mentörleri göster' }))
+    expect(await screen.findByText('“matematik” için 3 mentör bulundu.')).toBeInTheDocument()
     expect(searchMentors).toHaveBeenLastCalledWith('matematik', {
       signal: expect.any(AbortSignal),
     })

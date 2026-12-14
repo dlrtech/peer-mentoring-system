@@ -87,6 +87,8 @@ function passwordProblem({ current, next, repeat }) {
 }
 
 function PasswordForm() {
+  const { logout } = useAuth()
+  const navigate = useNavigate()
   const [form, setForm] = useState(EMPTY_PASSWORDS)
   const [result, setResult] = useState(null)
   const [saving, setSaving] = useState(false)
@@ -104,11 +106,13 @@ function PasswordForm() {
     setResult(null)
     try {
       await accountApi.changePassword({ currentPassword: form.current, newPassword: form.next })
-      setForm(EMPTY_PASSWORDS)
-      setResult({ ok: true, text: 'Parolan değiştirildi.' })
+      // Backend parola değişiminden önce verilmiş tüm token'ları (bu oturum dahil) geçersiz kılar.
+      // Önce yönlendir: logout() önce çalışsa korumalı rota /login'e kendi state'iyle ({ from })
+      // gönderir, passwordChanged bilgisi kaybolur ve girişten sonra /hesabim'a dönülür.
+      navigate('/login', { replace: true, state: { passwordChanged: true } })
+      logout()
     } catch (error) {
       setResult({ ok: false, text: error.status === 400 ? WRONG_PASSWORD : error.message })
-    } finally {
       setSaving(false)
     }
   }

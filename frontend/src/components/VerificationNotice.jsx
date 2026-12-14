@@ -107,7 +107,7 @@ export default function VerificationNotice() {
     <div className="alert alert-warning verification-notice" role="status">
       <p>
         <strong>Hesabın henüz doğrulanmadı.</strong> {user.email} adresine gönderilen bağlantıya
-        tıkla. Mentor profili oluşturma ve mentor arama hesabın doğrulandıktan sonra açılır.
+        tıkla. Mentör profili oluşturma ve mentör arama hesabın doğrulandıktan sonra açılır.
       </p>
       <button
         type="button"

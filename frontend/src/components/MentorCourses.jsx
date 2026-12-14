@@ -1,4 +1,4 @@
-// Mentor profilindeki "Verdiğin dersler" bölümü (sorumlu: Miraç).
+// Mentör profilindeki "Verdiğin dersler" bölümü (sorumlu: Miraç).
 // - Ders listesi: "KOD · Ad", varsa harf notu ve onaylı "Çıkar" (DELETE /mentors/courses/{id})
 // - Ders ekleme: ders + isteğe bağlı harf notu (POST /mentors/courses)
 // Notu değiştirmek için ayrı bir uç yoktur (api-contract §12): ders çıkarılıp notuyla yeniden eklenir.

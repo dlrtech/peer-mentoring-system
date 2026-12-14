@@ -1,4 +1,4 @@
-// Mentor profili, ders listesi ve mentor arama istekleri (sorumlu: Miraç).
+// Mentör profili, ders listesi ve mentör arama istekleri (sorumlu: Miraç).
 // Tüm istekler Berat'ın ortak api.js katmanından geçer; token ve hata mesajları orada yönetilir.
 //
 // Örnek veri modu: backend hazır olmadan ekranları denemek için
@@ -101,7 +101,7 @@ const copy = (value) => structuredClone(value)
 const mockApi = {
   async getMyProfile() {
     await delay()
-    if (!mockMyProfile) throw new ApiError(404, 'Mentor profili bulunamadı', { hadToken: true })
+    if (!mockMyProfile) throw new ApiError(404, 'Mentör profili bulunamadı', { hadToken: true })
     return copy(mockMyProfile)
   },
   async createProfile({ bio, department }) {
@@ -118,7 +118,7 @@ const mockApi = {
   },
   async updateProfile(changes) {
     await delay()
-    if (!mockMyProfile) throw new ApiError(404, 'Mentor profili bulunamadı', { hadToken: true })
+    if (!mockMyProfile) throw new ApiError(404, 'Mentör profili bulunamadı', { hadToken: true })
     // Sözleşme: en az bir alan gönderilmeli; yalnız gönderilen alanlar değişir.
     if (changes.bio === undefined && changes.department === undefined) {
       throw new ApiError(422, [{ loc: ['body'], msg: 'En az bir alan göndermelisiniz.' }])
@@ -134,7 +134,7 @@ const mockApi = {
   },
   async addCourse(courseId, letterGrade) {
     await delay()
-    if (!mockMyProfile) throw new ApiError(404, 'Mentor profili bulunamadı', { hadToken: true })
+    if (!mockMyProfile) throw new ApiError(404, 'Mentör profili bulunamadı', { hadToken: true })
     const course = mockCourses.find((item) => item.id === courseId)
     if (!course) throw new ApiError(404, 'Ders bulunamadı', { hadToken: true })
     if (mockMyProfile.courses.some((item) => item.id === courseId)) {
@@ -159,7 +159,7 @@ const mockApi = {
   },
   async removeCourse(courseId) {
     await delay()
-    if (!mockMyProfile) throw new ApiError(404, 'Mentor profili bulunamadı', { hadToken: true })
+    if (!mockMyProfile) throw new ApiError(404, 'Mentör profili bulunamadı', { hadToken: true })
     const index = mockMyProfile.courses.findIndex((item) => item.id === courseId)
     if (index === -1) throw new ApiError(404, 'Ders profilde yok', { hadToken: true })
     mockMyProfile.courses.splice(index, 1)
