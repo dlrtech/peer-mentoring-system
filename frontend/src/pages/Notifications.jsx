@@ -11,6 +11,17 @@ import { listNotifications, markAllRead, markRead, PAGE_SIZE } from '../services
 
 const GONE_MESSAGE = 'Bu bildirim artık bulunamadı; listeden kaldırıldı.'
 
+// Tür simgesi (görünüm: Berat). Süs: tür adı zaten metin olarak yazılı, simge aria-hidden.
+const TYPE_ICONS = {
+  appointment_requested: { icon: '?', tone: 'primary' },
+  appointment_approved: { icon: '✓', tone: 'success' },
+  appointment_completed: { icon: '★', tone: 'success' },
+  appointment_rejected: { icon: '✕', tone: 'muted' },
+  appointment_cancelled: { icon: '⊘', tone: 'muted' },
+  new_message: { icon: '✉', tone: 'accent' },
+}
+const typeIcon = (type) => TYPE_ICONS[type] ?? { icon: '•', tone: 'muted' }
+
 // Liste açıkken yeni bildirim gelirse sonraki sayfada bir kayıt tekrar gelebilir (sözleşme §16).
 function appendNew(current, incoming) {
   const seen = new Set(current.map((item) => item.id))
@@ -48,6 +59,7 @@ function NotificationItem({ item, pending, focus, onMarkRead }) {
   useEffect(() => {
     if (focus) ref.current?.focus()
   }, [focus])
+  const { icon, tone } = typeIcon(item.type)
 
   return (
     <li
@@ -55,6 +67,9 @@ function NotificationItem({ item, pending, focus, onMarkRead }) {
       tabIndex={-1}
       className={item.is_read ? 'notification' : 'notification notification-unread'}
     >
+      <span className={`notification-icon notification-icon-${tone}`} aria-hidden="true">
+        {icon}
+      </span>
       <div className="notification-body">
         <p className="notification-meta">
           <span className="badge badge-neutral">{typeLabel(item.type)}</span>{' '}
@@ -75,7 +90,7 @@ function NotificationItem({ item, pending, focus, onMarkRead }) {
       {!item.is_read && (
         <button
           type="button"
-          className="btn btn-secondary btn-small"
+          className="btn btn-ghost btn-small notification-mark"
           disabled={pending}
           aria-label={`Okundu işaretle: ${item.message}`}
           onClick={() => onMarkRead(item)}
@@ -172,11 +187,16 @@ function NotificationList({ firstPage }) {
     )
   }
 
-  const hasUnread = unreadCount > 0 || items.some((item) => !item.is_read)
+  const unreadShown = items.filter((item) => !item.is_read).length
+  const hasUnread = unreadCount > 0 || unreadShown > 0
+  const unreadTotal = Math.max(unreadCount, unreadShown)
 
   return (
     <>
-      <div className="actions" style={{ marginBottom: 'var(--space-4)' }}>
+      <div className="notification-toolbar">
+        <p className="text-muted">
+          {hasUnread ? `${unreadTotal} okunmamış bildirimin var.` : 'Hepsini okudun.'}
+        </p>
         <button
           type="button"
           className="btn btn-secondary"

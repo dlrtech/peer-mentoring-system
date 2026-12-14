@@ -13,31 +13,22 @@ import {
 } from '../services/mentorApi.js'
 import { addCourseErrorMessage, removeCourseErrorMessage } from '../services/mentorProfileRules.js'
 
-const listStyle = { listStyle: 'none', padding: 0, margin: '0 0 var(--space-4)' }
-
-const itemStyle = {
-  display: 'flex',
-  alignItems: 'center',
-  flexWrap: 'wrap',
-  gap: 'var(--space-2)',
-  padding: 'var(--space-2) 0',
-  borderBottom: '1px solid var(--color-border)',
-}
-
-const fieldRowStyle = { display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }
-
 function CourseItem({ course, removing, onRemove }) {
   const [confirming, setConfirming] = useState(false)
   const label = courseLabel(course)
 
   return (
-    <li style={itemStyle}>
-      <span className="course-label" style={{ flex: '1 1 200px' }}>
-        {label}
-      </span>
-      {course.letter_grade && <span className="badge">Not: {course.letter_grade}</span>}
+    <li className="taught-course">
+      <span className="course-label">{label}</span>
+      {course.letter_grade && (
+        <span className="badge taught-course-grade">Not: {course.letter_grade}</span>
+      )}
       {confirming ? (
-        <span role="group" aria-label={`${label} dersini çıkarmayı onayla`} style={fieldRowStyle}>
+        <span
+          role="group"
+          aria-label={`${label} dersini çıkarmayı onayla`}
+          className="taught-course-confirm"
+        >
           <button
             type="button"
             className="btn btn-primary btn-small"
@@ -58,7 +49,7 @@ function CourseItem({ course, removing, onRemove }) {
       ) : (
         <button
           type="button"
-          className="btn btn-secondary btn-small"
+          className="btn btn-ghost btn-small taught-course-remove"
           aria-label={`${label} dersini çıkar`}
           onClick={() => setConfirming(true)}
         >
@@ -125,9 +116,9 @@ function AddCourseForm({ myCourses, onAdded, onMessage }) {
   }
 
   return (
-    <form onSubmit={handleAdd} noValidate>
-      <div style={fieldRowStyle}>
-        <div className="field" style={{ flex: '2 1 240px' }}>
+    <form onSubmit={handleAdd} noValidate className="add-course-form">
+      <div className="add-course-row">
+        <div className="field">
           <label htmlFor="course-select">Ders ekle</label>
           <select
             id="course-select"
@@ -145,7 +136,7 @@ function AddCourseForm({ myCourses, onAdded, onMessage }) {
             ))}
           </select>
         </div>
-        <div className="field" style={{ flex: '1 1 160px' }}>
+        <div className="field">
           <label htmlFor="grade-select">Harf notun (isteğe bağlı)</label>
           <select
             id="grade-select"
@@ -163,7 +154,7 @@ function AddCourseForm({ myCourses, onAdded, onMessage }) {
           </select>
         </div>
       </div>
-      <p id="grade-hint" className="text-muted" style={{ fontSize: '0.875rem' }}>
+      <p id="grade-hint" className="field-hint">
         Notu değiştirmek için dersi çıkarıp notuyla yeniden ekleyebilirsin.
       </p>
       <button type="submit" className="btn btn-primary" disabled={adding || noneLeft}>
@@ -198,13 +189,13 @@ export default function MentorCourses({ courses, onAdded, onRemoved }) {
   }
 
   return (
-    <section className="card" style={{ marginTop: 'var(--space-6)' }}>
+    <section className="card taught-courses">
       <h2>Verdiğin dersler</h2>
 
       {courses.length === 0 ? (
         <p className="text-muted">Henüz ders eklemedin. Aşağıdan ilk dersini ekle.</p>
       ) : (
-        <ul style={listStyle}>
+        <ul className="taught-course-list">
           {courses.map((course) => (
             <CourseItem
               key={course.id}

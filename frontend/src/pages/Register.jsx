@@ -4,6 +4,7 @@
 
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import AuthLayout from '../components/auth/AuthLayout.jsx'
 import { register } from '../services/authApi.js'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -62,6 +63,12 @@ function Field({ id, label, error, hint, ...inputProps }) {
   )
 }
 
+const REGISTER_POINTS = [
+  'Randevu almak için mentörün açtığı saatlerden birini seçmen yeterli.',
+  'E-postanı doğrulayınca mentor arayabilir ve profil açabilirsin.',
+  'Mentör talebini onayladığında bildirim alırsın.',
+]
+
 export default function Register() {
   const [form, setForm] = useState({ fullName: '', email: '', password: '', passwordAgain: '' })
   const [errors, setErrors] = useState({})
@@ -113,8 +120,8 @@ export default function Register() {
 
   if (createdUser) {
     return (
-      <main className="container container-narrow">
-        <section className="card" aria-labelledby="register-done">
+      <AuthLayout title="Bir adım kaldı." points={REGISTER_POINTS}>
+        <section className="card auth-card" aria-labelledby="register-done">
           <h1 id="register-done">Kaydın alındı</h1>
           <div className="alert alert-info" role="status">
             <strong>Hesabın henüz doğrulanmadı.</strong> E-posta adresine bir doğrulama bağlantısı
@@ -128,13 +135,13 @@ export default function Register() {
             Giriş yap
           </Link>
         </section>
-      </main>
+      </AuthLayout>
     )
   }
 
   return (
-    <main className="container container-narrow">
-      <section className="card">
+    <AuthLayout title="Bu dersi geçen biri sana anlatsın." points={REGISTER_POINTS}>
+      <section className="card auth-card">
         <h1>Kayıt ol</h1>
         <p className="text-muted">
           Tek hesapla hem ders alabilir hem ders verebilirsin; kayıtta rol seçmen gerekmez.
@@ -196,6 +203,6 @@ export default function Register() {
           Zaten hesabın var mı? <Link to="/login">Giriş yap</Link>
         </p>
       </section>
-    </main>
+    </AuthLayout>
   )
 }

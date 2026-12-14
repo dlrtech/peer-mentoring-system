@@ -55,8 +55,8 @@ function NameForm() {
   }
 
   return (
-    <section className="card">
-      <h2>Bilgilerim</h2>
+    <section className="card account-section" aria-labelledby="account-info-title">
+      <h2 id="account-info-title">Bilgilerim</h2>
       <p className="text-muted">E-posta: {user.email}</p>
       <Message result={result} />
       <form onSubmit={handleSubmit} noValidate>
@@ -116,8 +116,8 @@ function PasswordForm() {
   }
 
   return (
-    <section className="card">
-      <h2>Parola değiştir</h2>
+    <section className="card account-section" aria-labelledby="account-password-title">
+      <h2 id="account-password-title">Parola değiştir</h2>
       <Message result={result} />
       <form onSubmit={handleSubmit} noValidate>
         <Field
@@ -188,8 +188,8 @@ function DeleteAccountForm() {
   }
 
   return (
-    <section className="card">
-      <h2>Hesabı kapat</h2>
+    <section className="card account-section account-danger" aria-labelledby="account-close-title">
+      <h2 id="account-close-title">Hesabı kapat</h2>
       <p>
         Adın ve e-postan silinir, mentör profilin kaldırılır, bekleyen ve yaklaşan randevuların
         iptal edilir. Bu işlem geri alınamaz.
@@ -206,7 +206,7 @@ function DeleteAccountForm() {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
-          <button type="submit" className="btn btn-primary" disabled={deleting}>
+          <button type="submit" className="btn btn-danger" disabled={deleting}>
             {deleting ? 'Kapatılıyor…' : 'Hesabımı kalıcı olarak kapat'}
           </button>{' '}
           <button
@@ -229,7 +229,7 @@ function DeleteAccountForm() {
 
 export default function Account() {
   return (
-    <main className="container container-narrow">
+    <main className="container account-page">
       <h1>Hesabım</h1>
       <NameForm />
       <PasswordForm />

@@ -377,8 +377,14 @@ iptal edilmez.
 (`open`, `resolved`, `dismissed`), `created_at`. Aynı randevuda aynı kişi bir kez şikâyet
 edebilir (`uq_complaints_appointment_reporter`); kişi kendini şikâyet edemez.
 
-Şikâyet otomatik ceza üretmez. Admin incelemesi ve gerekçeli karar Faz 5'te Admin API
-(PR #52) ile eklenmektedir; bu bölüm o PR birleştiğinde güncellenmelidir.
+Şikâyet otomatik ceza üretmez; admin gerekçeli karar verir (Faz 5, UC-7, `api-contract.md` §24).
+Karar şikâyet satırında denetim kaydı olarak kalır: `decided_by_user_id` (users, RESTRICT),
+`decision_reason`, `decided_at`. `ck_complaint_decision` açık şikâyette üç alanın da boş,
+`resolved`/`dismissed` şikâyette üçünün de dolu olmasını zorunlu tutar. Karar değiştirilemez
+(ikinci karar 409); `decide_complaint` satırı `FOR UPDATE` ile kilitler, böylece aynı anda karar
+veren iki admin'den ikincisi ilkini ezemez. Admin taraf olduğu şikâyete karar veremez (403).
+`is_admin` istemciden verilemez; `python -m scripts.make_admin <e-posta>` ile doğrulanmış ve
+kapatılmamış hesaba elle verilir. İstatistiklerde kapatılmış hesaplar sayılmaz.
 
 ## 18. Hesap Yönetimi ve Veri Saklama (Faz 5)
 
@@ -435,7 +441,8 @@ Açık token'lar `get_current_user` içinde `deleted_at` kontrolüyle 401 alır.
 | 87ef6a1e1f7b | Bildirimler |
 | 498af8accd3a | Engelleme ve şikâyet |
 | b7e2c4a91d3f | users.deleted_at (PR #51) |
+| e4a8d2c61f07 | Şikâyet kararı alanları (PR #52) |
 | c3d9f1a7b5e2 | users.password_changed_at (head, token iptali) |
 
-PR #52 (Admin API) migration'ı `b7e2c4a91d3f` üzerine bağlanmalıdır. Puanlama ve yorum
+Puanlama ve yorum
 modeli de eklendiğinde bu tablo ve Bölüm 13 güncellenir.

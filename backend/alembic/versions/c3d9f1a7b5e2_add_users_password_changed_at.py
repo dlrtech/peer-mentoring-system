@@ -1,7 +1,7 @@
 """add users.password_changed_at (token revocation on password change)
 
 Revision ID: c3d9f1a7b5e2
-Revises: b7e2c4a91d3f
+Revises: e4a8d2c61f07
 Create Date: 2026-12-14 12:00:00
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'c3d9f1a7b5e2'
-down_revision: Union[str, Sequence[str], None] = 'b7e2c4a91d3f'
+down_revision: Union[str, Sequence[str], None] = 'e4a8d2c61f07'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

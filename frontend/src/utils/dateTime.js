@@ -49,3 +49,18 @@ export function groupSlotsByDay(slots) {
   }
   return [...groups.values()]
 }
+
+const datePartsFormat = new Intl.DateTimeFormat('tr-TR', {
+  timeZone: TIME_ZONE,
+  day: 'numeric',
+  month: 'short',
+  weekday: 'short',
+})
+
+// Takvim yaprağı görünümü için parçalar: { day: "14", month: "Ara", weekday: "Pzt" }
+export function formatDateParts(iso) {
+  const parts = Object.fromEntries(
+    datePartsFormat.formatToParts(new Date(iso)).map((part) => [part.type, part.value]),
+  )
+  return { day: parts.day, month: parts.month, weekday: parts.weekday }
+}
