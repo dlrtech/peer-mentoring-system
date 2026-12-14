@@ -4,6 +4,13 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext.jsx'
+import AuthLayout from '../components/auth/AuthLayout.jsx'
+
+const LOGIN_POINTS = [
+  'Sıradaki randevun ana sayfanda seni bekliyor.',
+  'Mentör talebini yanıtladığında bildirimlerde görürsün.',
+  'Ders vermek istersen profilin ve takvimin aynı hesapta.',
+]
 
 export default function Login() {
   const { login, isAuthenticated } = useAuth()
@@ -51,8 +58,8 @@ export default function Login() {
   }
 
   return (
-    <main className="container container-narrow">
-      <section className="card">
+    <AuthLayout title="Tekrar hoş geldin." points={LOGIN_POINTS}>
+      <section className="card auth-card">
         <h1>Giriş yap</h1>
 
         {sessionExpired && !submitError && (
@@ -113,6 +120,6 @@ export default function Login() {
           Hesabın yok mu? <Link to="/register">Kayıt ol</Link>
         </p>
       </section>
-    </main>
+    </AuthLayout>
   )
 }

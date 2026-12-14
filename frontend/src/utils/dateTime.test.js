@@ -2,7 +2,14 @@
 // her zaman Türkiye saatiyle (UTC+3) gösterilmelidir.
 
 import { describe, expect, it } from 'vitest'
-import { dayKey, formatDay, formatTime, formatTimeRange, groupSlotsByDay } from './dateTime.js'
+import {
+  dayKey,
+  formatDateParts,
+  formatDay,
+  formatTime,
+  formatTimeRange,
+  groupSlotsByDay,
+} from './dateTime.js'
 
 describe('tarih biçimlendirme', () => {
   it('UTC saati Türkiye saatine çevirir, 24 saat biçiminde yazar', () => {
@@ -43,5 +50,16 @@ describe('groupSlotsByDay', () => {
 
   it('boş listede boş dizi döner', () => {
     expect(groupSlotsByDay([])).toEqual([])
+  })
+})
+
+describe('formatDateParts', () => {
+  it('Türkiye saatine göre gün, kısa ay ve kısa gün adını verir', () => {
+    // 2027-01-10T22:30Z Türkiye'de 11 Ocak Pazartesi 01:30
+    expect(formatDateParts('2027-01-10T22:30:00Z')).toEqual({
+      day: '11',
+      month: 'Oca',
+      weekday: 'Pzt',
+    })
   })
 })

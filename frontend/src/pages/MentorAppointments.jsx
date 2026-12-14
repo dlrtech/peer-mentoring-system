@@ -61,17 +61,18 @@ export default function MentorAppointments() {
   return (
     <main className="container">
       <h1>Mentör takvimi</h1>
-      <p className="text-muted">
+      <p className="text-muted page-lead">
         Gelen randevu taleplerini yanıtla ve öğrencilerin seçebileceği saatleri yönet.
       </p>
 
       {status === 'loading' && <p className="text-muted">Takvim yükleniyor…</p>}
       {status === 'error' && <LoadError error={error} onRetry={retry} />}
+      {/* Geniş ekranda solda talepler, sağda saatler (görünüm: Berat). */}
       {status === 'ready' && (
-        <>
+        <div className="mentor-desk">
           <IncomingRequests />
           <SlotManager slots={slots} onChange={setSlots} />
-        </>
+        </div>
       )}
     </main>
   )

@@ -263,3 +263,15 @@ describe('talep sonrası (T10)', () => {
     expect(screen.queryByText(/Talebin gönderildi/)).not.toBeInTheDocument()
   })
 })
+
+describe('takvim yaprağı', () => {
+  it('kartta Türkiye saatine göre gün ve ayı gösterir, ekran okuyucudan gizler', async () => {
+    appointmentApi.listAppointments.mockResolvedValue(page([APPROVED]))
+    renderPage()
+    const [card] = await screen.findAllByRole('article')
+    const leaf = card.querySelector('.date-leaf')
+    expect(leaf).toHaveAttribute('aria-hidden', 'true')
+    expect(leaf).toHaveAttribute('data-status', 'approved')
+    expect(leaf).toHaveTextContent('Oca10Paz')
+  })
+})

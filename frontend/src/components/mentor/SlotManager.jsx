@@ -5,7 +5,13 @@
 import { useState } from 'react'
 import { createSlot, deactivateSlot, detailMessage } from '../../services/mentorAppointmentApi.js'
 import { toSlotBody, upcomingSlots, validateSlotForm } from '../../services/slotRules.js'
-import { formatRange, todayKey, tomorrowKey } from '../../services/turkeyTime.js'
+import {
+  formatDay,
+  formatRange,
+  formatTime,
+  todayKey,
+  tomorrowKey,
+} from '../../services/turkeyTime.js'
 
 const FIELDS = ['date', 'start', 'end']
 const LABELS = { date: 'Gün', start: 'Başlangıç', end: 'Bitiş' }
@@ -72,7 +78,7 @@ function AddSlotForm({ onAdded }) {
           </div>
         ))}
       </div>
-      <p className="text-muted" style={{ fontSize: '0.875rem' }}>
+      <p className="text-muted slot-form-hint">
         Saatler Türkiye saatidir. Öğrenciler bu aralıklardan randevu talep eder.
       </p>
       <button type="submit" className="btn btn-primary" disabled={saving}>
@@ -87,7 +93,13 @@ function SlotItem({ slot, removing, onRemove }) {
   const label = formatRange(slot.starts_at, slot.ends_at)
   return (
     <li className="slot-item">
-      <span>{label}</span>
+      <span className="slot-when">
+        <span className="slot-day">{formatDay(slot.starts_at)}</span>
+        <span className="visually-hidden"> · </span>
+        <span className="slot-time">
+          {formatTime(slot.starts_at)} – {formatTime(slot.ends_at)}
+        </span>
+      </span>
       {confirming ? (
         <span className="actions" role="group" aria-label={`${label} saatini kaldırmayı onayla`}>
           <button
@@ -151,11 +163,7 @@ export default function SlotManager({ slots, onChange }) {
   }
 
   return (
-    <section
-      className="card"
-      aria-labelledby="slots-heading"
-      style={{ marginTop: 'var(--space-6)' }}
-    >
+    <section className="card slot-manager" aria-labelledby="slots-heading">
       <h2 id="slots-heading">Uygun saatlerim</h2>
       {notice && (
         <div
