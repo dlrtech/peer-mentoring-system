@@ -1,0 +1,356 @@
+﻿"""Puanlama ve Yorum (Faz 5, docs/api-contract.md §25) API ve Sınır Testleri.
+
+Tuğba'nın Review modeli develop dalına merge edildiğinde `Review` modeli ve
+`reviews` router'ı aktif edilerek çalıştırılacaktır.
+"""
+
+import os
+
+os.environ.setdefault("DATABASE_URL", "sqlite://")
+
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.database import Base, get_db
+from app.main import app
+from app.models import (
+    Appointment,
+    Course,
+    MentorAvailabilitySlot,
+    MentorCourse,
+    MentorProfile,
+    User,
+)
+from app.security.password import hash_password
+from app.security.rate_limit import ALL_LIMITERS
+from app.security.token import create_access_token
+
+PASSWORD = "GucluParola123"
+NOW = datetime.now(timezone.utc).replace(microsecond=0)
+
+
+@pytest.fixture(autouse=True)
+def settings(monkeypatch):
+    monkeypatch.setenv("SECRET_KEY", "test-secret-key-test-secret-key-0123456789")
+    monkeypatch.setenv("ALGORITHM", "HS256")
+    monkeypatch.setenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30")
+    for limiter in ALL_LIMITERS:
+        limiter.reset()
+
+
+@pytest.fixture()
+def session_factory():
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    yield factory
+    Base.metadata.drop_all(engine)
+
+
+@pytest.fixture()
+def client(session_factory):
+    def override_get_db():
+        db = session_factory()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
+
+
+def _add_user(db, full_name: str, email: str, *, verified: bool = True, active: bool = True) -> User:
+    user = User(
+        email=email,
+        password_hash=hash_password(PASSWORD),
+        full_name=full_name,
+        is_verified=verified,
+        is_active=active,
+    )
+    db.add(user)
+    db.flush()
+    return user
+
+
+def _headers(user_id: int) -> dict[str, str]:
+    return {"Authorization": f"Bearer {create_access_token(user_id=user_id)}"}
+
+
+@pytest.fixture()
+def scenario(session_factory):
+    """Temel değerlendirme senaryosu: Ayşe (mentör), Mehmet (öğrenci), Zeynep (3. kişi)."""
+    with session_factory() as db:
+        ayse = _add_user(db, "Ayşe Demir", "ayse@istun.edu.tr")
+        mehmet = _add_user(db, "Mehmet Kaya", "mehmet@istun.edu.tr")
+        zeynep = _add_user(db, "Zeynep Ak", "zeynep@istun.edu.tr")
+
+        course = Course(code="BYM401", name="Yazılım Kalite")
+        db.add(course)
+        db.flush()
+
+        profile = MentorProfile(user_id=ayse.id, bio="Kalite mentörü", department="YM")
+        db.add(profile)
+        db.flush()
+        db.add(MentorCourse(mentor_id=profile.id, course_id=course.id))
+
+        def make_appointment(status_: str, day_offset: int) -> int:
+            slot = MentorAvailabilitySlot(
+                mentor_user_id=ayse.id,
+                starts_at=NOW + timedelta(days=day_offset),
+                ends_at=NOW + timedelta(days=day_offset, hours=1),
+            )
+            db.add(slot)
+            db.flush()
+            appt = Appointment(
+                slot_id=slot.id,
+                course_id=course.id,
+                mentee_user_id=mehmet.id,
+                status=status_,
+            )
+            db.add(appt)
+            db.flush()
+            return appt.id
+
+        completed_id = make_appointment("completed", -2)
+        pending_id = make_appointment("pending", 2)
+        future_approved_id = make_appointment("approved", 3)
+        past_approved_id = make_appointment("approved", -1)
+        cancelled_id = make_appointment("cancelled", -3)
+        rejected_id = make_appointment("rejected", -4)
+
+        db.commit()
+        return {
+            "ayse_id": ayse.id,
+            "mehmet_id": mehmet.id,
+            "zeynep_id": zeynep.id,
+            "mentor_profile_id": profile.id,
+            "completed_id": completed_id,
+            "pending_id": pending_id,
+            "future_approved_id": future_approved_id,
+            "past_approved_id": past_approved_id,
+            "cancelled_id": cancelled_id,
+            "rejected_id": rejected_id,
+        }
+
+
+# --- 1. Oluşturma & Başarı Akışı -------------------------------------------------
+
+
+def test_create_review_with_comment_returns_201(client, scenario):
+    res = client.post(
+        f"/appointments/{scenario['completed_id']}/reviews",
+        json={"rating": 5, "comment": "  Çok verimli bir dersti, teşekkürler.  "},
+        headers=_headers(scenario["mehmet_id"]),
+    )
+    assert res.status_code == 201
+    body = res.json()
+    assert body["appointment_id"] == scenario["completed_id"]
+    assert body["rating"] == 5
+    assert body["comment"] == "Çok verimli bir dersti, teşekkürler."
+    assert "created_at" in body
+
+
+def test_create_review_without_comment_returns_201(client, scenario):
+    res = client.post(
+        f"/appointments/{scenario['completed_id']}/reviews",
+        json={"rating": 4},
+        headers=_headers(scenario["mehmet_id"]),
+    )
+    assert res.status_code == 201
+    assert res.json()["rating"] == 4
+    assert res.json()["comment"] is None
+
+
+def test_duplicate_review_for_same_appointment_returns_409(client, scenario):
+    url = f"/appointments/{scenario['completed_id']}/reviews"
+    first = client.post(url, json={"rating": 5}, headers=_headers(scenario["mehmet_id"]))
+    assert first.status_code == 201
+
+    second = client.post(url, json={"rating": 3, "comment": "İkinci deneme"}, headers=_headers(scenario["mehmet_id"]))
+    assert second.status_code == 409
+
+
+# --- 2. Yetki & Erişim Kontrolleri ----------------------------------------------
+
+
+def test_create_review_unauthenticated_returns_401(client, scenario):
+    res = client.post(f"/appointments/{scenario['completed_id']}/reviews", json={"rating": 5})
+    assert res.status_code == 401
+
+
+def test_mentor_cannot_review_own_appointment_returns_403(client, scenario):
+    res = client.post(
+        f"/appointments/{scenario['completed_id']}/reviews",
+        json={"rating": 5},
+        headers=_headers(scenario["ayse_id"]),
+    )
+    assert res.status_code == 403
+
+
+def test_unrelated_user_gets_404(client, scenario):
+    res = client.post(
+        f"/appointments/{scenario['completed_id']}/reviews",
+        json={"rating": 5},
+        headers=_headers(scenario["zeynep_id"]),
+    )
+    assert res.status_code == 404
+
+
+def test_nonexistent_appointment_returns_404(client, scenario):
+    res = client.post(
+        "/appointments/999999/reviews",
+        json={"rating": 5},
+        headers=_headers(scenario["mehmet_id"]),
+    )
+    assert res.status_code == 404
+
+
+# --- 3. Randevu Durum Kuralları -------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["pending_id", "future_approved_id", "past_approved_id", "cancelled_id", "rejected_id"],
+)
+def test_non_reviewable_appointment_statuses_return_409(client, scenario, key):
+    res = client.post(
+        f"/appointments/{scenario[key]}/reviews",
+        json={"rating": 4},
+        headers=_headers(scenario["mehmet_id"]),
+    )
+    assert res.status_code == 409
+
+
+def test_past_approved_appointment_becomes_reviewable_when_mentor_deleted(client, scenario):
+    """Süresi geçmiş onaylı randevuda mentör hesabını kapatırsa öğrenci değerlendirebilmelidir."""
+    del_res = client.post(
+        "/auth/delete-account",
+        json={"password": PASSWORD},
+        headers=_headers(scenario["ayse_id"]),
+    )
+    assert del_res.status_code == 200
+
+    res = client.post(
+        f"/appointments/{scenario['past_approved_id']}/reviews",
+        json={"rating": 5, "comment": "Hesap kapanmadan önceki ders için."},
+        headers=_headers(scenario["mehmet_id"]),
+    )
+    assert res.status_code == 201
+
+
+# --- 4. Girdi Sınır Doğrulamaları (422) -----------------------------------------
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"rating": 0},
+        {"rating": 6},
+        {"rating": -1},
+        {"rating": 4.5},
+        {"rating": "5"},
+        {"rating": 5, "comment": ""},
+        {"rating": 5, "comment": "   "},
+        {"rating": 5, "comment": "A" * 1001},
+        {"rating": 5, "extra_field": "yasak"},
+    ],
+)
+def test_invalid_review_payloads_return_422(client, scenario, payload):
+    res = client.post(
+        f"/appointments/{scenario['completed_id']}/reviews",
+        json=payload,
+        headers=_headers(scenario["mehmet_id"]),
+    )
+    assert res.status_code == 422
+
+
+# --- 5. Mentör Değerlendirme Listesi, Sayfalama & Anonimleştirme ----------------
+
+
+def test_list_mentor_reviews_hides_student_identity_and_paginates(client, scenario, session_factory):
+    mentor_id = scenario["mentor_profile_id"]
+
+    # Boş liste kontrolü
+    empty_res = client.get(f"/mentors/{mentor_id}/reviews")
+    assert empty_res.status_code == 200
+    assert empty_res.json() == {"items": [], "limit": 20, "offset": 0, "has_more": False}
+
+    # İlk değerlendirmeyi ekle
+    client.post(
+        f"/appointments/{scenario['completed_id']}/reviews",
+        json={"rating": 5, "comment": "Harika anlatım."},
+        headers=_headers(scenario["mehmet_id"]),
+    )
+
+    list_res = client.get(f"/mentors/{mentor_id}/reviews?limit=1&offset=0")
+    assert list_res.status_code == 200
+    data = list_res.json()
+    assert len(data["items"]) == 1
+    item = data["items"][0]
+    assert item["rating"] == 5
+    assert item["comment"] == "Harika anlatım."
+    assert "mentee_id" not in item
+    assert "full_name" not in item
+    assert "student_name" not in item
+
+
+def test_deleted_student_comment_is_anonymized_to_null(client, scenario):
+    """Öğrenci hesabını kapattığında yorum metni null olmalı, sayısal puan korunmalıdır."""
+    mentor_id = scenario["mentor_profile_id"]
+    client.post(
+        f"/appointments/{scenario['completed_id']}/reviews",
+        json={"rating": 4, "comment": "Kapanacak hesap yorumu"},
+        headers=_headers(scenario["mehmet_id"]),
+    )
+
+    del_res = client.post(
+        "/auth/delete-account",
+        json={"password": PASSWORD},
+        headers=_headers(scenario["mehmet_id"]),
+    )
+    assert del_res.status_code == 200
+
+    list_res = client.get(f"/mentors/{mentor_id}/reviews")
+    assert list_res.status_code == 200
+    items = list_res.json()["items"]
+    assert len(items) == 1
+    assert items[0]["rating"] == 4
+    assert items[0]["comment"] is None
+
+
+def test_list_reviews_unknown_mentor_returns_404(client):
+    assert client.get("/mentors/999999/reviews").status_code == 404
+
+
+# --- 6. Randevu Yanıtlarında my_rating ve allowed_actions -----------------------
+
+
+def test_appointment_response_exposes_my_rating_and_review_action(client, scenario):
+    appt_id = scenario["completed_id"]
+    headers = _headers(scenario["mehmet_id"])
+
+    before = client.get(f"/appointments/{appt_id}", headers=headers)
+    assert before.status_code == 200
+    assert before.json()["my_rating"] is None
+    assert "review" in before.json()["allowed_actions"]
+
+    client.post(
+        f"/appointments/{appt_id}/reviews",
+        json={"rating": 5},
+        headers=headers,
+    )
+
+    after = client.get(f"/appointments/{appt_id}", headers=headers)
+    assert after.status_code == 200
+    assert after.json()["my_rating"] == 5
+    assert "review" not in after.json()["allowed_actions"]
