@@ -20,6 +20,8 @@ def make_admin(db, email: str) -> User:
     user = db.scalar(select(User).where(User.email == email.strip().lower()))
     if user is None:
         raise SystemExit(f"Kullanıcı bulunamadı: {email}")
+    if user.deleted_at is not None:
+        raise SystemExit("Kapatılmış hesap admin yapılamaz.")
     if not user.is_verified:
         raise SystemExit("Admin yapılacak hesabın e-postası doğrulanmış olmalı.")
     user.is_admin = True

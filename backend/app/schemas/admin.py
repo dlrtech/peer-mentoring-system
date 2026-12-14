@@ -1,4 +1,4 @@
-"""Admin şemaları (Faz 5, UC-7, docs/api-contract.md §23). Sorumlu: Mert."""
+"""Admin şemaları (Faz 5, UC-7, docs/api-contract.md §24). Sorumlu: Mert."""
 
 from datetime import datetime
 from typing import Annotated, Literal

@@ -96,10 +96,10 @@ Testlerde çıkan `httpx` uyarısı (StarletteDeprecationWarning) FastAPI test a
 | Bildirimler | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/{id}/read`, `PATCH /notifications/read-all` | §16 |
 | Engelleme | `POST /blocks`, `GET /blocks`, `DELETE /blocks/{user_id}` | §21 |
 | Şikâyet | `POST /appointments/{appointment_id}/complaints`, `GET /complaints` | §22 |
-| Admin (Faz 5) | `GET /admin/complaints`, `POST /admin/complaints/{id}/decision`, `GET /admin/stats` | §23 |
+| Admin (Faz 5) | `GET /admin/complaints`, `POST /admin/complaints/{id}/decision`, `GET /admin/stats` | §24 |
 | Sağlık kontrolü | `GET /health` | — |
 
-Randevu mesajlaşması (§19) için veri modeli hazırdır; uç noktalar ve ekran sonraki adımdır. Engelleme ve şikâyet API'si ve Randevularım'daki "Şikâyet et / Engelle" menüsü hazırdır. Admin şikâyet kararı ve istatistikleri için API hazırdır (§23); admin ekranı henüz yoktur.
+Randevu mesajlaşması (§19) için veri modeli hazırdır; uç noktalar ve ekran sonraki adımdır. Engelleme ve şikâyet API'si ve Randevularım'daki "Şikâyet et / Engelle" menüsü hazırdır. Admin şikâyet kararı ve istatistikleri için API hazırdır (§24); admin ekranı henüz yoktur.
 
 **Hesap kapatma ve veri saklama (QR-09):** Hesap kapanınca kullanıcı satırı silinmez, ad ve e-posta anonimleştirilir. Mesajlar ve şikâyetler şikâyet delili ile karşı tarafın geçmişi için saklanır. Hesap bilgileri (ad, e-posta) anonimleştirilir, ancak kullanıcının kendi yazdığı metinler (mesaj, şikâyet açıklaması, randevu notu) ve eski bildirim metinleri kişisel bilgi içerebilir; bu nedenle bu kayıtların kişiyi tanımlamadığı veya KVKK ile tamamen uyumlu olduğu iddia edilmez. Saklama süresi ve silme politikası KVKK açısından ayrıca değerlendirilmelidir. Kabul edilen riskler (parola değişince eski token'ların 30 dk geçerli kalması, yeniden kayıtta engellerin sıfırlanması) `docs/api-contract.md` §23'te yazılıdır.
 

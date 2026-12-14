@@ -1,10 +1,11 @@
-"""Admin API testleri: yetki, şikâyet kararı ve istatistikler (Faz 5, UC-7, docs/api-contract.md §23).
+"""Admin API testleri: yetki, şikâyet kararı ve istatistikler (Faz 5, UC-7, docs/api-contract.md §24).
 Sorumlu: Mert. İzlenebilirlik: QR-02 (yetkilendirme), Faz 2 şikâyet kararı (gerekçeli, audit log).
 
 Fixture'lar randevu motoru testlerinden alınır (bellek içi SQLite, aynı demo dünyası).
 """
 
 import os
+from datetime import datetime, timezone
 
 os.environ.setdefault("DATABASE_URL", "sqlite://")  # tek başına çalıştırıldığında app importundan önce gerekli
 
@@ -189,6 +190,15 @@ def test_stats_counts_users_appointments_and_complaints(client, admin, complaint
     assert body["complaints"] == {"open": 1, "resolved": 0, "dismissed": 0}
 
 
+def test_stats_skip_closed_accounts(client, session_factory, world, admin):
+    db = session_factory()
+    db.get(User, world["mehmet"]).deleted_at = datetime.now(timezone.utc)  # yalnız deleted_at: filtreyi tek başına sına
+    db.commit()
+    db.close()
+
+    assert client.get("/admin/stats", headers=h(admin)).json()["users"] == {"total": 4, "verified": 3, "mentors": 2}
+
+
 # --- make_admin betiği -------------------------------------------------------
 
 
@@ -200,4 +210,15 @@ def test_make_admin_promotes_verified_user_only(session_factory, world):
         make_admin(db, "can@example.com")  # doğrulanmamış
     with pytest.raises(SystemExit):
         make_admin(db, "yok@example.com")
+    db.close()
+
+
+def test_make_admin_rejects_closed_account(session_factory, world):
+    db = session_factory()
+    db.get(User, world["mehmet"]).deleted_at = datetime.now(timezone.utc)
+    db.commit()
+
+    with pytest.raises(SystemExit, match="Kapatılmış"):
+        make_admin(db, "mehmet@example.com")
+    assert db.get(User, world["mehmet"]).is_admin is False
     db.close()

@@ -107,13 +107,12 @@ def _count_by_status(db: Session, model, statuses: tuple[str, ...]) -> dict[str,
 
 
 def get_stats(db: Session) -> AdminStatsResponse:
-    # shortcut: kapatılmış hesaplar (#51, users.deleted_at) henüz develop'ta yok; o PR birleşince
-    # kullanıcı sayılarından deleted_at IS NOT NULL olanlar düşülmeli.
+    active = select(func.count()).select_from(User).where(User.deleted_at.is_(None))  # kapatılmış hesaplar sayılmaz
     return AdminStatsResponse(
         users=UserStats(
-            total=db.scalar(select(func.count()).select_from(User)),
-            verified=db.scalar(select(func.count()).select_from(User).where(User.is_verified.is_(True))),
-            mentors=db.scalar(select(func.count()).select_from(MentorProfile)),
+            total=db.scalar(active),
+            verified=db.scalar(active.where(User.is_verified.is_(True))),
+            mentors=db.scalar(select(func.count()).select_from(MentorProfile)),  # kapatmada profil silinir
         ),
         appointments=_count_by_status(db, Appointment, APPOINTMENT_STATUSES),
         complaints=_count_by_status(db, Complaint, COMPLAINT_STATUSES),

@@ -1,4 +1,4 @@
-"""Admin uç noktaları (Faz 5, UC-7, docs/api-contract.md §23). Sorumlu: Mert.
+"""Admin uç noktaları (Faz 5, UC-7, docs/api-contract.md §24). Sorumlu: Mert.
 
 Tüm uçlar get_admin_user ister: giriş yok 401, doğrulanmamış veya admin değil 403.
 """

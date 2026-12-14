@@ -1,7 +1,7 @@
 """add complaint decision (admin audit fields)
 
 Revision ID: e4a8d2c61f07
-Revises: 498af8accd3a
+Revises: b7e2c4a91d3f
 Create Date: 2026-12-12 18:00:00
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'e4a8d2c61f07'
-down_revision: Union[str, Sequence[str], None] = '498af8accd3a'
+down_revision: Union[str, Sequence[str], None] = 'b7e2c4a91d3f'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
