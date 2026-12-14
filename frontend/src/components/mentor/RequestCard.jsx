@@ -3,10 +3,13 @@
 // Reddetme ve iptal geri alınamaz: önce kart içinde onay sorulur, odak "Vazgeç"e taşınır.
 
 import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import { canViewMessages } from '../../services/messageApi.js'
 import { courseLabel } from '../../services/mentorApi.js'
 import { ACTION_UI, statusLabel } from '../../services/slotRules.js'
 import { formatRange } from '../../services/turkeyTime.js'
 import { formatDateParts } from '../../utils/dateTime.js'
+import MessageThread from '../appointment/MessageThread.jsx'
 
 const STATUS_ICONS = { pending: '⏳', approved: '✓', rejected: '✕', cancelled: '⊘', completed: '★' }
 
@@ -48,6 +51,8 @@ export default function RequestCard({ appointment, busyAction, onAction }) {
   const label = `${mentee.full_name}, ${formatRange(slot.starts_at, slot.ends_at)}`
   const actions = appointment.allowed_actions ?? []
   const date = formatDateParts(slot.starts_at)
+  // "Yeni mesaj" bildiriminden gelindiyse bu kartın mesajları açık gelir (Berat, Faz 5).
+  const openMessages = useLocation().state?.openMessagesFor === appointment.id
 
   function handleClick(action) {
     if (ACTION_UI[action]?.confirm) setConfirming(action)
@@ -102,6 +107,9 @@ export default function RequestCard({ appointment, busyAction, onAction }) {
                 ))}
             </div>
           )
+        )}
+        {canViewMessages(appointment) && (
+          <MessageThread appointment={appointment} defaultOpen={openMessages} />
         )}
       </div>
     </li>

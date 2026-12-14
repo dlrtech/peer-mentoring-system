@@ -171,13 +171,23 @@ function ThreadBody({ appointment }) {
   )
 }
 
-export default function MessageThread({ appointment }) {
-  const [open, setOpen] = useState(false)
+// defaultOpen: "Yeni mesaj" bildiriminden gelindiyse bölüm açık başlar ve görünür alana kayar.
+export default function MessageThread({ appointment, defaultOpen = false }) {
+  const [open, setOpen] = useState(defaultOpen)
   const panelId = useId()
+  const sectionRef = useRef(null)
+  const toggleRef = useRef(null)
+
+  useEffect(() => {
+    if (!defaultOpen) return
+    sectionRef.current?.scrollIntoView?.({ block: 'start' })
+    toggleRef.current?.focus()
+  }, [defaultOpen])
 
   return (
-    <section className="message-thread">
+    <section ref={sectionRef} className="message-thread">
       <button
+        ref={toggleRef}
         type="button"
         className="btn btn-secondary btn-small"
         aria-expanded={open}

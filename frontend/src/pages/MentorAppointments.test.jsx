@@ -14,6 +14,7 @@ import {
   listRequests,
   listSlots,
 } from '../services/mentorAppointmentApi.js'
+import { listAllMessages } from '../services/messageApi.js'
 import { formatRange, tomorrowKey } from '../services/turkeyTime.js'
 import MentorAppointments from './MentorAppointments.jsx'
 
@@ -24,6 +25,11 @@ vi.mock('../services/mentorAppointmentApi.js', async (importOriginal) => ({
   deactivateSlot: vi.fn(),
   listRequests: vi.fn(),
   actOnRequest: vi.fn(),
+}))
+
+vi.mock('../services/messageApi.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  listAllMessages: vi.fn(),
 }))
 
 const slot = (id, startsAt, hours = 1) => ({
@@ -56,18 +62,23 @@ const page = (items, hasMore = false) => ({ items, limit: 20, offset: 0, has_mor
 const WHEN = formatRange('2099-01-10T15:00:00Z', '2099-01-10T16:00:00Z')
 const conflict = (detail) => new ApiError(409, detail, { hadToken: true })
 
-function renderPage() {
+function renderPage(state = null) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[{ pathname: '/mentor/randevular', state }]}>
       <MentorAppointments />
     </MemoryRouter>,
   )
 }
 
-async function openPage({ slots = SLOTS, requests = [appointment(1), appointment(2)] } = {}) {
+async function openPage({
+  slots = SLOTS,
+  requests = [appointment(1), appointment(2)],
+  state = null,
+} = {}) {
   listSlots.mockResolvedValueOnce(structuredClone(slots))
   listRequests.mockResolvedValueOnce(page(structuredClone(requests)))
-  renderPage()
+  listAllMessages.mockResolvedValue([])
+  renderPage(state)
   await screen.findByRole('heading', { name: 'Gelen talepler' })
   await act(async () => {})
 }
@@ -151,9 +162,29 @@ describe('Gelen talepler', () => {
     expect(within(cards()[0]).queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('bilinmeyen işlem (ör. ileride eklenecek "message") düğme olarak çizilmez', async () => {
-    await openPage({ requests: [appointment(1, { allowed_actions: ['approve', 'message'] })] })
+  it('bilinmeyen işlem düğme olarak çizilmez', async () => {
+    await openPage({ requests: [appointment(1, { allowed_actions: ['approve', 'yeni_islem'] })] })
     expect(within(cards()[0]).getAllByRole('button')).toHaveLength(1)
+  })
+
+  it('"message" izni işlem düğmesi değil, kartta "Mesajlar" bölümü açar (Faz 5)', async () => {
+    await openPage({
+      requests: [appointment(1, { status: 'approved', allowed_actions: ['cancel', 'message'] })],
+    })
+    const card = within(cards()[0])
+    expect(card.getByRole('button', { name: 'Mesajlar' })).toHaveAttribute('aria-expanded', 'false')
+    expect(card.getAllByRole('button')).toHaveLength(2)
+  })
+
+  it('"Yeni mesaj" bildiriminden gelindiyse o kartın mesajları açık gelir', async () => {
+    await openPage({
+      requests: [appointment(1, { status: 'approved', allowed_actions: ['cancel', 'message'] })],
+      state: { openMessagesFor: 1 },
+    })
+    expect(within(cards()[0]).getByRole('button', { name: 'Mesajları gizle' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
   })
 
   it('allowed_actions alanı yoksa düğme yok; bilinmeyen durum adıyla gösterilir', async () => {

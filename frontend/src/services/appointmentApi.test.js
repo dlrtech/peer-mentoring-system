@@ -8,6 +8,7 @@ import {
   appointmentErrorMessage,
   cancelAppointment,
   createAppointment,
+  getAppointment,
   getAvailableSlots,
   listAppointments,
   statusLabel,
@@ -32,6 +33,15 @@ afterEach(() => {
 })
 
 describe('gerçek API istekleri', () => {
+  it('tek randevuyu kimliğiyle ister (bildirimden mesaja geçiş için)', async () => {
+    const fetchMock = mockFetch(200, { id: 15, my_role: 'mentee' })
+    await getAppointment(15)
+    expect(sentRequest(fetchMock)).toMatchObject({
+      url: `${API_URL}/appointments/15`,
+      method: 'GET',
+    })
+  })
+
   it('boş saatleri mentör profili kimliğiyle ister', async () => {
     const fetchMock = mockFetch(200, [])
     await getAvailableSlots(7)

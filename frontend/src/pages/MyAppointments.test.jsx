@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../services/api.js'
 import * as appointmentApi from '../services/appointmentApi.js'
+import * as messageApi from '../services/messageApi.js'
 import MyAppointments from './MyAppointments.jsx'
 
 vi.mock('../services/appointmentApi.js', async (importOriginal) => ({
@@ -16,6 +17,11 @@ vi.mock('../services/appointmentApi.js', async (importOriginal) => ({
 }))
 
 // "⋯" menüsü (Şikâyet et / Engelle) servisi de sahte; ayrıntılı testleri SafetyActions.test.jsx'te.
+vi.mock('../services/messageApi.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  listAllMessages: vi.fn(),
+}))
+
 vi.mock('../services/safetyApi.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listBlocks: vi.fn().mockResolvedValue({ items: [] }),
@@ -103,6 +109,17 @@ describe('liste', () => {
     expect(within(cards()[0]).queryByRole('button', { name: 'Mesajlar' })).not.toBeInTheDocument()
     expect(within(cards()[1]).getByRole('button', { name: 'Mesajlar' })).toBeInTheDocument()
     expect(within(cards()[2]).queryByRole('button', { name: 'Mesajlar' })).not.toBeInTheDocument()
+  })
+
+  it('"Yeni mesaj" bildiriminden gelindiyse o randevunun mesajları açık gelir', async () => {
+    messageApi.listAllMessages.mockResolvedValue([])
+    renderPage({ openMessagesFor: APPROVED.id })
+    await screen.findAllByRole('article')
+    expect(within(cards()[1]).getByRole('button', { name: 'Mesajları gizle' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    expect(within(cards()[1]).getByRole('button', { name: 'Mesajları gizle' })).toHaveFocus()
   })
 
   it('iptal edilen randevuda kimin iptal ettiğini yazar', async () => {

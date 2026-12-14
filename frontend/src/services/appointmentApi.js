@@ -66,6 +66,7 @@ const realApi = {
   createAppointment: (data) => api.post('/appointments', toRequestBody(data)),
   listAppointments: (filters, options) => api.get(`/appointments?${listQuery(filters)}`, options),
   cancelAppointment: (id) => api.patch(`/appointments/${encodeURIComponent(id)}/cancel`),
+  getAppointment: (id, options) => api.get(`/appointments/${encodeURIComponent(id)}`, options),
 }
 
 // --- Örnek veri (yalnızca VITE_USE_MOCK=true iken) ---
@@ -218,6 +219,12 @@ const mockApi = {
       has_more: offset + limit < items.length,
     }
   },
+  async getAppointment(id) {
+    await delay()
+    const appointment = mockAppointments.find((item) => item.id === Number(id))
+    if (!appointment) throw new ApiError(404, 'Randevu bulunamadı.', { hadToken: true })
+    return withActions(appointment)
+  },
   async cancelAppointment(id) {
     await delay()
     const appointment = mockAppointments.find((item) => item.id === Number(id))
@@ -252,3 +259,6 @@ export const listAppointments = (filters, options) => source.listAppointments(fi
 
 // PATCH /appointments/{id}/cancel → 200 güncel randevu nesnesi
 export const cancelAppointment = (id) => source.cancelAppointment(id)
+
+// GET /appointments/{id} → randevu nesnesi (my_role dahil); taraf değilse veya yoksa 404
+export const getAppointment = (id, options) => source.getAppointment(id, options)
