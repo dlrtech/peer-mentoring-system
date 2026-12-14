@@ -26,6 +26,9 @@ class User(Base):
         nullable=False
     )
 
+    # Dolu ise hesap kapatılmıştır: kişisel veriler anonimleştirilir, giriş yapılamaz.
+    deleted_at = Column(DateTime(timezone=True), nullable=True)
+
     mentor_profile = relationship(
         "MentorProfile",
         back_populates="user",
