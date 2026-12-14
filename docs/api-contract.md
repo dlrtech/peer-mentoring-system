@@ -682,7 +682,9 @@ Parametreler:
 - `role`: `mentor`, `mentee` veya `all` (varsayılan `all`).
 - `status`: Virgülle ayrılmış durum listesi, ör. `pending,approved`. Verilmezse tüm durumlar.
 - `limit`: 1-50, varsayılan 20. `offset`: en az 0, varsayılan 0.
-- `starts_from` (isteğe bağlı): Saat dilimli tarih (`Z` veya `+03:00`). Verilirse yalnız slotun başlangıcı bu ana eşit veya sonra olan randevular döner. Ana sayfa özeti gibi yaklaşan randevuları gösteren ekranlar için `starts_from=<şimdi>` gönderilir; geçmiş kayıtlar sayfa sayfa çekilip ekranda ayıklanmaz. Şu an devam eden randevu (başlangıcı geçmiş, bitişi gelmemiş) bu filtreyle listelenmez. Saat dilimi olmayan tarih: 422, "Tarihler saat dilimi bilgisi içermelidir."; tarih olarak okunamayan değer: 422.
+- `starts_from` (isteğe bağlı): Saat dilimli tarih (`Z` veya `+03:00`). Verilirse yalnız slotun başlangıcı bu ana eşit veya sonra olan randevular döner (başlamamış randevular). Bekleyen talep sayıları gibi özetler için `starts_from=<şimdi>` gönderilir.
+- `ends_after` (isteğe bağlı): Saat dilimli tarih. Verilirse yalnız slotun bitişi bu andan sonra olan randevular döner (henüz bitmemiş, şu an devam eden dahil). Tam bu anda biten randevu dahil edilmez. Ana sayfadaki "sıradaki randevu" için `status=approved&ends_after=<şimdi>&limit=1` gönderilir.
+- İkisi birlikte de verilebilir. Saat dilimi olmayan tarih: 422, "Tarihler saat dilimi bilgisi içermelidir."; tarih olarak okunamayan değer: 422. Değer sorgu dizgesinde URL kodlanmalıdır: `+03:00` kodlanmazsa `+` boşluğa döner ve 422 alınır (`%2B03:00` veya `Z` kullanın).
 
 Sıralama: slotun `starts_at` değerine göre artan, eşitlikte `id` artan. Yaklaşan randevular için uygundur; geçmiş randevular (`completed`, `cancelled`, `rejected`) listelenirken en eski kayıt başta gelir. İleride bir `order` parametresi eklenebilir.
 
@@ -953,7 +955,7 @@ Başarılı yanıt: HTTP 204 No Content. Kullanıcının böyle bir engeli yoksa
 
 Sorumlu: Mert. Uygulama: `app/services/complaint.py`, `app/routers/complaints.py`.
 
-Randevu ekranındaki "Şikâyet et" butonu içindir. Faz 2 kararı: şikâyet seans bitmeden açılabilir, otomatik ceza üretmez, admin gerekçeli karar verir. Admin incelemesi ve kararı Faz 5'te eklenecektir; bu fazda şikâyet `open` durumunda kaydedilir.
+Randevu ekranındaki "Şikâyet et" butonu içindir. Faz 2 kararı: şikâyet seans bitmeden açılabilir, otomatik ceza üretmez, admin gerekçeli karar verir. Şikâyet `open` durumunda kaydedilir; admin incelemesi ve kararı §24'tedir.
 
 Kurallar:
 
@@ -1063,3 +1065,73 @@ Kabul edilen riskler (güvenlik incelemesi, Mert):
 - Parola değişince eski token'lar süreleri dolana kadar (`ACCESS_TOKEN_EXPIRE_MINUTES`, varsayılan 30 dk) geçerli kalır. Kalıcı çözüm (`password_changed_at` ve token `iat` kontrolü) ayrı bir PR'da yapılacak.
 - Mentör hesabını kapatınca başlangıç saati geçmiş `approved` randevular olduğu gibi kalır (gerçekleşmiş sayılır). "Tamamlandı" geçişini yalnız mentör yapabildiği için bu randevular bir daha tamamlanamaz; öğrenci puanlama kurallarına bağlı olarak değerlendirme yapamayabilir. Bu durum Faz 5 puanlama kuralları belirlenirken ele alınacaktır (Berat'ın #51 notu).
 - Hesabını kapatan kullanıcı aynı e-postayla yeniden kayıt olunca yeni kullanıcı ID'si alır; ona konan engeller ve hakkındaki şikâyet geçmişi yeni hesaba geçmez. Admin'in ceza yetkisi olmadığı için risk düşüktür. Kalıcı yasak gelirse e-postanın tuzlu özeti saklanmalı ve KVKK ile tartılmalıdır.
+
+---
+
+## 24. Admin: Şikâyet Kararı ve İstatistikler (Faz 5)
+
+Sorumlu: Mert. Uygulama: `app/services/admin.py`, `app/routers/admin.py`. Yetki: `get_admin_user` (UC-7, QR-02).
+
+Kurallar:
+
+- Tüm uçlar giriş, doğrulanmış e-posta ve `is_admin = true` ister. Giriş yoksa 401, doğrulanmamış veya admin değilse 403 ("Bu işlem için yönetici yetkisi gerekir.").
+- `is_admin` API'den atanmaz; sunucuda `python -m scripts.make_admin <e-posta>` ile yalnızca doğrulanmış ve kapatılmamış hesaba verilir.
+- Faz 2 kararı: şikâyet otomatik ceza üretmez. Admin `resolved` (haklı bulundu) veya `dismissed` (reddedildi) kararını gerekçesiyle verir. Karar; kim verdi, gerekçe ve zamanla birlikte şikâyet kaydında denetim izi (audit log) olarak saklanır ve sonradan değiştirilemez.
+- Admin, raporlayan veya şikâyet edilen taraf olduğu şikâyete karar veremez.
+- Şikâyeti açan kullanıcı `GET /complaints` ile yalnızca yeni durumu görür; gerekçe ve admin bilgisi ona gösterilmez. Karar için bildirim gönderilmez.
+
+### GET /admin/complaints
+
+Sorgu parametreleri: `status` (`open` varsayılan, `resolved`, `dismissed`), `limit` (1-50, varsayılan 20), `offset` (varsayılan 0). Sıralama eskiden yeniye (inceleme kuyruğu).
+
+```json
+{
+  "items": [
+    {
+      "id": 3,
+      "appointment_id": 15,
+      "reporter": { "id": 9, "full_name": "Mehmet Kaya" },
+      "reported_user": { "id": 7, "full_name": "Ayşe Yılmaz" },
+      "category": "harassment",
+      "description": "Mesajlarda hakaret içeren ifadeler kullandı.",
+      "status": "open",
+      "created_at": "2026-12-09T15:05:00Z",
+      "decision": null
+    }
+  ],
+  "limit": 20,
+  "offset": 0,
+  "has_more": false
+}
+```
+
+Karar verilmiş şikâyette `decision`: `{ "decided_by": { "id": 1, "full_name": "Yönetici" }, "reason": "...", "decided_at": "..." }`.
+
+### POST /admin/complaints/{complaint_id}/decision
+
+```json
+{ "status": "resolved", "reason": "Mesaj kayıtları incelendi, hakaret doğrulandı." }
+```
+
+- `reason`: baştaki ve sondaki boşluklar silindikten sonra 10-2000 karakter, düz metin (QR-11).
+
+Başarılı yanıt: HTTP 200, güncel şikâyet nesnesi (yukarıdaki biçim).
+
+| Kod | Durum | `detail` |
+|---|---|---|
+| 403 | Admin şikâyetin tarafı | "Taraf olduğunuz şikâyete karar veremezsiniz." |
+| 404 | Şikâyet yok | "Şikâyet bulunamadı." |
+| 409 | Karar zaten verilmiş | "Bu şikâyet için zaten karar verilmiş." |
+| 422 | Geçersiz durum, gerekçe uzunluğu veya fazladan alan | Doğrulama hata listesi |
+
+### GET /admin/stats
+
+```json
+{
+  "users": { "total": 42, "verified": 38, "mentors": 11 },
+  "appointments": { "pending": 4, "approved": 6, "rejected": 2, "cancelled": 3, "completed": 20 },
+  "complaints": { "open": 1, "resolved": 2, "dismissed": 1 }
+}
+```
+
+Hiç kaydı olmayan durumlar 0 olarak döner. Kullanıcı sayılarına kapatılmış hesaplar (`deleted_at` dolu, §23) katılmaz.
