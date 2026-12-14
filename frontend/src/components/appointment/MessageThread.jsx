@@ -1,0 +1,196 @@
+// Randevu kartındaki mesaj bölümü (Faz 5, sorumlu: Berat). Sözleşme: api-contract.md §19.
+// Kapalı başlar; açılınca mesajlar yüklenir. Gönderme formu yalnız allowed_actions içinde
+// "message" varsa çizilir, yoksa bölüm salt okunurdur. Kart hem öğrenci hem mentör ekranında
+// kullanılabilsin diye karşı tarafın adı mesajın kendisinden (sender) okunur.
+
+import { useEffect, useId, useRef, useState } from 'react'
+import {
+  canSendMessage,
+  listAllMessages,
+  MESSAGE_MAX_LENGTH,
+  messageErrorMessage,
+  messageProblem,
+  readOnlyReason,
+  sendMessage,
+} from '../../services/messageApi.js'
+import { formatDay, formatTime } from '../../utils/dateTime.js'
+
+function MessageItem({ message }) {
+  return (
+    <li className="message" data-mine={message.is_mine || undefined}>
+      <p className="message-meta">
+        <span className="message-sender">{message.is_mine ? 'Sen' : message.sender.full_name}</span>
+        <time dateTime={message.created_at}>
+          {formatDay(message.created_at)} {formatTime(message.created_at)}
+        </time>
+      </p>
+      <p className="message-body">{message.body}</p>
+    </li>
+  )
+}
+
+function MessageForm({ appointmentId, onSent }) {
+  const [text, setText] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const inputRef = useRef(null)
+  const ids = useId()
+
+  async function submit() {
+    const problem = messageProblem(text)
+    if (problem) {
+      setError(problem)
+      inputRef.current?.focus()
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      onSent(await sendMessage(appointmentId, text))
+      setText('')
+    } catch (failure) {
+      setError(messageErrorMessage(failure))
+    } finally {
+      setBusy(false)
+      inputRef.current?.focus()
+    }
+  }
+
+  function handleKeyDown(event) {
+    // Ctrl/Cmd + Enter gönderir; düz Enter yeni satır açar.
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault()
+      submit()
+    }
+  }
+
+  return (
+    <form
+      className="message-form"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault()
+        submit()
+      }}
+    >
+      <label htmlFor={`${ids}-text`}>Mesajın</label>
+      <textarea
+        ref={inputRef}
+        id={`${ids}-text`}
+        rows={2}
+        maxLength={MESSAGE_MAX_LENGTH}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={handleKeyDown}
+        aria-invalid={error ? 'true' : undefined}
+        aria-describedby={`${ids}-hint${error ? ` ${ids}-error` : ''}`}
+      />
+      <div className="message-form-row">
+        <p id={`${ids}-hint`} className="text-muted message-hint">
+          {text.length} / {MESSAGE_MAX_LENGTH} · Ctrl + Enter ile gönder
+        </p>
+        <button type="submit" className="btn btn-primary btn-small" disabled={busy}>
+          {busy ? 'Gönderiliyor…' : 'Gönder'}
+        </button>
+      </div>
+      {error && (
+        <p id={`${ids}-error`} className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  )
+}
+
+function ThreadBody({ appointment }) {
+  const [messages, setMessages] = useState(null)
+  const [loadError, setLoadError] = useState('')
+  const [reload, setReload] = useState(0)
+  const [announce, setAnnounce] = useState('')
+  const canSend = canSendMessage(appointment)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    listAllMessages(appointment.id, { signal: controller.signal })
+      .then((items) => {
+        setMessages(items)
+        setLoadError('')
+      })
+      .catch((failure) => {
+        if (failure?.name !== 'AbortError') setLoadError(messageErrorMessage(failure))
+      })
+    return () => controller.abort()
+  }, [appointment.id, reload])
+
+  function handleSent(message) {
+    setMessages((current) => [...(current ?? []), message])
+    setAnnounce('Mesajın gönderildi.')
+  }
+
+  const emptyText = canSend
+    ? 'Henüz mesaj yok. Randevu öncesi sorularını buradan yazabilirsin.'
+    : 'Bu randevuda mesaj yok.'
+
+  return (
+    <>
+      {loadError && (
+        <div className="message-load-error" role="alert">
+          <p className="field-error">{loadError}</p>
+          <button
+            type="button"
+            className="btn btn-secondary btn-small"
+            onClick={() => {
+              setLoadError('')
+              setReload((value) => value + 1)
+            }}
+          >
+            Tekrar dene
+          </button>
+        </div>
+      )}
+      {!loadError && messages === null && <p className="text-muted">Mesajlar yükleniyor…</p>}
+      {messages !== null &&
+        (messages.length === 0 ? (
+          <p className="text-muted message-empty">{emptyText}</p>
+        ) : (
+          <ol className="message-list" aria-label="Mesajlar">
+            {messages.map((message) => (
+              <MessageItem key={message.id} message={message} />
+            ))}
+          </ol>
+        ))}
+      <p className="visually-hidden" role="status">
+        {announce}
+      </p>
+      {canSend ? (
+        <MessageForm appointmentId={appointment.id} onSent={handleSent} />
+      ) : (
+        <p className="text-muted message-readonly">{readOnlyReason(appointment)}</p>
+      )}
+    </>
+  )
+}
+
+export default function MessageThread({ appointment }) {
+  const [open, setOpen] = useState(false)
+  const panelId = useId()
+
+  return (
+    <section className="message-thread">
+      <button
+        type="button"
+        className="btn btn-secondary btn-small"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {open ? 'Mesajları gizle' : 'Mesajlar'}
+      </button>
+      {open && (
+        <div id={panelId} className="message-panel">
+          <ThreadBody appointment={appointment} />
+        </div>
+      )}
+    </section>
+  )
+}

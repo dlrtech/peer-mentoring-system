@@ -41,9 +41,10 @@ function appointment(id, status, overrides = {}) {
   }
 }
 
+// Faz 5 kuralı: backend "message" iznini yalnız onaylı randevuda verir.
 const PENDING = appointment(15, 'pending', {
   request_note: 'Türev',
-  allowed_actions: ['cancel', 'message'],
+  allowed_actions: ['cancel'],
 })
 const APPROVED = appointment(16, 'approved', { allowed_actions: ['cancel', 'message'] })
 const REJECTED = appointment(17, 'rejected')
@@ -91,7 +92,7 @@ describe('liste', () => {
     expect(badge.querySelector('[aria-hidden="true"]')).toHaveTextContent('✓')
   })
 
-  it('iptal düğmesini yalnızca allowed_actions izin verirse gösterir; mesaj düğmesi yok', async () => {
+  it('iptal düğmesini yalnızca allowed_actions izin verirse gösterir; mesajlar yalnız onaylıda', async () => {
     renderPage()
     await screen.findAllByRole('article')
     expect(within(cards()[0]).getByRole('button', { name: 'Talebi iptal et' })).toBeInTheDocument()
@@ -99,7 +100,9 @@ describe('liste', () => {
       within(cards()[1]).getByRole('button', { name: 'Randevuyu iptal et' }),
     ).toBeInTheDocument()
     expect(within(cards()[2]).queryByRole('button', { name: /iptal/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /mesaj/i })).not.toBeInTheDocument()
+    expect(within(cards()[0]).queryByRole('button', { name: 'Mesajlar' })).not.toBeInTheDocument()
+    expect(within(cards()[1]).getByRole('button', { name: 'Mesajlar' })).toBeInTheDocument()
+    expect(within(cards()[2]).queryByRole('button', { name: 'Mesajlar' })).not.toBeInTheDocument()
   })
 
   it('iptal edilen randevuda kimin iptal ettiğini yazar', async () => {

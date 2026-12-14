@@ -11,7 +11,9 @@ import {
   visibleActions,
 } from '../../services/appointmentApi.js'
 import { courseLabel } from '../../services/mentorApi.js'
+import { canViewMessages } from '../../services/messageApi.js'
 import { formatDateParts, formatDay, formatTimeRange } from '../../utils/dateTime.js'
+import MessageThread from './MessageThread.jsx'
 import SafetyActions from './SafetyActions.jsx'
 import StatusBadge from './StatusBadge.jsx'
 
@@ -121,6 +123,7 @@ export default function AppointmentCard({
         </p>
         {note && <p className="text-muted appointment-note">Notun: {note}</p>}
         {cancelledBy && <p className="text-muted">{cancelledBy}</p>}
+        {canViewMessages(appointment) && <MessageThread appointment={appointment} />}
         {canCancel && <CancelControls appointment={appointment} onCancelled={onCancelled} />}
         {safety && <SafetyActions appointment={appointment} {...safety} />}
       </div>
