@@ -65,7 +65,7 @@ function Field({ id, label, error, hint, ...inputProps }) {
 
 const REGISTER_POINTS = [
   'Randevu almak için mentörün açtığı saatlerden birini seçmen yeterli.',
-  'E-postanı doğrulayınca mentor arayabilir ve profil açabilirsin.',
+  'E-postanı doğrulayınca mentör arayabilir ve profil açabilirsin.',
   'Mentör talebini onayladığında bildirim alırsın.',
 ]
 
@@ -125,7 +125,7 @@ export default function Register() {
           <h1 id="register-done">Kaydın alındı</h1>
           <div className="alert alert-info" role="status">
             <strong>Hesabın henüz doğrulanmadı.</strong> E-posta adresine bir doğrulama bağlantısı
-            gönderdik. Bağlantıya tıklayınca mentor profili ve arama gibi işlemler açılır. Bu arada
+            gönderdik. Bağlantıya tıklayınca mentör profili ve arama gibi işlemler açılır. Bu arada
             giriş yapabilirsin.
           </div>
           <p className="text-muted">

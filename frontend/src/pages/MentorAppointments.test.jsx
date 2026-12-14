@@ -95,9 +95,9 @@ describe('MentorAppointments: sayfa', () => {
     )
     renderPage()
     expect(
-      await screen.findByRole('heading', { name: 'Önce mentor profili oluştur' }),
+      await screen.findByRole('heading', { name: 'Önce mentör profili oluştur' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Mentor profili oluştur' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Mentör profili oluştur' })).toHaveAttribute(
       'href',
       '/mentor/profile',
     )
