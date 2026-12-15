@@ -1,6 +1,6 @@
 # Sunum (Demo) Senaryosu
 
-Yaklaşık süre: 10–12 dakika (uygulama) + kalite bölümü. Senaryo, tüm Faz 4 PR'ları birleştirilmiş hâliyle gerçek backend ve PostgreSQL üzerinde baştan sona denenmiştir.
+Yaklaşık süre: 12–14 dakika (uygulama) + kalite bölümü. Senaryo gerçek backend ve PostgreSQL üzerinde baştan sona denenmiştir: Faz 4 adımları tüm Faz 4 PR'ları birleştirilmiş hâliyle, 3–6. adımlar (mesajlaşma dahil) ise #59 ve #60 birleştikten sonra develop üzerinde (15 Aralık).
 
 ## 1. Hazırlık (sunumdan önce)
 
@@ -37,7 +37,7 @@ python -m uvicorn app.main:app
 | Hesap | Rol | Hazır veri |
 |---|---|---|
 | `dogrulanmis@ornek.edu.tr` (Ayşe Yılmaz) | Mentör | Profil; MAT101 (AA), BYM202 (BA), BYM201; 5 gün × 18:00 ve 19:00 |
-| `deniz@ornek.edu.tr` (Deniz Kaya) | Öğrenci | Profil yok (adım 7'de canlı oluşturulur) |
+| `deniz@ornek.edu.tr` (Deniz Kaya) | Öğrenci | Profil yok (adım 8'de canlı oluşturulur) |
 | `zeynep@`, `can@`, `elif@ornek.edu.tr` | Mentör | Aramada sonuç çıksın diye profil, ders ve saatler |
 
 `seed_demo_data` tekrar çalıştırılabilir; var olan kayıtlara dokunmaz, eksik saatleri ekler. Prova sonrası temiz başlangıç için boş bir veritabanıyla yeniden kurmak en güvenlisi.
@@ -50,7 +50,7 @@ python -m uvicorn app.main:app
 
 ## 3. Mentör arama (UC-3) — 1 dk · Deniz
 
-1. Deniz olarak giriş → **Mentor ara** → `matematik` → 2 mentör (Ayşe, Zeynep).
+1. Deniz olarak giriş → menüde "Ders al" altında **Mentör ara** → `matematik` → 2 mentör (Ayşe, Zeynep).
 2. Anlatılacak: dersler "KOD · Ad" biçiminde (aynı adlı dersler ayırt edilir), Türkçe harf duyarsız arama (`MATEMATİK`, `matematik`), öğrenci kendi profilini sonuçlarda görmez.
 
 ## 4. Randevu talebi (UC-4) — 1,5 dk · Deniz
@@ -67,35 +67,50 @@ python -m uvicorn app.main:app
 4. Deniz'in penceresi → **Bildirimler** → "Ayşe Yılmaz randevu talebinizi onayladı." → **Randevularım**: "Onaylandı".
 5. Anlatılacak: bildirim, randevu durumuyla aynı transaction'da oluşur; işlemi yapan kendine bildirim almaz; menüdeki sayaç dakikada bir yenilenir (sayfaya girince hemen).
 
-## 6. Uygunluk takvimi (UC-5) — 1,5 dk · Ayşe
+## 6. Randevu mesajlaşması (Faz 5) — 1,5 dk · Deniz ve Ayşe
+
+Adım 5'te onaylanan randevu üzerinden yapılır.
+
+1. Deniz → **Randevularım** → onaylı kartta **Mesajlar** → "Henüz mesaj yok…" → mesajı yaz → **Gönder** → mesaj "Sen" etiketiyle listede.
+2. Ayşe → **Bildirimler** → "Deniz Kaya size mesaj gönderdi." → **Mesajı gör** → Mentör takvimi "Onaylanan" sekmesiyle açılır, o randevunun mesajları açık gelir.
+3. Ayşe yanıtı yazar ve **Ctrl + Enter** ile gönderir.
+4. Deniz → **Bildirimler** → "Ayşe Yılmaz size mesaj gönderdi." → **Mesajı gör** → Randevularım'da konuşma açık gelir.
+5. Anlatılacak:
+   - Mesajlaşma yalnızca onaylı randevuda açık. Gönderme izni backend'in `allowed_actions` listesindeki `message` ile gelir; ekran kuralı tekrarlamaz. Bekleyen talepte mesaj bölümü yoktur.
+   - Tamamlanan veya iptal edilen randevuda eski mesajlar okunur, yenisi gönderilemez (409).
+   - Taraflardan biri diğerini engellerse yeni mesaj reddedilir (403); eski mesajlar okunur.
+   - Her mesajda karşı tarafa bildirim, mesajla aynı transaction'da oluşur. Mesaj en fazla 2000 karakter.
+   - Mesajlar silinmez: şikâyet açılırsa admin yalnızca o randevunun mesajlarını delil olarak okur (QR-09).
+
+## 7. Uygunluk takvimi (UC-5) — 1,5 dk · Ayşe
 
 1. **Mentör takvimi** → "Uygun saatlerim" → yarın 21:00–22:00 → **Saati ekle** → listede görünür.
 2. Yarın 18:30–19:30 dene → "Bu saat aralığı başka bir uygunluk aralığıyla çakışıyor." (iş kuralı sunucuda; veritabanında da `EXCLUDE` kısıtı var).
 3. İstenirse: onaylı randevunun saatini **Kaldır** → "Bekleyen veya onaylanmış randevusu bulunan uygunluk aralığı pasifleştirilemez."
 
-## 7. Aynı hesapla mentör olmak (UC-2) — 1,5 dk · Deniz
+## 8. Aynı hesapla mentör olmak (UC-2) — 1,5 dk · Deniz
 
-1. Deniz → **Mentor profilim** → bölüm ve tanıtım → **Profili oluştur**.
+1. Deniz → menüde "Ders ver" altında **Mentör profilim** → bölüm ve tanıtım → **Profili oluştur**.
 2. Ders ekle: `BYM101 · Bilgisayar Programlama I`, harf notu `BA` → rozet "Not: BA".
 3. **Profili düzenle** → tanıtımı değiştir → **Kaydet**: yalnız değişen alan gönderilir.
 4. Anlatılacak: tek hesap hem mentör hem mentee (temel kural); not değiştirmek için ders çıkarılıp notuyla yeniden eklenir.
 
-## 8. Kalite bölümü
+## 9. Kalite bölümü
 
 - Testleri canlı çalıştır: `cd backend && python -m pytest tests/unit -q` ve `cd frontend && npm test`.
 - Raporlar: `docs/quality/` (modül bazında McCabe, kapsam, beyaz/kara kutu, hata tohumlama), `docs/test-results.md`.
-- Ekip kapısı: her fonksiyonda McCabe ≤ 10; aşan fonksiyonlar bölündü (ör. `MentorSearch.handleSubmit` 15 → 7).
+- Ekip kapısı: her fonksiyonda McCabe ≤ 10; aşan fonksiyonlar bölündü (ör. `MentorSearch.handleSubmit` 15 → 2).
 
 ## Yedek plan
 
-- **Backend açılmazsa:** `frontend/.env` içine `VITE_USE_MOCK=true` yazıp `npm run dev`. Tüm ekranlar örnek veriyle çalışır; menüde "Örnek veri modu" etiketi görünür. Giriş: `dogrulanmis@ornek.edu.tr`, parola `OrnekParola123` (yalnızca örnek mod).
+- **Backend açılmazsa:** `frontend/.env` içine `VITE_USE_MOCK=true` yazıp `npm run dev`. Tüm ekranlar örnek veriyle çalışır; menüde "Örnek veri modu" etiketi görünür. Giriş: `dogrulanmis@ornek.edu.tr`, parola `OrnekParola123` (yalnızca örnek mod). Mesajlaşmayı Randevularım'daki onaylı karttan (Can Demir) göster; örnek bildirimlerdeki **Mesajı gör** bağlantısı her zaman var olan bir randevuya gitmez.
 - **Oturum düştüyse:** yeniden giriş yap; veriler kaybolmaz.
 - **Saatler geçmişte kaldıysa** (sunum ertesi gün kayarsa): `python -m scripts.seed_demo_data` yeni günler için saat ekler.
 
 ## Bilinen sınırlamalar (sorulursa)
 
-- Randevu mesajlaşması (§19): veri modeli hazır, uç noktalar ve ekran sonraki adım.
-- Engelleme ve şikâyet (§21–22): API hazır ve testli, ekranı yok. İstenirse `/docs` (Swagger) üzerinden gösterilebilir.
+- Mesajlar anlık değil: karşı tarafın yeni mesajı, mesaj bölümü yeniden açılınca ya da bildirimden gelince görünür.
+- Engelleme ve şikâyet (§21–22): öğrenci tarafında Randevularım'daki **⋯** menüsünden yapılır. Admin şikâyet kararı için ekran yok; `/docs` (Swagger) üzerinden gösterilebilir.
 - Başka bir mentörün ayrı profil sayfası yok; bilgiler arama kartından taşınır.
 - Bildirimler anlık değil (WebSocket yok); sayaç en geç 1 dakikada güncellenir.
 - Sayfa yenilenince oturum kapanır (token bilinçli olarak tarayıcıda saklanmaz).
