@@ -1,7 +1,6 @@
-﻿"""Randevu puanlama ve yorum şemaları (Faz 5, docs/api-contract.md §25). Sorumlu: Hilal."""
+"""Randevu puanlama ve yorum ?emalar? (Faz 5, docs/api-contract.md ?25). Sorumlu: Hilal."""
 
 from datetime import datetime
-
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -15,7 +14,7 @@ class ReviewCreate(BaseModel):
     @classmethod
     def require_strict_int(cls, value):
         if type(value) is not int:
-            raise ValueError("Puan tam sayı olmalıdır.")
+            raise ValueError("Puan tam say? olmal?d?r.")
         return value
 
     @field_validator("comment")
@@ -25,7 +24,7 @@ class ReviewCreate(BaseModel):
             return None
         trimmed = value.strip()
         if not trimmed:
-            raise ValueError("Yorum boş olamaz.")
+            raise ValueError("Yorum bo? olamaz.")
         if len(trimmed) > 1000:
             raise ValueError("Yorum en fazla 1000 karakter olabilir.")
         return trimmed
@@ -41,9 +40,8 @@ class ReviewResponse(BaseModel):
 
 class MentorReviewItem(BaseModel):
     id: int
-    rating: int
-    comment: str | None
-    created_at: datetime
+    comment: str
+    created_at: str
 
 
 class MentorReviewListResponse(BaseModel):

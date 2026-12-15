@@ -1,4 +1,4 @@
-﻿"""Faz 5 Puanlama ve Yorum Pydantic şema doğrulama testleri."""
+"""Faz 5 Puanlama ve Yorum Pydantic şema doğrulama testleri."""
 
 import pytest
 from pydantic import ValidationError

@@ -1,4 +1,4 @@
-﻿"""Puanlama ve Yorum (Faz 5, docs/api-contract.md §25) PostgreSQL Entegrasyon Testleri. Sorumlu: Hilal."""
+"""Puanlama ve Yorum (Faz 5, docs/api-contract.md §25) PostgreSQL Entegrasyon Testleri. Sorumlu: Hilal."""
 
 from datetime import datetime, timedelta, timezone
 
@@ -95,6 +95,4 @@ def test_close_account_anonymizes_review_comment_in_postgres(world):
 
         mentor_profile = db.get(User, mentor_id).mentor_profile
         listed = list_mentor_reviews(db, mentor_profile.id, limit=20, offset=0)
-        assert len(listed.items) == 1
-        assert listed.items[0].rating == 5
-        assert listed.items[0].comment is None
+        assert listed.items == []

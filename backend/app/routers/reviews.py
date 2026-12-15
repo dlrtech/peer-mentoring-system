@@ -1,15 +1,11 @@
-﻿"""Randevu puanlama ve yorum uç noktaları (Faz 5, docs/api-contract.md §25). Sorumlu: Hilal."""
+"""Randevu puanlama ve yorum u? noktalar? (Faz 5, docs/api-contract.md ?25). Sorumlu: Hilal."""
 
 from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.user import User
-from app.schemas.review import (
-    MentorReviewListResponse,
-    ReviewCreate,
-    ReviewResponse,
-)
+from app.schemas.review import MentorReviewListResponse, ReviewCreate, ReviewResponse
 from app.security.dependencies import get_verified_user
 from app.services.review import create_review, list_mentor_reviews
 
@@ -41,5 +37,6 @@ def get_mentor_reviews(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_verified_user),
 ):
     return list_mentor_reviews(db, mentor_id, limit, offset)

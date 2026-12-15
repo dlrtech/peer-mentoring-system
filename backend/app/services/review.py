@@ -1,7 +1,7 @@
-﻿"""Randevu puanlama ve yorum servisi (Faz 5, docs/api-contract.md §25). Sorumlu: Hilal."""
+"""Randevu puanlama ve yorum servisi (Faz 5, docs/api-contract.md ?25). Sorumlu: Hilal."""
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import extract, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -23,10 +23,11 @@ from app.services.appointment import (
     as_utc,
     load_reviewable,
 )
+from app.services.rating import MIN_REVIEWS_FOR_AVERAGE
 
 ONLY_MENTEE_CAN_REVIEW = MENTEE_ONLY
 REVIEW_WRONG_STATE = NOT_REVIEWABLE
-MENTOR_NOT_FOUND = "Mentör bulunamadı."
+MENTOR_NOT_FOUND = "Ment?r bulunamad?."
 
 
 def create_review(
@@ -64,12 +65,34 @@ def list_mentor_reviews(
     if profile is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, MENTOR_NOT_FOUND)
 
+    total_reviews = db.scalar(
+        select(func.count(AppointmentReview.id))
+        .join(AppointmentReview.appointment)
+        .join(Appointment.slot)
+        .where(MentorAvailabilitySlot.mentor_user_id == profile.user_id)
+    ) or 0
+
+    if total_reviews < MIN_REVIEWS_FOR_AVERAGE:
+        return MentorReviewListResponse(
+            items=[],
+            limit=limit,
+            offset=offset,
+            has_more=False,
+        )
+
     rows = db.scalars(
         select(AppointmentReview)
         .join(AppointmentReview.appointment)
         .join(Appointment.slot)
-        .where(MentorAvailabilitySlot.mentor_user_id == profile.user_id)
-        .order_by(AppointmentReview.created_at.desc(), AppointmentReview.id.desc())
+        .where(
+            MentorAvailabilitySlot.mentor_user_id == profile.user_id,
+            AppointmentReview.comment.isnot(None),
+        )
+        .order_by(
+            extract("year", AppointmentReview.created_at).desc(),
+            extract("month", AppointmentReview.created_at).desc(),
+            AppointmentReview.id.desc(),
+        )
         .offset(offset)
         .limit(limit + 1)
     ).all()
@@ -78,9 +101,8 @@ def list_mentor_reviews(
         items=[
             MentorReviewItem(
                 id=item.id,
-                rating=item.rating,
                 comment=item.comment,
-                created_at=as_utc(item.created_at),
+                created_at=as_utc(item.created_at).strftime("%Y-%m"),
             )
             for item in rows[:limit]
         ],

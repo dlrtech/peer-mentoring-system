@@ -1,4 +1,4 @@
-﻿"""Randevu şemaları (Faz 4, docs/api-contract.md §18). Sorumlu: Yusuf."""
+"""Randevu şemaları (Faz 4, docs/api-contract.md §18). Sorumlu: Yusuf."""
 
 from datetime import datetime
 from typing import Literal
@@ -59,7 +59,6 @@ class AppointmentResponse(BaseModel):
     mentor: MentorSummary
     mentee: UserSummary
     my_role: Literal["mentor", "mentee"]
-    my_rating: int | None
     allowed_actions: list[AppointmentAction]
     my_rating: int | None = None  # öğrencinin verdiği puan (1-5); yoksa veya mentörse null
     created_at: datetime

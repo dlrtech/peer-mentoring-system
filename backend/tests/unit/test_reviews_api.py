@@ -1,4 +1,4 @@
-﻿"""Puanlama ve Yorum (Faz 5, docs/api-contract.md §25) API ve Sınır Testleri. Sorumlu: Hilal."""
+"""Puanlama ve Yorum (Faz 5, docs/api-contract.md §25) API ve Sınır Testleri. Sorumlu: Hilal."""
 
 import os
 
@@ -269,44 +269,127 @@ def test_invalid_review_payloads_return_422(client, scenario, payload):
     assert res.status_code == 422
 
 
-# --- 5. Mentör Değerlendirme Listesi, Sayfalama & Anonimleştirme ----------------
+# --- 5. Ment?r De?erlendirme Listesi, Gizlilik E?i?i & Anonimle?tirme ----------
 
 
-def test_list_mentor_reviews_hides_student_identity_and_paginates(client, scenario, session_factory):
+def _seed_completed_review(session_factory, scenario, rating: int, comment: str | None, created_at: datetime | None = None, mentee_id: int | None = None) -> int:
+    from app.models.appointment_review import AppointmentReview
+
+    with session_factory() as db:
+        now = created_at or datetime.now(timezone.utc)
+        slot = MentorAvailabilitySlot(
+            mentor_user_id=scenario["ayse_id"],
+            starts_at=now - timedelta(hours=3),
+            ends_at=now - timedelta(hours=2),
+        )
+        db.add(slot)
+        db.flush()
+        appt = Appointment(
+            slot_id=slot.id,
+            course_id=db.query(Course).first().id,
+            mentee_user_id=scenario["mehmet_id"],
+            status="completed",
+        )
+        db.add(appt)
+        db.flush()
+        rev = AppointmentReview(appointment_id=appt.id, rating=rating, comment=comment)
+        if created_at is not None:
+            rev.created_at = created_at
+        db.add(rev)
+        db.commit()
+        return rev.id
+
+
+def test_list_mentor_reviews_requires_verified_user(client, session_factory, scenario):
     mentor_id = scenario["mentor_profile_id"]
+    assert client.get(f"/mentors/{mentor_id}/reviews").status_code == 401
 
-    # Boş liste kontrolü
-    empty_res = client.get(f"/mentors/{mentor_id}/reviews")
-    assert empty_res.status_code == 200
-    assert empty_res.json() == {"items": [], "limit": 20, "offset": 0, "has_more": False}
+    with session_factory() as db:
+        unverified = _add_user(db, "Dogrulanmamis Izleyici", "viewer_unverified@istun.edu.tr", verified=False)
+        db.commit()
+        unverified_id = unverified.id
 
-    # İlk değerlendirmeyi ekle
+    assert client.get(f"/mentors/{mentor_id}/reviews", headers=_headers(unverified_id)).status_code == 403
+
+
+def test_list_mentor_reviews_hides_items_below_three_reviews_and_strips_rating(client, scenario, session_factory):
+    mentor_id = scenario["mentor_profile_id"]
+    viewer_headers = _headers(scenario["zeynep_id"])
+
     client.post(
         f"/appointments/{scenario['completed_id']}/reviews",
-        json={"rating": 5, "comment": "Harika anlatım."},
+        json={"rating": 5, "comment": "Birinci yorum"},
         headers=_headers(scenario["mehmet_id"]),
     )
+    _seed_completed_review(session_factory, scenario, 4, "Ikinci yorum")
 
-    list_res = client.get(f"/mentors/{mentor_id}/reviews?limit=1&offset=0")
+    below_res = client.get(f"/mentors/{mentor_id}/reviews", headers=viewer_headers)
+    assert below_res.status_code == 200
+    assert below_res.json() == {"items": [], "limit": 20, "offset": 0, "has_more": False}
+
+    _seed_completed_review(session_factory, scenario, 3, "Ucuncu yorum")
+    list_res = client.get(f"/mentors/{mentor_id}/reviews?limit=2&offset=0", headers=viewer_headers)
     assert list_res.status_code == 200
     data = list_res.json()
-    assert len(data["items"]) == 1
+    assert data["has_more"] is True
+    assert len(data["items"]) == 2
     item = data["items"][0]
-    assert item["rating"] == 5
-    assert item["comment"] == "Harika anlatım."
+    assert item["comment"] == "Ucuncu yorum"
+    assert len(item["created_at"]) == 7 and item["created_at"][4] == "-"
+    assert "rating" not in item
     assert "mentee_id" not in item
     assert "full_name" not in item
-    assert "student_name" not in item
 
 
-def test_deleted_student_comment_is_anonymized_to_null(client, scenario):
-    """Öğrenci hesabını kapattığında yorum metni null olmalı, sayısal puan korunmalıdır."""
+def test_list_mentor_reviews_orders_within_same_month_by_id_desc(client, scenario, session_factory):
+    mentor_id = scenario["mentor_profile_id"]
+    viewer_headers = _headers(scenario["zeynep_id"])
+
+    r1 = _seed_completed_review(session_factory, scenario, 5, "Ilk kayit", datetime(2026, 12, 20, 10, 0, tzinfo=timezone.utc))
+    r2 = _seed_completed_review(session_factory, scenario, 4, "Ikinci kayit", datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc))
+    r3 = _seed_completed_review(session_factory, scenario, 5, "Ucuncu kayit", datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc))
+
+    res = client.get(f"/mentors/{mentor_id}/reviews", headers=viewer_headers)
+    assert res.status_code == 200
+    ids = [item["id"] for item in res.json()["items"]]
+    assert ids == [r3, r2, r1]
+
+
+def _seed_completed_review_by_mentee(session_factory, scenario, mentee_id: int, rating: int, comment: str) -> int:
+    from app.models.appointment_review import AppointmentReview
+
+    with session_factory() as db:
+        now = datetime.now(timezone.utc)
+        slot = MentorAvailabilitySlot(
+            mentor_user_id=scenario["ayse_id"],
+            starts_at=now - timedelta(hours=3),
+            ends_at=now - timedelta(hours=2),
+        )
+        db.add(slot)
+        db.flush()
+        appt = Appointment(
+            slot_id=slot.id,
+            course_id=db.query(Course).first().id,
+            mentee_user_id=mentee_id,
+            status="completed",
+        )
+        db.add(appt)
+        db.flush()
+        rev = AppointmentReview(appointment_id=appt.id, rating=rating, comment=comment)
+        db.add(rev)
+        db.commit()
+        return rev.id
+
+
+def test_deleted_student_comment_is_anonymized_and_removed_from_list(client, scenario, session_factory):
     mentor_id = scenario["mentor_profile_id"]
     client.post(
         f"/appointments/{scenario['completed_id']}/reviews",
         json={"rating": 4, "comment": "Kapanacak hesap yorumu"},
         headers=_headers(scenario["mehmet_id"]),
     )
+    _seed_completed_review_by_mentee(session_factory, scenario, scenario["zeynep_id"], 5, "Kalici yorum 1")
+    _seed_completed_review_by_mentee(session_factory, scenario, scenario["zeynep_id"], 5, "Kalici yorum 2")
 
     del_res = client.post(
         "/auth/delete-account",
@@ -315,16 +398,15 @@ def test_deleted_student_comment_is_anonymized_to_null(client, scenario):
     )
     assert del_res.status_code == 200
 
-    list_res = client.get(f"/mentors/{mentor_id}/reviews")
+    list_res = client.get(f"/mentors/{mentor_id}/reviews", headers=_headers(scenario["zeynep_id"]))
     assert list_res.status_code == 200
-    items = list_res.json()["items"]
-    assert len(items) == 1
-    assert items[0]["rating"] == 4
-    assert items[0]["comment"] is None
+    comments = [item["comment"] for item in list_res.json()["items"]]
+    assert "Kapanacak hesap yorumu" not in comments
+    assert comments == ["Kalici yorum 2", "Kalici yorum 1"]
 
 
-def test_list_reviews_unknown_mentor_returns_404(client):
-    assert client.get("/mentors/999999/reviews").status_code == 404
+def test_list_reviews_unknown_mentor_returns_404(client, scenario):
+    assert client.get("/mentors/999999/reviews", headers=_headers(scenario["zeynep_id"])).status_code == 404
 
 
 # --- 6. Randevu Yanıtlarında my_rating ve allowed_actions -----------------------
@@ -409,7 +491,7 @@ def test_mentor_view_never_exposes_my_rating_or_review_action(client, scenario):
 @pytest.mark.parametrize("query", ["limit=0", "limit=101", "offset=-1"])
 def test_list_mentor_reviews_invalid_pagination_returns_422(client, scenario, query):
     mentor_id = scenario["mentor_profile_id"]
-    res = client.get(f"/mentors/{mentor_id}/reviews?{query}")
+    res = client.get(f"/mentors/{mentor_id}/reviews?{query}", headers=_headers(scenario["zeynep_id"]))
     assert res.status_code == 422
 
 
