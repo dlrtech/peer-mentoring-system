@@ -2,7 +2,7 @@
 
 **Son Güncelleme:** 15 Aralık 2026
 **Test Sorumlusu:** Hilal Zeynep Karaca (QA)  
-**Test Edilen Dal ve Commit:** `feature/hilal-faz5-tests` (Güncel PR HEAD: `f9c9550`; son 791/791 test koşumu `4696df1` üzerinde doğrulandı, PR #67)
+**Test Edilen Dal ve Commit:** `feature/hilal-faz5-tests` (son 791/791 test koşumu `4696df1` üzerinde doğrulandı, PR #67)
 
 ---
 
@@ -195,7 +195,7 @@ Final regresyonu tüm PR’lar birleştikten sonra aynı `develop` commit’i ü
 
 **Test Ortamı:** Yerel Geliştirme Ortamı (PostgreSQL 17 + FastAPI Backend)  
 **Yürüten:** Hilal Zeynep Karaca (QA & Puanlama API Sorumlusu)  
-**Test Edilen Dal ve Commit:** `feature/hilal-faz5-tests` (Güncel PR HEAD: `f9c9550`; son 791/791 test koşumu `4696df1` üzerinde doğrulandı, PR #67)
+**Test Edilen Dal ve Commit:** `feature/hilal-faz5-tests` (son 791/791 test koşumu `4696df1` üzerinde doğrulandı, PR #67)
 
 ### 1. Otomatik Test Koşusu Özeti (`pytest`)
 
