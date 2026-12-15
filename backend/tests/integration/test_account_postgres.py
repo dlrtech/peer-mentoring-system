@@ -6,7 +6,6 @@ Senaryo ve yardımcılar randevu motoru eşzamanlılık testlerinden alınır.
 """
 
 import threading
-import time
 
 import pytest
 from fastapi import HTTPException
@@ -22,9 +21,9 @@ from app.security.password import hash_password, verify_password
 from app.services.account import close_account
 from app.services.appointment import create_appointment, transition
 from test_appointments_postgres import (  # noqa: F401  (world: fixture)
-    LOCK_SECONDS,
     REPEATS,
     run_concurrently,
+    wait_for_lock_wait,
     world,
 )
 
@@ -60,7 +59,7 @@ def test_request_in_flight_while_mentor_closes_account_is_rejected(world):
 
     thread = threading.Thread(target=closer)
     thread.start()
-    time.sleep(LOCK_SECONDS)
+    wait_for_lock_wait(holder)
     assert not finished.is_set()  # kapatma, talebin tuttuğu slot kilidini bekliyor
 
     holder.commit()
@@ -106,7 +105,7 @@ def test_request_in_flight_while_mentee_closes_account_is_not_created(world):
 
     thread = threading.Thread(target=requester)
     thread.start()
-    time.sleep(LOCK_SECONDS)
+    wait_for_lock_wait(closer)
     assert not finished.is_set()  # talep, kapatmanın tuttuğu kullanıcı kilidini bekliyor
 
     close_account(closer, closer.get(User, mentee))
@@ -157,7 +156,7 @@ def test_mentor_response_while_mentee_closes_account_does_not_deadlock(world, ac
 
     thread = threading.Thread(target=responder)
     thread.start()
-    time.sleep(LOCK_SECONDS)
+    wait_for_lock_wait(closer)
     assert not finished.is_set()  # yanıt, kapatmanın tuttuğu kullanıcı kilidini bekliyor
 
     try:
@@ -275,7 +274,7 @@ def test_request_committed_after_party_read_does_not_deadlock_with_mentor_respon
             thread = threading.Thread(target=responder, args=(created.id,))
             thread.start()  # mentör yanıtı slotu ve mentörü alır, öğrenci satırını bekler
             threads.append(thread)
-            time.sleep(LOCK_SECONDS)
+            wait_for_lock_wait(db)
             return
         real_lock_users(db, *user_ids)
 
@@ -331,7 +330,7 @@ def _profile_update_in_flight_while_account_closes(world, update, password=None)
     # Eski (aktif) kullanıcı nesnesi bellekteyken kapatma commit etmeli; thread okumadan
     # kapatmanın bitmesi testi anlamsız kılardı (Tuğba'nın #51 incelemesi).
     assert user_read.wait(timeout=10)
-    time.sleep(LOCK_SECONDS)
+    wait_for_lock_wait(closer)
     assert not finished.is_set()  # güncelleme, kapatmanın tuttuğu kullanıcı kilidini bekliyor
 
     close_account(closer, closer.get(User, mentee))
@@ -451,7 +450,7 @@ def test_account_close_after_concurrent_password_change_is_rejected(world):
     thread = threading.Thread(target=closer)
     thread.start()
     assert user_read.wait(timeout=10)
-    time.sleep(LOCK_SECONDS)
+    wait_for_lock_wait(changer)
     assert not finished.is_set()  # kapatma kullanıcı kilidini bekliyor
 
     changer.commit()

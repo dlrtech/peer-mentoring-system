@@ -5,13 +5,16 @@
 // klavye ve ekran okuyucuyla daha tutarlı, testte de denenebilir).
 
 import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import {
   appointmentErrorMessage,
   cancelAppointment,
   visibleActions,
 } from '../../services/appointmentApi.js'
 import { courseLabel } from '../../services/mentorApi.js'
+import { canViewMessages } from '../../services/messageApi.js'
 import { formatDateParts, formatDay, formatTimeRange } from '../../utils/dateTime.js'
+import MessageThread from './MessageThread.jsx'
 import SafetyActions from './SafetyActions.jsx'
 import StatusBadge from './StatusBadge.jsx'
 
@@ -101,6 +104,7 @@ export default function AppointmentCard({
   const canCancel = visibleActions(appointment).includes('cancel')
   const cancelledBy = cancelledByText(appointment)
   const date = formatDateParts(slot.starts_at)
+  const openMessages = useLocation().state?.openMessagesFor === appointment.id
 
   return (
     <article className="card appointment-card" data-highlighted={highlighted || undefined}>
@@ -121,6 +125,9 @@ export default function AppointmentCard({
         </p>
         {note && <p className="text-muted appointment-note">Notun: {note}</p>}
         {cancelledBy && <p className="text-muted">{cancelledBy}</p>}
+        {canViewMessages(appointment) && (
+          <MessageThread appointment={appointment} defaultOpen={openMessages} />
+        )}
         {canCancel && <CancelControls appointment={appointment} onCancelled={onCancelled} />}
         {safety && <SafetyActions appointment={appointment} {...safety} />}
       </div>

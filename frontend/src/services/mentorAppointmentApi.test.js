@@ -167,9 +167,14 @@ describe('örnek veri modu', () => {
       ['approve', 'reject'],
     ])
     const approved = (await call(mod.actOnRequest(items[0].id, 'approve'))).value
-    expect(approved).toMatchObject({ status: 'approved', allowed_actions: ['cancel'] })
+    // Onaylı randevuda mesajlaşma açık (Faz 5, §19).
+    expect(approved).toMatchObject({ status: 'approved', allowed_actions: ['cancel', 'message'] })
     const list = (await call(mod.listRequests({ statuses: ['approved'] }))).value.items
-    expect(list.map((item) => item.allowed_actions)).toEqual([['complete'], ['cancel'], ['cancel']])
+    expect(list.map((item) => item.allowed_actions)).toEqual([
+      ['complete', 'message'],
+      ['cancel', 'message'],
+      ['cancel', 'message'],
+    ])
     expect((await call(mod.actOnRequest(list[0].id, 'complete'))).value.status).toBe('completed')
   })
 
@@ -179,7 +184,7 @@ describe('örnek veri modu', () => {
     expect((await call(mod.actOnRequest(999, 'approve'))).error.status).toBe(404)
   })
 
-  it('başlangıcı geçmiş bekleyen talep yalnızca reddedilebilir; süren onaylı için işlem yok', async () => {
+  it('başlangıcı geçmiş bekleyen talep yalnızca reddedilebilir; süren onaylıda yalnız mesaj', async () => {
     const approved = (await call(mod.listRequests({ statuses: ['approved'] }))).value.items
     const upcoming = approved.find((item) => item.allowed_actions.includes('cancel'))
     // Onaylı randevunun başlangıcından 1 dk sonrası: bekleyen iki talebin de saati geçmiş olur.
@@ -187,7 +192,7 @@ describe('örnek veri modu', () => {
     const later = (await pending()).value.items
     expect(later.map((item) => item.allowed_actions)).toEqual([['reject'], ['reject']])
     const now = (await call(mod.listRequests({ statuses: ['approved'] }))).value.items
-    expect(now.find((item) => item.id === upcoming.id).allowed_actions).toEqual([])
+    expect(now.find((item) => item.id === upcoming.id).allowed_actions).toEqual(['message'])
   })
 
   it('sayfalama: limit ve has_more', async () => {
