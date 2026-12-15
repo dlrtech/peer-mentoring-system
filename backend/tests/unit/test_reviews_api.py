@@ -149,6 +149,7 @@ def test_create_review_with_comment_returns_201(client, scenario):
     )
     assert res.status_code == 201
     body = res.json()
+    assert body["id"] > 0
     assert body["appointment_id"] == scenario["completed_id"]
     assert body["rating"] == 5
     assert body["comment"] == "Çok verimli bir dersti, teşekkürler."
@@ -269,7 +270,7 @@ def test_invalid_review_payloads_return_422(client, scenario, payload):
     assert res.status_code == 422
 
 
-# --- 5. Ment?r De?erlendirme Listesi, Gizlilik E?i?i & Anonimle?tirme ----------
+# --- 5. Mentör Değerlendirme Listesi, Gizlilik Eşiği ve Anonimleştirme ---
 
 
 def _seed_completed_review(session_factory, scenario, rating: int, comment: str | None, created_at: datetime | None = None, mentee_id: int | None = None) -> int:

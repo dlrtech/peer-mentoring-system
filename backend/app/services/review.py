@@ -1,4 +1,4 @@
-"""Randevu puanlama ve yorum servisi (Faz 5, docs/api-contract.md ?25). Sorumlu: Hilal."""
+"""Randevu puanlama ve yorum servisi (Faz 5, docs/api-contract.md §25). Sorumlu: Hilal."""
 
 from fastapi import HTTPException, status
 from sqlalchemy import extract, func, select
@@ -27,7 +27,7 @@ from app.services.rating import MIN_REVIEWS_FOR_AVERAGE
 
 ONLY_MENTEE_CAN_REVIEW = MENTEE_ONLY
 REVIEW_WRONG_STATE = NOT_REVIEWABLE
-MENTOR_NOT_FOUND = "Ment?r bulunamad?."
+MENTOR_NOT_FOUND = "Mentör bulunamadı."
 
 
 def create_review(

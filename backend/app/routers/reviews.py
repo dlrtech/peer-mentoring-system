@@ -1,4 +1,4 @@
-"""Randevu puanlama ve yorum u? noktalar? (Faz 5, docs/api-contract.md ?25). Sorumlu: Hilal."""
+"""Randevu puanlama ve yorum uç noktaları (Faz 5, docs/api-contract.md §25). Sorumlu: Hilal."""
 
 from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import Session
