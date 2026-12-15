@@ -15,12 +15,8 @@ vi.mock('../../services/reviewApi.js', async (importOriginal) => ({
 const RATED = { mentor_id: 3, full_name: 'Can Demir', average_rating: 4.83, review_count: 23 }
 const UNRATED = { mentor_id: 4, full_name: 'Elif Kaya', average_rating: null, review_count: 0 }
 
-const review = (id, rating, comment) => ({
-  id,
-  rating,
-  comment,
-  created_at: '2026-12-10T09:00:00Z',
-})
+// Gizlilik (§25): tekil puan ve id yok, tarih yalnızca ay.
+const review = (comment, created_at = '2026-12') => ({ comment, created_at })
 
 const page = (items, hasMore) => ({ items, limit: 5, offset: 0, has_more: hasMore })
 
@@ -56,25 +52,31 @@ describe('yorum listesi', () => {
     expect(reviewApi.listMentorReviews).not.toHaveBeenCalled()
   })
 
-  it('yorumları puan, tarih ve metinle listeler; yorumsuz değerlendirmede metin yok', async () => {
+  it('yorumları metin ve ayla listeler; tekil puan gösterilmez', async () => {
     reviewApi.listMentorReviews.mockResolvedValue(
-      page([review(1, 5, 'Çok faydalıydı.'), review(2, 4, null)], false),
+      page([review('Çok faydalıydı.'), review('Sabırlıydı.', '2026-11')], false),
     )
     render(<MentorReviews mentor={RATED} />)
     const items = await screen.findAllByRole('listitem')
     expect(items).toHaveLength(2)
-    expect(items[0]).toHaveTextContent('5 üzerinden 5 puan10 Aralık 2026Çok faydalıydı.')
-    expect(items[1]).toHaveTextContent('5 üzerinden 4 puan10 Aralık 2026')
-    expect(within(items[1]).queryByRole('paragraph')).not.toBeInTheDocument()
+    expect(items[0]).toHaveTextContent('Çok faydalıydı.Aralık 2026')
+    expect(items[1]).toHaveTextContent('Sabırlıydı.Kasım 2026')
+    expect(within(items[0]).queryByText(/üzerinden/)).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: 'Daha fazla yorum göster' }),
     ).not.toBeInTheDocument()
   })
 
+  it('yazılı yorum yoksa (liste boş) bunu söyler', async () => {
+    reviewApi.listMentorReviews.mockResolvedValue(page([], false))
+    render(<MentorReviews mentor={RATED} />)
+    expect(await screen.findByText('Henüz yazılı yorum yok.')).toBeInTheDocument()
+  })
+
   it('"Daha fazla yorum göster" sonraki sayfayı ekler', async () => {
     reviewApi.listMentorReviews
-      .mockResolvedValueOnce(page([review(1, 5, 'Bir')], true))
-      .mockResolvedValueOnce({ ...page([review(2, 4, 'İki')], false), offset: 5 })
+      .mockResolvedValueOnce(page([review('Bir')], true))
+      .mockResolvedValueOnce({ ...page([review('İki')], false), offset: 5 })
     const user = userEvent.setup()
     render(<MentorReviews mentor={RATED} />)
     await user.click(await screen.findByRole('button', { name: 'Daha fazla yorum göster' }))
@@ -90,7 +92,7 @@ describe('yorum listesi', () => {
   it('yüklenemezse hata ve "Tekrar dene"', async () => {
     reviewApi.listMentorReviews
       .mockRejectedValueOnce(new ApiError(500))
-      .mockResolvedValueOnce(page([review(1, 5, 'Sonunda')], false))
+      .mockResolvedValueOnce(page([review('Sonunda')], false))
     const user = userEvent.setup()
     render(<MentorReviews mentor={RATED} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('Yorumlar yüklenemedi.')

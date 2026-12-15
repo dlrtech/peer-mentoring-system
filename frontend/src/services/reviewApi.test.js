@@ -45,12 +45,13 @@ describe('örnek veri modu', () => {
     const mock = await loadMock()
     const first = await run(mock.listMentorReviews(3, { limit: 5, offset: 0 }))
     expect(first.value.items).toHaveLength(5)
-    expect(first.value.has_more).toBe(true)
+    expect(first.value.has_more).toBe(false)
     for (const item of first.value.items) {
-      expect(Object.keys(item).sort()).toEqual(['comment', 'created_at', 'id', 'rating'])
+      expect(Object.keys(item).sort()).toEqual(['comment', 'created_at'])
+      expect(item.created_at).toMatch(/^\d{4}-\d{2}$/)
     }
-    const second = await run(mock.listMentorReviews(3, { limit: 5, offset: 5 }))
-    expect(second.value.has_more).toBe(false)
+    const paged = await run(mock.listMentorReviews(3, { limit: 2, offset: 0 }))
+    expect(paged.value.has_more).toBe(true)
   })
 
   it('bilinmeyen mentör için 404 döner', async () => {

@@ -18,27 +18,18 @@ const realApi = {
 
 // --- Örnek veri (yalnızca VITE_USE_MOCK=true iken) ---
 
-const DAY = 24 * 60 * 60 * 1000
-const daysAgo = (days) => new Date(Date.now() - days * DAY).toISOString()
-
-// Öğrenci adı ve kimliği dönmez. Hesabını kapatan öğrencinin yorumu null gelir, puanı kalır.
+// Gizlilik (§25): tekil puan ve kimlik dönmez, tarih ay olarak gelir ("YYYY-MM"), yalnızca
+// yorum metni olanlar listelenir. Mentörün 3'ten az değerlendirmesi varsa liste boştur.
 const mockComments = [
-  [5, 'Bağlı listeleri çizerek anlattı, sınav öncesi çok işime yaradı.', 2],
-  [5, null, 4],
-  [4, 'Sorularıma sabırla cevap verdi. Biraz daha örnek çözebilirdik.', 6],
-  [5, 'Ödevdeki hatamı birlikte bulduk, mantığını da açıkladı.', 9],
-  [5, null, 12],
-  [4, 'Yığın ve kuyruk konusunu ilk kez gerçekten anladım.', 15],
-  [5, 'Çok hazırlıklı geldi.', 20],
+  ['Bağlı listeleri çizerek anlattı, sınav öncesi çok işime yaradı.', '2026-12'],
+  ['Sorularıma sabırla cevap verdi. Biraz daha örnek çözebilirdik.', '2026-12'],
+  ['Ödevdeki hatamı birlikte bulduk, mantığını da açıkladı.', '2026-11'],
+  ['Yığın ve kuyruk konusunu ilk kez gerçekten anladım.', '2026-11'],
+  ['Çok hazırlıklı geldi.', '2026-10'],
 ]
 
 const mockReviews = {
-  3: mockComments.map(([rating, comment, days], index) => ({
-    id: 100 + index,
-    rating,
-    comment,
-    created_at: daysAgo(days),
-  })),
+  3: mockComments.map(([comment, created_at]) => ({ comment, created_at })),
 }
 
 const delay = (ms = 300) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -61,7 +52,7 @@ const mockApi = {
 
 const source = USE_MOCK ? mockApi : realApi
 
-// GET /mentors/{mentor_id}/reviews?limit&offset → { items: [{ id, rating, comment, created_at }],
-// limit, offset, has_more }. En yeniler önce.
+// GET /mentors/{mentor_id}/reviews?limit&offset → { items: [{ comment, created_at: "YYYY-MM" }],
+// limit, offset, has_more }. Kimliği doğrulanmış kullanıcı ister; tekil puan dönmez (§25).
 export const listMentorReviews = (mentorId, page, options) =>
   source.listMentorReviews(mentorId, page, options)

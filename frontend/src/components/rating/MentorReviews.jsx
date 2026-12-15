@@ -1,22 +1,28 @@
 // Randevu talebi sayfasında mentörün puan özeti ve öğrenci yorumları (Faz 5, sorumlu: Berat).
-// Yorumu yazan öğrencinin adı API'den gelmez, burada da gösterilmez. Hesabını kapatan öğrencinin
-// yorumu null gelir; o değerlendirmenin yalnızca puanı ve tarihi görünür.
+// Gizlilik (#66, #67; api-contract.md §25): listede tekil puan ve öğrenci kimliği yoktur, tarih
+// yalnızca ay olarak ("YYYY-MM") gelir; yalnızca yorum metni olan kayıtlar listelenir ve
+// mentörün 3'ten az değerlendirmesi varsa liste boş döner.
 
 import { useEffect, useState } from 'react'
 import { appointmentErrorMessage } from '../../services/appointmentApi.js'
 import { REVIEWS_PAGE_SIZE, listMentorReviews } from '../../services/reviewApi.js'
 import { formatRating, hasRating, noRatingText } from '../../services/reviewRules.js'
-import { TIME_ZONE } from '../../utils/dateTime.js'
-import Stars, { Star } from './Stars.jsx'
+import { Star } from './Stars.jsx'
 
 const REVIEWS_HEADING_ID = 'ogrenci-yorumlari'
 
-const reviewDate = new Intl.DateTimeFormat('tr-TR', {
-  day: 'numeric',
+const reviewMonth = new Intl.DateTimeFormat('tr-TR', {
   month: 'long',
   year: 'numeric',
-  timeZone: TIME_ZONE,
+  timeZone: 'UTC',
 })
+
+// "2026-12" → "Aralık 2026". Eski biçimde tam zaman damgası gelirse de ay olarak gösterilir.
+export function formatReviewMonth(value) {
+  const match = /^(\d{4})-(\d{2})$/.exec(value ?? '')
+  const date = match ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, 1)) : new Date(value)
+  return Number.isNaN(date.getTime()) ? '' : reviewMonth.format(date)
+}
 
 // Talep sayfasının yan kartında: büyük ortalama ve yorumlara giden bağlantı.
 export function RatingSummary({ mentor }) {
@@ -82,14 +88,8 @@ function useReviewPages(mentorId) {
 function ReviewItem({ review }) {
   return (
     <li className="review-item">
-      <div className="review-item-head">
-        <Stars value={review.rating} size={16} />
-        <span className="visually-hidden">5 üzerinden {review.rating} puan</span>
-        <span className="text-muted review-item-date">
-          {reviewDate.format(new Date(review.created_at))}
-        </span>
-      </div>
-      {review.comment && <p className="review-item-text">{review.comment}</p>}
+      <p className="review-item-text">{review.comment}</p>
+      <p className="text-muted review-item-date">{formatReviewMonth(review.created_at)}</p>
     </li>
   )
 }
@@ -111,10 +111,13 @@ function ReviewList({ reviews }) {
   return (
     <>
       <ul className="review-list">
-        {reviews.items.map((review) => (
-          <ReviewItem key={review.id} review={review} />
+        {reviews.items.map((review, index) => (
+          <ReviewItem key={`${review.created_at}-${index}`} review={review} />
         ))}
       </ul>
+      {reviews.status === 'ready' && reviews.items.length === 0 && (
+        <p className="text-muted">Henüz yazılı yorum yok.</p>
+      )}
       {reviews.status === 'error' && (
         <p className="field-error" role="alert">
           {reviews.error}
@@ -142,7 +145,7 @@ function ReviewsSection({ mentor }) {
         <h2 id={REVIEWS_HEADING_ID} tabIndex={-1}>
           Öğrenci yorumları
         </h2>
-        <p className="text-muted">{mentor.review_count} değerlendirme, en yeniler üstte</p>
+        <p className="text-muted">{mentor.review_count} değerlendirme · yalnızca yazılı yorumlar listelenir</p>
       </div>
       <ReviewList reviews={reviews} />
     </section>
