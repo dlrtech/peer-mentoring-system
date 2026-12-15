@@ -392,7 +392,10 @@ describe('Gelen talepler', () => {
     const more = await screen.findByRole('button', { name: 'Daha fazla göster' })
     listRequests.mockResolvedValueOnce(page([appointment(2), appointment(3)], true))
     await userEvent.click(more)
-    expect(listRequests).toHaveBeenLastCalledWith({ statuses: ['pending'], limit: 20, offset: 2 })
+    expect(listRequests).toHaveBeenLastCalledWith(
+      { statuses: ['pending'], limit: 20, offset: 2 },
+      { signal: expect.any(AbortSignal) },
+    )
     expect(cards()).toHaveLength(3)
     listRequests.mockReturnValueOnce(new Promise(() => {}))
     await userEvent.click(screen.getByRole('button', { name: 'Daha fazla göster' }))
@@ -413,6 +416,59 @@ describe('Gelen talepler', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Daha fazla göster' }))
     expect(cards()).toHaveLength(2)
     expect(screen.queryByRole('button', { name: 'Daha fazla göster' })).not.toBeInTheDocument()
+  })
+
+  it('daha fazla göster sürerken sekme değişirse istek iptal edilir, eski yanıt yeni listeye eklenmez', async () => {
+    listSlots.mockResolvedValueOnce([])
+    listRequests.mockResolvedValueOnce(page([appointment(1), appointment(2)], true))
+    renderPage()
+    const more = await screen.findByRole('button', { name: 'Daha fazla göster' })
+    let resolveMore
+    listRequests.mockReturnValueOnce(new Promise((r) => (resolveMore = r)))
+    await userEvent.click(more)
+    const { signal } = listRequests.mock.lastCall[1]
+    expect(signal.aborted).toBe(false)
+
+    const approved = appointment(5, { status: 'approved', allowed_actions: ['cancel'] })
+    listRequests.mockResolvedValueOnce(page([approved], true))
+    await userEvent.click(tab('Onaylanan'))
+    expect(signal.aborted).toBe(true)
+    await screen.findByRole('list', { name: 'Onaylanan' })
+    await act(async () => resolveMore(page([appointment(3)])))
+
+    expect(cards('Onaylanan')).toHaveLength(1)
+    expect(screen.queryByText('Öğrenci 3')).not.toBeInTheDocument()
+    // Yeni sekmenin düğmesi eski isteği beklemez.
+    expect(screen.getByRole('button', { name: 'Daha fazla göster' })).toBeEnabled()
+  })
+
+  it('işlem sürerken sekme değişirse kart, açık olan sekmeye göre güncellenir', async () => {
+    await openPage()
+    let resolveAction
+    actOnRequest.mockReturnValueOnce(new Promise((r) => (resolveAction = r)))
+    await userEvent.click(screen.getByRole('button', { name: `Onayla: Öğrenci 1, ${WHEN}` }))
+
+    const approved = (id) => appointment(id, { status: 'approved', allowed_actions: ['cancel'] })
+    listRequests.mockResolvedValueOnce(page([approved(1), approved(5)]))
+    await userEvent.click(tab('Onaylanan'))
+    await screen.findByRole('list', { name: 'Onaylanan' })
+    await act(async () => resolveAction(approved(1)))
+
+    // Onaylanan randevu bu sekmeye uyar: listeden düşmez.
+    expect(cards('Onaylanan')).toHaveLength(2)
+    expect(screen.getByRole('status')).toHaveTextContent('Talep onaylandı: Öğrenci 1')
+  })
+
+  it('sayfa kapanınca süren "daha fazla göster" isteği iptal edilir', async () => {
+    listSlots.mockResolvedValueOnce([])
+    listRequests.mockResolvedValueOnce(page([appointment(1)], true))
+    const { unmount } = renderPage()
+    const more = await screen.findByRole('button', { name: 'Daha fazla göster' })
+    listRequests.mockReturnValueOnce(new Promise(() => {}))
+    await userEvent.click(more)
+    const { signal } = listRequests.mock.lastCall[1]
+    unmount()
+    expect(signal.aborted).toBe(true)
   })
 })
 
