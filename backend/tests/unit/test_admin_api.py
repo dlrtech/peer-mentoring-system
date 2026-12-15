@@ -11,7 +11,7 @@ os.environ.setdefault("DATABASE_URL", "sqlite://")  # tek başına çalıştır�
 
 import pytest
 
-from app.models import Complaint, User
+from app.models import AppointmentMessage, Complaint, User
 from app.services.admin import ALREADY_DECIDED, OWN_COMPLAINT
 from scripts.make_admin import make_admin
 from test_appointments_api import (  # noqa: F401  (pytest fixture'ları)
@@ -57,6 +57,7 @@ ADMIN_ENDPOINTS = [
     ("get", "/admin/complaints"),
     ("get", "/admin/stats"),
     ("post", "/admin/complaints/1/decision"),
+    ("get", "/admin/complaints/1/messages"),
 ]
 
 
@@ -176,6 +177,63 @@ def test_reporter_sees_new_status_but_not_admin_details(client, world, admin, co
 
     assert item["status"] == "dismissed"
     assert "decision" not in item
+
+
+# --- Şikâyet kanıtı: randevu mesajları ---------------------------------------
+
+
+def add_messages(session_factory, appointment_id, *senders_and_bodies):
+    db = session_factory()
+    db.add_all(
+        AppointmentMessage(appointment_id=appointment_id, sender_user_id=sender, body=body)
+        for sender, body in senders_and_bodies
+    )
+    db.commit()
+    db.close()
+
+
+def test_admin_reads_messages_of_complained_appointment_oldest_first(client, session_factory, world, admin):
+    appt = appointment(session_factory, world, "approved")
+    other = appointment(session_factory, world, "cancelled")
+    add_messages(session_factory, appt, (world["ayse"], "<script>alert(1)</script>"), (world["mehmet"], "Lütfen böyle yazma."))
+    add_messages(session_factory, other, (world["ayse"], "Başka randevu, görünmemeli."))
+    complaint = complain(client, world["mehmet"], appt).json()["id"]
+
+    first = client.get(f"/admin/complaints/{complaint}/messages?limit=1", headers=h(admin)).json()
+    second = client.get(f"/admin/complaints/{complaint}/messages?limit=1&offset=1", headers=h(admin)).json()
+
+    assert first["has_more"] is True and second["has_more"] is False
+    [message] = first["items"]
+    assert message["sender"] == {"id": world["ayse"], "full_name": "Ayşe Yılmaz"}
+    assert message["body"] == "<script>alert(1)</script>"  # QR-11: düz metin olarak aynen döner, istemci kaçışlar
+    assert [item["body"] for item in second["items"]] == ["Lütfen böyle yazma."]
+
+
+def test_messages_stay_readable_after_decision(client, session_factory, world, admin):
+    """Denetim: karardan önce yazılmış mesajlar karardan sonra da aynen okunur (Tuğba'nın #61 önerisi)."""
+    appt = appointment(session_factory, world, "approved")
+    add_messages(session_factory, appt, (world["ayse"], "Karar öncesi kanıt mesajı."))
+    complaint = complain(client, world["mehmet"], appt).json()["id"]
+    assert decide(client, admin, complaint).status_code == 200
+
+    response = client.get(f"/admin/complaints/{complaint}/messages", headers=h(admin))
+
+    assert response.status_code == 200
+    [message] = response.json()["items"]
+    assert message["sender"] == {"id": world["ayse"], "full_name": "Ayşe Yılmaz"}
+    assert message["body"] == "Karar öncesi kanıt mesajı."
+
+
+def test_messages_of_unknown_complaint_return_404(client, admin):
+    response = client.get("/admin/complaints/999/messages", headers=h(admin))
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Şikâyet bulunamadı."
+
+
+@pytest.mark.parametrize("params", ["limit=0", "limit=101", "offset=-1"])
+def test_invalid_message_pagination_returns_422(client, admin, complaint_id, params):
+    assert client.get(f"/admin/complaints/{complaint_id}/messages?{params}", headers=h(admin)).status_code == 422
 
 
 # --- İstatistikler -----------------------------------------------------------

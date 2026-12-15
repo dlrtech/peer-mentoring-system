@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../services/api.js'
 import * as appointmentApi from '../services/appointmentApi.js'
+import * as messageApi from '../services/messageApi.js'
 import MyAppointments from './MyAppointments.jsx'
 
 vi.mock('../services/appointmentApi.js', async (importOriginal) => ({
@@ -16,6 +17,11 @@ vi.mock('../services/appointmentApi.js', async (importOriginal) => ({
 }))
 
 // "⋯" menüsü (Şikâyet et / Engelle) servisi de sahte; ayrıntılı testleri SafetyActions.test.jsx'te.
+vi.mock('../services/messageApi.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  listAllMessages: vi.fn(),
+}))
+
 vi.mock('../services/safetyApi.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listBlocks: vi.fn().mockResolvedValue({ items: [] }),
@@ -41,9 +47,10 @@ function appointment(id, status, overrides = {}) {
   }
 }
 
+// Faz 5 kuralı: backend "message" iznini yalnız onaylı randevuda verir.
 const PENDING = appointment(15, 'pending', {
   request_note: 'Türev',
-  allowed_actions: ['cancel', 'message'],
+  allowed_actions: ['cancel'],
 })
 const APPROVED = appointment(16, 'approved', { allowed_actions: ['cancel', 'message'] })
 const REJECTED = appointment(17, 'rejected')
@@ -91,7 +98,7 @@ describe('liste', () => {
     expect(badge.querySelector('[aria-hidden="true"]')).toHaveTextContent('✓')
   })
 
-  it('iptal düğmesini yalnızca allowed_actions izin verirse gösterir; mesaj düğmesi yok', async () => {
+  it('iptal düğmesini yalnızca allowed_actions izin verirse gösterir; mesajlar yalnız onaylıda', async () => {
     renderPage()
     await screen.findAllByRole('article')
     expect(within(cards()[0]).getByRole('button', { name: 'Talebi iptal et' })).toBeInTheDocument()
@@ -99,7 +106,20 @@ describe('liste', () => {
       within(cards()[1]).getByRole('button', { name: 'Randevuyu iptal et' }),
     ).toBeInTheDocument()
     expect(within(cards()[2]).queryByRole('button', { name: /iptal/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /mesaj/i })).not.toBeInTheDocument()
+    expect(within(cards()[0]).queryByRole('button', { name: 'Mesajlar' })).not.toBeInTheDocument()
+    expect(within(cards()[1]).getByRole('button', { name: 'Mesajlar' })).toBeInTheDocument()
+    expect(within(cards()[2]).queryByRole('button', { name: 'Mesajlar' })).not.toBeInTheDocument()
+  })
+
+  it('"Yeni mesaj" bildiriminden gelindiyse o randevunun mesajları açık gelir', async () => {
+    messageApi.listAllMessages.mockResolvedValue({ items: [], hasMore: false })
+    renderPage({ openMessagesFor: APPROVED.id })
+    await screen.findAllByRole('article')
+    expect(within(cards()[1]).getByRole('button', { name: 'Mesajları gizle' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    expect(within(cards()[1]).getByRole('button', { name: 'Mesajları gizle' })).toHaveFocus()
   })
 
   it('iptal edilen randevuda kimin iptal ettiğini yazar', async () => {

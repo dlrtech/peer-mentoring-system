@@ -61,6 +61,7 @@ class AppointmentResponse(BaseModel):
     my_role: Literal["mentor", "mentee"]
     my_rating: int | None
     allowed_actions: list[AppointmentAction]
+    my_rating: int | None = None  # öğrencinin verdiği puan (1-5); yoksa veya mentörse null
     created_at: datetime
     updated_at: datetime
     responded_at: datetime | None
