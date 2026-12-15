@@ -4,7 +4,6 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.models import Appointment, AppointmentReview
-from app.models.appointment_review import WholeNumberRating
 from test_appointments_api import add_appointment, session_factory, world
 
 
@@ -44,21 +43,6 @@ def test_review_is_linked_to_appointment_and_its_participants(
         db.close()
 
 
-def test_rating_type_accepts_none():
-    assert WholeNumberRating().process_bind_param(None, None) is None
-
-
-@pytest.mark.parametrize("rating", [1, 2, 3, 4, 5])
-def test_rating_type_binds_valid_integer(rating):
-    assert WholeNumberRating().process_bind_param(rating, None) == rating
-
-
-@pytest.mark.parametrize("rating", [3.5, True, "5"])
-def test_rating_type_rejects_non_integer(rating):
-    with pytest.raises(ValueError):
-        WholeNumberRating().process_bind_param(rating, None)
-
-
 @pytest.mark.parametrize("rating", [1, 2, 3, 4, 5])
 def test_valid_rating_is_accepted_as_integer(rating):
     review = AppointmentReview(rating=rating, comment=None)
@@ -90,7 +74,21 @@ def test_invalid_rating_is_rejected(rating):
 
 @pytest.mark.parametrize(
     "comment",
-    ["", "   ", "  \t\n  ", "\t\n", "\r\n\t", "\u00a0", "x" * 1001, 123],
+    [
+        "",
+        "   ",
+        "  \t\n  ",
+        "\t\n",
+        "\r\n\t",
+        "\u00a0",
+        "\x1c",
+        "\x1d",
+        "\x1e",
+        "\x1f",
+        "\u0085",
+        "x" * 1001,
+        123,
+    ],
 )
 def test_invalid_comment_is_rejected(comment):
     with pytest.raises(ValueError):
@@ -206,6 +204,21 @@ def test_database_accepts_valid_rating_values(session_factory, world, rating):
         (5, "\r\n\t"),
         (5, "\u00a0"),
         (5, " padded "),
+        (5, "\x1c"),
+        (5, "\x1cyorum"),
+        (5, "yorum\x1c"),
+        (5, "\x1d"),
+        (5, "\x1dyorum"),
+        (5, "yorum\x1d"),
+        (5, "\x1e"),
+        (5, "\x1eyorum"),
+        (5, "yorum\x1e"),
+        (5, "\x1f"),
+        (5, "\x1fyorum"),
+        (5, "yorum\x1f"),
+        (5, "\u0085"),
+        (5, "\u0085yorum"),
+        (5, "yorum\u0085"),
         (5, "x" * 1001),
     ],
 )
@@ -234,6 +247,7 @@ def test_database_constraints_reject_invalid_values(
         db.rollback()
     finally:
         db.close()
+
 
 def test_review_foreign_key_restricts_appointment_deletion_in_metadata():
     foreign_key = next(

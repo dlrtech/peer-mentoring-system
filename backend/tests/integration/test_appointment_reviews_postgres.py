@@ -1,6 +1,6 @@
 
 import pytest
-from sqlalchemy import delete, insert, inspect, text
+from sqlalchemy import Integer, delete, insert, inspect, text
 from sqlalchemy.exc import IntegrityError
 
 from app.database import SessionLocal, engine
@@ -143,12 +143,20 @@ def test_postgres_accepts_valid_rating_values(review_context, rating):
         db.close()
 
 
+def test_postgres_rating_column_uses_integer_type():
+    columns = inspect(engine).get_columns("appointment_reviews")
+    rating_column = next(
+        column for column in columns if column["name"] == "rating"
+    )
+
+    assert isinstance(rating_column["type"], Integer)
+
+
 @pytest.mark.parametrize(
     ("rating", "comment"),
     [
         (0, None),
         (6, None),
-        (3.5, None),
         (5, ""),
         (5, "   "),
         (5, "\t\n"),
@@ -156,6 +164,21 @@ def test_postgres_accepts_valid_rating_values(review_context, rating):
         (5, "\u00a0"),
         (5, " başında boşluk"),
         (5, "sonunda boşluk "),
+        (5, "\x1c"),
+        (5, "\x1cyorum"),
+        (5, "yorum\x1c"),
+        (5, "\x1d"),
+        (5, "\x1dyorum"),
+        (5, "yorum\x1d"),
+        (5, "\x1e"),
+        (5, "\x1eyorum"),
+        (5, "yorum\x1e"),
+        (5, "\x1f"),
+        (5, "\x1fyorum"),
+        (5, "yorum\x1f"),
+        (5, "\u0085"),
+        (5, "\u0085yorum"),
+        (5, "yorum\u0085"),
         (5, "x" * 1001),
     ],
 )
@@ -221,6 +244,7 @@ def test_postgres_rejects_1001_characters(review_context):
         db.rollback()
     finally:
         db.close()
+
 
 def test_postgres_prevents_deleting_appointment_with_review(review_context):
     appointment_id = review_context["appointment_ids"][0]

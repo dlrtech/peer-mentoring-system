@@ -746,7 +746,7 @@ Bu alt bölüm, puanlama ve yorum özelliğinin kalıcı veri modelini tanımlar
 |---|---|---|
 | `id` | Integer | Birincil anahtar |
 | `appointment_id` | Integer | `appointments.id` alanına yabancı anahtar; benzersiz ve zorunlu |
-| `rating` | Integer (uygulama); NUMERIC (veritabanı) | 1-5 arasında zorunlu tam sayı; ondalıklı değer kabul edilmez |
+| `rating` | Integer | Veritabanında 1-5 aralığında tam sayı saklanır; model katmanında tam sayı olmayan değerler reddedilir. API doğrulaması değerlendirme uç noktası geliştirildiğinde uygulanacaktır. |
 | `comment` | Text | İsteğe bağlı yorum; en fazla 1000 karakter |
 | `created_at` | DateTime with timezone | Kayıt oluşturulma zamanı |
 
