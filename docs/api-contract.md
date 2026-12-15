@@ -362,7 +362,9 @@ Planlanan başarılı yanıt: HTTP 200 OK
         "code": "MAT101",
         "name": "Matematik"
       }
-    ]
+    ],
+    "average_rating": 4.333333333333333,
+    "review_count": 3
   }
 ]
 ```
@@ -377,7 +379,16 @@ Arama kuralları:
 - Aynı mentör sonuçlarda tekrarlanmaz.
 - Sonuç bulunmadığında boş JSON dizisi döndürülür.
 
-Bu bölüm Faz 3 ortak arama sözleşmesini tanımlar. Yusuf'un geliştirmesi tamamlandığında gerçek API yanıtlarıyla uyumluluğu doğrulanacaktır.
+Bu bölüm Faz 3 ortak arama sözleşmesini tanımlar. Puan alanları ve `min_rating` 13.1'de (Faz 5).
+
+### 13.1 Puan alanları ve `min_rating` filtresi (Faz 5, Yusuf)
+
+- `average_rating`: Mentörün randevularına verilmiş bütün değerlendirmelerin aritmetik ortalaması, **ham** değer (ör. `4.333333333333333`). Yuvarlama ekranda yapılır (bir ondalık). Değerlendirmesi yoksa `null`; ekranda "Henüz değerlendirme yok" yazılır, `0` gösterilmez.
+- `review_count`: Değerlendirme sayısı; yoksa `0`.
+- Ortalama aranan derse göre değişmez (mentörün tüm değerlendirmeleri). Hesabını kapatan öğrencilerin puanları sayılmaya devam eder (yorumları silinir, #58).
+- `min_rating` (isteğe bağlı): 1 ile 5 arasında sayı, ondalık olabilir (arayüzde 3, 3.5, 4, 4.5). Verilirse yalnız `average_rating >= min_rating` olan mentörler döner; karşılaştırma ham ortalamayla yapılır (4,33 ortalamalı mentör ekranda "4,3" görünür ve 4,35 eşiğini geçmez). Değerlendirmesi olmayan mentör `min_rating` verildiğinde listelenmez; verilmediğinde listelenir.
+- `min_rating` ders ve saat filtresiyle (§17) birlikte çalışır. Aralık dışı veya sayı olmayan değer: 422.
+- Performans: ortalama ve sayı tek bir gruplu alt sorguyla hesaplanıp arama sorgusuna LEFT JOIN ile eklenir; mentör başına ayrı sorgu atılmaz. Yusuf'un geliştirmesi tamamlandığında gerçek API yanıtlarıyla uyumluluğu doğrulanacaktır.
 
 ## 14. Ortak HTTP Durum Kodları
 

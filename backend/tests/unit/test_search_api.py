@@ -118,7 +118,7 @@ def test_match_returns_mentor_once_with_contract_fields(client, data):
     # İki dersi eşleşse de Ayşe bir kez döner; doğrulanmamış Can hiç dönmez.
     assert len(body) == 1
     result = body[0]
-    assert set(result) == {"mentor_id", "full_name", "department", "bio", "courses"}
+    assert set(result) == {"mentor_id", "full_name", "department", "bio", "courses", "average_rating", "review_count"}
     assert result["mentor_id"] == data["ayse_profile"]
     assert result["full_name"] == "Ayşe Test"
     assert {c["code"] for c in result["courses"]} == {"MAT101", "MAT102", "BIL301"}
@@ -152,7 +152,7 @@ def test_search_response_does_not_include_letter_grade(client, session_factory, 
 
     assert response.status_code == 200
     result = response.json()[0]
-    assert set(result) == {"mentor_id", "full_name", "department", "bio", "courses"}
+    assert set(result) == {"mentor_id", "full_name", "department", "bio", "courses", "average_rating", "review_count"}
     for course in result["courses"]:
         assert set(course) == {"id", "code", "name"}
         assert "letter_grade" not in course

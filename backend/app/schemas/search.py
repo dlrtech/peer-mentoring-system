@@ -19,3 +19,6 @@ class MentorSearchResult(BaseModel):
     department: str
     bio: str
     courses: list[SearchCourse]
+    # Faz 5: ham ortalama (yuvarlama ekranda); değerlendirme yoksa None ve 0.
+    average_rating: float | None = None
+    review_count: int = 0
