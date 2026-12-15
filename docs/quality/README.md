@@ -1,6 +1,6 @@
 # Kalite Raporları: McCabe Karmaşıklığı (Genel Özet)
 
-Sorumlu: Mert Mak · Faz 4, Sistematik Test ve Kalite Güvencesi (iii. modül bazında McCabe karmaşıklığı) · Faz 5'te admin (#52), hesap yönetimi (#51), arayüz yenilemesi (#50) ve token iptali (#56) ile güncellendi
+Sorumlu: Mert Mak · Faz 4, Sistematik Test ve Kalite Güvencesi (iii. modül bazında McCabe karmaşıklığı) · Faz 5'te admin (#52), hesap yönetimi (#51), arayüz yenilemesi (#50) ve token iptali (#56) ile, şikâyet mesajlarına admin erişimi ile güncellendi
 
 Bu dosya projenin tamamı için ölçülen çevrimsel karmaşıklığın özetidir. Modüllerin ayrıntılı raporları (temel yol analizi, kara/beyaz kutu testleri, MI) aynı klasördedir:
 
@@ -23,21 +23,21 @@ Bu dosya projenin tamamı için ölçülen çevrimsel karmaşıklığın özetid
 - **Frontend:** ESLint 9 `complexity` kuralı. Radon'un saydıklarına ek olarak `?:`, `??`, optional chaining (`?.`), varsayılan parametre değerleri ve JSX içindeki koşullu render (`{x && <A/>}`) de sayılır. Bu yüzden frontend değerleri backend ile birebir karşılaştırılamaz; aynı mantık JS'de genelde birkaç puan yüksek çıkar.
 - **Derece ölçeği (radon):** A 1–5 · B 6–10 · C 11–20 · D 21–30 · E 31–40 · F 41+. Frontend için de aynı ölçek kullanıldı.
 - **Kalite kapısı (ekip önerisi):** yeni fonksiyonlarda CC ≤ 10. Aşan fonksiyon PR incelemesinde bölünme gerekçesiyle tartışılır.
-- **Ölçülen sürüm:** backend `develop` @ `f1e002e` (9 Aralık 2026; takvim #33, randevu motoru #35, bildirim API'si #36, saat filtresi #37, hız sınırı #18, güvenlik testleri #23, engelleme ve şikâyet #43 ve #47 dahil). Backend `73d8b25`'e kadar değişmediği için değerleri aynıdır. Frontend `develop` @ `73d8b25` (mentor ekranları #29, profil düzenleme #41, bildirim ekranları #42, mentör takvimi #44, randevu talebi #39, Şikâyet et / Engelle #48 dahil). Backend 14 Aralık 2026'da `feature/mert-admin` @ `874924e` üzerinde yeniden ölçüldü: `develop` @ `17c61e6` (hesap yönetimi #51, tarih filtreleri #54 ve #55 dahil) + admin modülü (#52). **Güncel ölçüm (backend ve frontend):** 14 Aralık 2026, `develop` @ `b267890` (admin #52 ve arayüz yenilemesi #50 dahil) + token iptali (#56). Frontend'de #51'in hesap ekranı (`Account.jsx`) ve #50'nin yeni ekranları ilk kez ölçüldü. İlk ölçüm `2556cdd` üzerindeydi; değişim §4'te.
+- **Ölçülen sürüm:** backend `develop` @ `f1e002e` (9 Aralık 2026; takvim #33, randevu motoru #35, bildirim API'si #36, saat filtresi #37, hız sınırı #18, güvenlik testleri #23, engelleme ve şikâyet #43 ve #47 dahil). Backend `73d8b25`'e kadar değişmediği için değerleri aynıdır. Frontend `develop` @ `73d8b25` (mentor ekranları #29, profil düzenleme #41, bildirim ekranları #42, mentör takvimi #44, randevu talebi #39, Şikâyet et / Engelle #48 dahil). Backend 14 Aralık 2026'da `feature/mert-admin` @ `874924e` üzerinde yeniden ölçüldü: `develop` @ `17c61e6` (hesap yönetimi #51, tarih filtreleri #54 ve #55 dahil) + admin modülü (#52). **Güncel ölçüm (backend ve frontend):** 14 Aralık 2026, `develop` @ `b267890` (admin #52 ve arayüz yenilemesi #50 dahil) + token iptali (#56). Backend 15 Aralık 2026'da `develop` @ `46a3a4d` + admin için şikâyet mesajları uç noktası ile yeniden ölçüldü. Frontend'de #51'in hesap ekranı (`Account.jsx`) ve #50'nin yeni ekranları ilk kez ölçüldü. İlk ölçüm `2556cdd` üzerindeydi; değişim §4'te.
 
 ## 2. Genel sonuç
 
 | | Backend (`backend/app`) | Frontend (`frontend/src`) |
 |---|---|---|
-| Ölçülen fonksiyon/metot | 161 (sınıflarla 220 blok) | 716 |
+| Ölçülen fonksiyon/metot | 163 (sınıflarla 224 blok) | 716 |
 | Ortalama CC | **2,36 (A)** | **1,96 (A)** |
-| A (1–5) | 151 | 678 |
+| A (1–5) | 153 | 678 |
 | B (6–10) | 10 | 36 |
 | C (11–20) | **0** | **2** |
 | D ve üzeri | 0 | 0 |
 | En yüksek | 9, `services/availability_slot.py: update_slot` ve `services/account.py: close_account` | 14, `pages/Login.jsx: Login` |
 
-Ortalamalar yalnızca fonksiyon ve metotlar üzerinden hesaplandı. Radon'un `--total-average` çıktısı sınıfları da saydığı için daha düşüktür (backend: 220 blok, **2,07**). Test dosyaları ölçüme dahil değildir.
+Ortalamalar yalnızca fonksiyon ve metotlar üzerinden hesaplandı. Radon'un `--total-average` çıktısı sınıfları da saydığı için daha düşüktür (backend: 224 blok, **2,06**). Test dosyaları ölçüme dahil değildir.
 
 ## 3. Backend: modül bazında
 
@@ -52,7 +52,7 @@ Yalnızca fonksiyon ve metotlar sayıldı. Pydantic ve SQLAlchemy sınıfların�
 | `services/notification.py` | Yusuf | 7 | 1,86 | 3 | `mark_read` |
 | `services/block.py` | Mert | 9 | 1,89 | 4 | `other_party` |
 | `services/complaint.py` | Mert | 3 | 1,67 | 2 | `create_complaint`, `list_my_complaints` |
-| `services/admin.py` | Mert | 6 | 2,00 | 4 | `decide_complaint` |
+| `services/admin.py` | Mert | 7 | 2,14 | 4 | `decide_complaint` |
 | `services/account.py` | Dilara | 6 | 4,00 | 9 (B) | `close_account` |
 | `services/email.py` | Dilara | 2 | 2,00 | 3 | `send_email` |
 | `services/course.py` | Tuğba | 1 | 1,00 | 1 | — |
@@ -66,7 +66,7 @@ Yalnızca fonksiyon ve metotlar sayıldı. Pydantic ve SQLAlchemy sınıfların�
 | `routers/appointments.py` | Yusuf | 5 | 1,00 | 1 | — |
 | `routers/availability_slots.py` | Tuğba | 4 | 1,00 | 1 | — |
 | `routers/notifications.py` | Yusuf | 4 | 1,00 | 1 | — |
-| `routers/blocks.py`, `routers/complaints.py`, `routers/admin.py` | Mert | 8 | 1,00 | 1 | — |
+| `routers/blocks.py`, `routers/complaints.py`, `routers/admin.py` | Mert | 9 | 1,00 | 1 | — |
 | `routers/mentors.py` | Tuğba | 5 | 1,00 | 1 | — |
 | `routers/courses.py` | Tuğba | 1 | 1,00 | 1 | — |
 | `schemas/availability_slot.py` | Tuğba | 3 | 3,00 | 4 | `validate_update` |
@@ -81,7 +81,7 @@ Yalnızca fonksiyon ve metotlar sayıldı. Pydantic ve SQLAlchemy sınıfların�
 
 Engelleme ve şikâyet (#43, #47) 17 fonksiyon ve 8 sınıf ekledi; en yüksek değer 4 (`other_party`). Engelleme kontrolü randevu motoruna tek fonksiyon çağrısıyla (`ensure_not_blocked`) bağlandı, arama ve boş saat filtresi ise SQL koşulu (`blocked_by_viewer`) olarak eklendi. Bu yüzden `services/appointment.py` (27 fonksiyon, ort. 3,63, maks. 8) ve `search_mentors` (5) değişmedi. Ölçüm sonrası 378 birim ve 28 PostgreSQL entegrasyon testi geçti.
 
-Admin modülü (#52) 10 fonksiyon ve 6 şema sınıfı ekledi; en yüksek değer 4 (`decide_complaint`: şikâyet yok → 404, admin şikâyetin tarafı → 403, karar zaten verilmiş → 409, başarılı karar). Bu dört temel yolun her biri ayrı bir testle sınanıyor. Yetki kontrolü router'larda tekrarlanmadı; tek bağımlılıkta (`get_admin_user`, CC 2) toplandı, bu yüzden üç admin router fonksiyonu 1'dir. `scripts/make_admin.py` (`make_admin`, CC 4: kullanıcı yok, hesap kapatılmış, doğrulanmamış) `app/` dışında olduğu için toplam değerlere katılmadı. #52 inceleme düzeltmeleri ve #51 ile birleştirme sonrası (`deleted_at` filtresi, CHECK kısıtı) 448 birim ve 73 PostgreSQL entegrasyon testi geçti (admin için 24 birim, 6 PostgreSQL testi: 2 eşzamanlılık, 4 CHECK kısıtı). `get_stats` 1'de kaldı. #51 ile birleştirme sonrası yeniden ölçümde admin değerleri değişmedi.
+Admin modülü (#52) 10 fonksiyon ve 6 şema sınıfı ekledi; en yüksek değer 4 (`decide_complaint`: şikâyet yok → 404, admin şikâyetin tarafı → 403, karar zaten verilmiş → 409, başarılı karar). Bu dört temel yolun her biri ayrı bir testle sınanıyor. Yetki kontrolü router'larda tekrarlanmadı; tek bağımlılıkta (`get_admin_user`, CC 2) toplandı, bu yüzden üç admin router fonksiyonu 1'dir. `scripts/make_admin.py` (`make_admin`, CC 4: kullanıcı yok, hesap kapatılmış, doğrulanmamış) `app/` dışında olduğu için toplam değerlere katılmadı. #52 inceleme düzeltmeleri ve #51 ile birleştirme sonrası (`deleted_at` filtresi, CHECK kısıtı) 448 birim ve 73 PostgreSQL entegrasyon testi geçti (admin için 24 birim, 6 PostgreSQL testi: 2 eşzamanlılık, 4 CHECK kısıtı). `get_stats` 1'de kaldı. #51 ile birleştirme sonrası yeniden ölçümde admin değerleri değişmedi. Şikâyet mesajları uç noktası `list_complaint_messages` (CC 3: şikâyet yok → 404, `has_more` için sayfa taşması, mesaj listesi) ekledi; ortalama 2,36'da kaldı.
 
 Hesap yönetimi (#51) 13 fonksiyon ekledi: `services/account.py` (6), `routers/auth.py`'de 3 yeni uç ve 1 yardımcı (`_require_password`), `schemas/auth.py`'de 2 doğrulayıcı ve randevu motorunda `_ensure_requester_active` (talep kilitlerden sonra hesabın hâlâ açık olduğunu kontrol eder). Aynı dönemde #54 ve #55 randevu listesine tarih filtresi ekledi (`parse_instant`, `_time_filters`; 2 fonksiyon, toplam artış 145 → 160); `services/appointment.py` 30 fonksiyona çıktı, ortalama (3,63) ve en yüksek değer (8) değişmedi. `get_current_user` kapatılmış hesap kontrolüyle 4'ten 5'e çıktı.
 

@@ -1107,6 +1107,30 @@ Sorgu parametreleri: `status` (`open` varsayılan, `resolved`, `dismissed`), `li
 
 Karar verilmiş şikâyette `decision`: `{ "decided_by": { "id": 1, "full_name": "Yönetici" }, "reason": "...", "decided_at": "..." }`.
 
+### GET /admin/complaints/{complaint_id}/messages
+
+Şikâyetin bağlı olduğu randevudaki mesajlar; admin gerekçeli kararı kanıta dayanarak verir. Admin yalnızca şikâyet açılmış randevunun mesajlarını okuyabilir, başka randevuya erişim yoktur (QR-09). Karar verildikten sonra da okunabilir (denetim).
+
+Sorgu parametreleri: `limit` (1-100, varsayılan 50), `offset` (varsayılan 0). Sıralama eskiden yeniye.
+
+```json
+{
+  "items": [
+    {
+      "id": 41,
+      "sender": { "id": 7, "full_name": "Ayşe Yılmaz" },
+      "body": "Mesaj metni",
+      "created_at": "2026-12-09T14:50:00Z"
+    }
+  ],
+  "limit": 50,
+  "offset": 0,
+  "has_more": false
+}
+```
+
+`body` düz metindir; istemci HTML olarak işlemez (QR-11). Şikâyet yoksa 404 ("Şikâyet bulunamadı."), geçersiz sayfalama 422.
+
 ### POST /admin/complaints/{complaint_id}/decision
 
 ```json

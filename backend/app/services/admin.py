@@ -11,10 +11,12 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models import Appointment, Complaint, MentorProfile, User
+from app.models import Appointment, AppointmentMessage, Complaint, MentorProfile, User
 from app.schemas.admin import (
     AdminComplaintListResponse,
     AdminComplaintResponse,
+    AdminMessageListResponse,
+    AdminMessageResponse,
     AdminStatsResponse,
     ComplaintDecision,
     ComplaintDecisionCreate,
@@ -72,6 +74,33 @@ def list_complaints(db: Session, status_: str, limit: int, offset: int) -> Admin
     ).all()
     return AdminComplaintListResponse(
         items=[_to_response(item) for item in rows[:limit]],
+        limit=limit,
+        offset=offset,
+        has_more=len(rows) > limit,
+    )
+
+
+def list_complaint_messages(
+    db: Session, complaint_id: int, limit: int, offset: int
+) -> AdminMessageListResponse:
+    """Şikâyetin randevusundaki mesajlar, eskiden yeniye: karar kanıta dayansın (UC-7).
+    Erişim şikâyet üzerinden: admin şikâyet açılmamış randevunun mesajlarını okuyamaz (QR-09)."""
+    appointment_id = db.scalar(select(Complaint.appointment_id).where(Complaint.id == complaint_id))
+    if appointment_id is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND)
+    rows = db.scalars(
+        select(AppointmentMessage)
+        .where(AppointmentMessage.appointment_id == appointment_id)
+        .options(selectinload(AppointmentMessage.sender))
+        .order_by(AppointmentMessage.created_at, AppointmentMessage.id)
+        .offset(offset)
+        .limit(limit + 1)
+    ).all()
+    return AdminMessageListResponse(
+        items=[
+            AdminMessageResponse(id=m.id, sender=_summary(m.sender), body=m.body, created_at=m.created_at)
+            for m in rows[:limit]
+        ],
         limit=limit,
         offset=offset,
         has_more=len(rows) > limit,

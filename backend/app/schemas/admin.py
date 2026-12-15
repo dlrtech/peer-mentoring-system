@@ -41,6 +41,20 @@ class AdminComplaintListResponse(BaseModel):
     has_more: bool
 
 
+class AdminMessageResponse(BaseModel):
+    id: int
+    sender: UserSummary
+    body: str
+    created_at: datetime
+
+
+class AdminMessageListResponse(BaseModel):
+    items: list[AdminMessageResponse]
+    limit: int
+    offset: int
+    has_more: bool
+
+
 class UserStats(BaseModel):
     total: int
     verified: int
