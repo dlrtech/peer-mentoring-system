@@ -11,7 +11,7 @@ const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
 
 export const MESSAGE_MAX_LENGTH = 2000
 export const MESSAGE_PAGE_SIZE = 50
-// Tek randevuda yüzlerce mesaj beklenmiyor; sonsuz döngüye karşı üst sınır.
+// Bir seferde okunacak en fazla sayfa (50 × 10 = 500 mesaj); kalanlar istenince yüklenir.
 const MAX_PAGES = 10
 
 // Gönderme düğmesi yalnız backend izin verdiyse görünür.
@@ -130,18 +130,23 @@ const mockApi = {
 const impl = USE_MOCK ? mockApi : realApi
 
 // Tüm mesajları eskiden yeniye toplar (§19: created_at ASC).
-export async function listAllMessages(appointmentId, options) {
+// Mesajlar eskiden yeniye gelir; tek seferde en fazla MAX_PAGES sayfa okunur. Sınıra
+// gelindiğinde hasMore true döner ve arayüz kalanları (en yenileri) "Daha fazla mesaj yükle"
+// ile startOffset'ten devam ederek ister; böylece yeni mesajlar sessizce kaybolmaz.
+export async function listAllMessages(appointmentId, options, startOffset = 0) {
   const items = []
+  let hasMore = false
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const data = await impl.listMessages(
       appointmentId,
-      { limit: MESSAGE_PAGE_SIZE, offset: page * MESSAGE_PAGE_SIZE },
+      { limit: MESSAGE_PAGE_SIZE, offset: startOffset + page * MESSAGE_PAGE_SIZE },
       options,
     )
     items.push(...data.items)
-    if (!data.has_more) break
+    hasMore = Boolean(data.has_more)
+    if (!hasMore) break
   }
-  return items
+  return { items, hasMore }
 }
 
 export const listMessages = (...args) => impl.listMessages(...args)

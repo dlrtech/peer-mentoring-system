@@ -104,27 +104,63 @@ function MessageForm({ appointmentId, onSent }) {
 
 function ThreadBody({ appointment }) {
   const [messages, setMessages] = useState(null)
+  // Sunucudan sırayla okunan mesaj sayısı: "Daha fazla" bu konumdan devam eder. Bu arada
+  // gönderilen mesajlar listenin sonunda durur, sayıya katılmaz.
+  const [loadedCount, setLoadedCount] = useState(0)
+  const [hasMore, setHasMore] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [moreError, setMoreError] = useState('')
   const [loadError, setLoadError] = useState('')
   const [reload, setReload] = useState(0)
   const [announce, setAnnounce] = useState('')
+  const moreController = useRef(null)
   const canSend = canSendMessage(appointment)
 
   useEffect(() => {
     const controller = new AbortController()
     listAllMessages(appointment.id, { signal: controller.signal })
-      .then((items) => {
-        setMessages(items)
+      .then((page) => {
+        setMessages(page.items)
+        setLoadedCount(page.items.length)
+        setHasMore(page.hasMore)
         setLoadError('')
       })
       .catch((failure) => {
         if (failure?.name !== 'AbortError') setLoadError(messageErrorMessage(failure))
       })
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      moreController.current?.abort()
+    }
   }, [appointment.id, reload])
 
   function handleSent(message) {
     setMessages((current) => [...(current ?? []), message])
     setAnnounce('Mesajın gönderildi.')
+  }
+
+  async function loadMore() {
+    const controller = new AbortController()
+    moreController.current = controller
+    setLoadingMore(true)
+    setMoreError('')
+    try {
+      const page = await listAllMessages(appointment.id, { signal: controller.signal }, loadedCount)
+      const fetched = new Set(page.items.map((message) => message.id))
+      setMessages((current) => [
+        ...current.slice(0, loadedCount),
+        ...page.items,
+        // Yeni sayfada gelen, bu arada kendi gönderdiğimiz mesajlar iki kez görünmesin.
+        ...current.slice(loadedCount).filter((message) => !fetched.has(message.id)),
+      ])
+      setLoadedCount((count) => count + page.items.length)
+      setHasMore(page.hasMore)
+      setAnnounce(`${page.items.length} mesaj daha yüklendi.`)
+    } catch (failure) {
+      if (failure?.name !== 'AbortError') setMoreError(messageErrorMessage(failure))
+    } finally {
+      if (!controller.signal.aborted) setLoadingMore(false)
+    }
   }
 
   const emptyText = canSend
@@ -159,6 +195,23 @@ function ThreadBody({ appointment }) {
             ))}
           </ol>
         ))}
+      {messages !== null && hasMore && (
+        <div className="message-more">
+          <button
+            type="button"
+            className="btn btn-secondary btn-small"
+            onClick={loadMore}
+            disabled={loadingMore}
+          >
+            {loadingMore ? 'Mesajlar yükleniyor…' : 'Daha fazla mesaj yükle'}
+          </button>
+          {moreError && (
+            <p className="field-error" role="alert">
+              {moreError}
+            </p>
+          )}
+        </div>
+      )}
       <p className="visually-hidden" role="status">
         {announce}
       </p>

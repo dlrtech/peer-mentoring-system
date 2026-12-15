@@ -103,26 +103,42 @@ describe('gerçek API', () => {
     const page = (ids, hasMore) => ({ items: ids.map((id) => ({ id })), has_more: hasMore })
     api.get.mockResolvedValueOnce(page([1, 2], true)).mockResolvedValueOnce(page([3], false))
 
-    const items = await mod.listAllMessages(15)
+    const { items, hasMore } = await mod.listAllMessages(15)
     expect(items.map((item) => item.id)).toEqual([1, 2, 3])
+    expect(hasMore).toBe(false)
     expect(api.get).toHaveBeenNthCalledWith(
       2,
       '/appointments/15/messages?limit=50&offset=50',
       undefined,
     )
   })
+
+  it('10 sayfada durur, kalan olduğunu bildirir; sonraki çağrı verilen konumdan devam eder', async () => {
+    const { mod, api } = await load(false)
+    api.get.mockResolvedValue({ items: [{ id: 1 }], has_more: true })
+
+    const first = await mod.listAllMessages(15)
+    expect(api.get).toHaveBeenCalledTimes(10)
+    expect(first.hasMore).toBe(true)
+
+    api.get.mockClear()
+    api.get.mockResolvedValueOnce({ items: [{ id: 2 }], has_more: false })
+    const next = await mod.listAllMessages(15, undefined, 500)
+    expect(api.get).toHaveBeenCalledWith('/appointments/15/messages?limit=50&offset=500', undefined)
+    expect(next).toEqual({ items: [{ id: 2 }], hasMore: false })
+  })
 })
 
 describe('örnek veri modu', () => {
   it('onaylı örnek randevunun konuşmasını verir; gönderilen mesaj listeye eklenir', async () => {
     const { mod } = await load(true)
-    const before = await mod.listAllMessages(100)
+    const { items: before } = await mod.listAllMessages(100)
     expect(before.length).toBeGreaterThan(0)
     expect(before.some((item) => item.is_mine)).toBe(true)
 
     const sent = await mod.sendMessage(100, '  Görüşürüz!  ')
     expect(sent).toMatchObject({ body: 'Görüşürüz!', is_mine: true, appointment_id: 100 })
-    const after = await mod.listAllMessages(100)
+    const { items: after } = await mod.listAllMessages(100)
     expect(after.at(-1)).toMatchObject({ id: sent.id, body: 'Görüşürüz!' })
   })
 

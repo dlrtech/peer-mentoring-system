@@ -112,7 +112,7 @@ describe('liste', () => {
   })
 
   it('"Yeni mesaj" bildiriminden gelindiyse o randevunun mesajları açık gelir', async () => {
-    messageApi.listAllMessages.mockResolvedValue([])
+    messageApi.listAllMessages.mockResolvedValue({ items: [], hasMore: false })
     renderPage({ openMessagesFor: APPROVED.id })
     await screen.findAllByRole('article')
     expect(within(cards()[1]).getByRole('button', { name: 'Mesajları gizle' })).toHaveAttribute(

@@ -77,7 +77,7 @@ async function openPage({
 } = {}) {
   listSlots.mockResolvedValueOnce(structuredClone(slots))
   listRequests.mockResolvedValueOnce(page(structuredClone(requests)))
-  listAllMessages.mockResolvedValue([])
+  listAllMessages.mockResolvedValue({ items: [], hasMore: false })
   renderPage(state)
   await screen.findByRole('heading', { name: 'Gelen talepler' })
   await act(async () => {})

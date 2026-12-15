@@ -2034,7 +2034,8 @@ a.btn-primary:hover {
   font-size: 0.875rem;
 }
 
-.message-load-error {
+.message-load-error,
+.message-more {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

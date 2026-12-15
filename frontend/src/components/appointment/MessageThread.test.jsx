@@ -44,10 +44,10 @@ async function open(props = {}) {
 beforeEach(() => {
   messageApi.listAllMessages.mockReset()
   messageApi.sendMessage.mockReset()
-  messageApi.listAllMessages.mockResolvedValue([
-    message(1, CAN, 'Merhaba, hangi konular?'),
-    message(2, ME, 'Türev ve integral.'),
-  ])
+  messageApi.listAllMessages.mockResolvedValue({
+    items: [message(1, CAN, 'Merhaba, hangi konular?'), message(2, ME, 'Türev ve integral.')],
+    hasMore: false,
+  })
 })
 
 describe('MessageThread', () => {
@@ -123,7 +123,7 @@ describe('MessageThread', () => {
   })
 
   it('mesaj yoksa ilk mesaja davet eder', async () => {
-    messageApi.listAllMessages.mockResolvedValue([])
+    messageApi.listAllMessages.mockResolvedValue({ items: [], hasMore: false })
     await open()
     expect(await screen.findByText(/Henüz mesaj yok/)).toBeInTheDocument()
   })
@@ -131,10 +131,61 @@ describe('MessageThread', () => {
   it('yükleme hatasında "Tekrar dene" ile yeniden ister', async () => {
     messageApi.listAllMessages
       .mockRejectedValueOnce(new ApiError(500, 'Sunucu hatası'))
-      .mockResolvedValueOnce([message(1, CAN, 'Tekrar geldi')])
+      .mockResolvedValueOnce({ items: [message(1, CAN, 'Tekrar geldi')], hasMore: false })
     const user = await open()
     await user.click(await screen.findByRole('button', { name: 'Tekrar dene' }))
     expect(await screen.findByText('Tekrar geldi')).toBeInTheDocument()
     expect(messageApi.listAllMessages).toHaveBeenCalledTimes(2)
+  })
+
+  it('sınıra gelinince "Daha fazla mesaj yükle" ile kalan (en yeni) mesajları ister', async () => {
+    messageApi.listAllMessages
+      .mockResolvedValueOnce({ items: [message(1, CAN, 'İlk')], hasMore: true })
+      .mockResolvedValueOnce({ items: [message(2, CAN, 'En yeni')], hasMore: false })
+    const user = await open()
+    await user.click(await screen.findByRole('button', { name: 'Daha fazla mesaj yükle' }))
+
+    expect(await screen.findByText('En yeni')).toBeInTheDocument()
+    expect(messageApi.listAllMessages).toHaveBeenLastCalledWith(7, expect.any(Object), 1)
+    const list = screen.getByRole('list', { name: 'Mesajlar' })
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([expect.stringContaining('İlk'), expect.stringContaining('En yeni')])
+    expect(screen.queryByRole('button', { name: 'Daha fazla mesaj yükle' })).not.toBeInTheDocument()
+  })
+
+  it('arada gönderilen mesaj, sonraki sayfada gelince iki kez görünmez ve sonda kalır', async () => {
+    const sent = message(3, ME, 'Benim yeni mesajım')
+    messageApi.sendMessage.mockResolvedValue(sent)
+    messageApi.listAllMessages
+      .mockResolvedValueOnce({ items: [message(1, CAN, 'İlk')], hasMore: true })
+      .mockResolvedValueOnce({ items: [message(2, CAN, 'Ara'), sent], hasMore: false })
+    const user = await open()
+    await user.type(await screen.findByLabelText('Mesajın'), 'Benim yeni mesajım')
+    await user.click(screen.getByRole('button', { name: 'Gönder' }))
+    await screen.findByText('Benim yeni mesajım')
+    await user.click(screen.getByRole('button', { name: 'Daha fazla mesaj yükle' }))
+
+    await screen.findByText('Ara')
+    const items = within(screen.getByRole('list', { name: 'Mesajlar' })).getAllByRole('listitem')
+    expect(items.map((item) => item.textContent)).toEqual([
+      expect.stringContaining('İlk'),
+      expect.stringContaining('Ara'),
+      expect.stringContaining('Benim yeni mesajım'),
+    ])
+  })
+
+  it('"Daha fazla" hata verirse uyarı gösterir, yüklü mesajlar kalır', async () => {
+    messageApi.listAllMessages
+      .mockResolvedValueOnce({ items: [message(1, CAN, 'İlk')], hasMore: true })
+      .mockRejectedValueOnce(new ApiError(500, 'Sunucu hatası'))
+    const user = await open()
+    await user.click(await screen.findByRole('button', { name: 'Daha fazla mesaj yükle' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sunucu hatası')
+    expect(screen.getByText('İlk')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Daha fazla mesaj yükle' })).toBeEnabled()
   })
 })
