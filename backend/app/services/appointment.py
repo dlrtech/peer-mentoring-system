@@ -5,7 +5,7 @@ Durum geçişleri, çakışma kontrolü, eşzamanlılık kilitleri ve bildirim o
 allowed_actions listesi hem de PATCH uç noktaları onu kullanır.
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy import and_, exists, or_, select
@@ -35,11 +35,14 @@ ACTIVE_STATUSES = ("pending", "approved")
 SLOT_TAKEN_STATUSES = ("pending", "approved", "completed")
 ALL_STATUSES = ("pending", "approved", "rejected", "cancelled", "completed")
 TRANSITION_ACTIONS = ("approve", "reject", "cancel", "complete")
-# allowed_actions'ta listelenen işlemler: durum geçişleri ve mesaj gönderme (§19).
-LISTED_ACTIONS = TRANSITION_ACTIONS + ("message",)
+# allowed_actions'ta listelenen işlemler: durum geçişleri, mesaj gönderme (§19) ve
+# değerlendirme (Faz 5). Değerlendirme kaydını Hilal'in uç noktası yazar; kuralı burada
+# tek yerde durur: hem allowed_actions hem load_reviewable() _rejection() üzerinden okur.
+LISTED_ACTIONS = TRANSITION_ACTIONS + ("message", "review")
 # Taraflar arasında engel varken yapılamayan işlemler (#43: onay yeni bir taahhüttür).
 BLOCKABLE_ACTIONS = ("approve", "message")
 MENTOR_ONLY_ACTIONS = ("approve", "reject", "complete")
+MENTEE_ONLY_ACTIONS = ("review",)
 VALID_FROM = {
     "approve": ("pending",),
     "reject": ("pending",),
@@ -47,9 +50,20 @@ VALID_FROM = {
     "complete": ("approved",),
     # Faz 5 kararı: mesajlaşma yalnız onaylı randevuda açık; kapanmışta eski mesajlar okunur.
     "message": ("approved",),
+    # `approved` yalnız istisna içindir (bkz. _review_problem).
+    "review": ("completed", "approved"),
 }
 WRONG_STATE = "Randevu bu işlem için uygun durumda değil."
-STATE_ERRORS = {"message": "Mesajlaşma yalnızca onaylanmış randevularda açıktır."}
+NOT_REVIEWABLE = "Randevu henüz değerlendirmeye açık değil."
+# Mentör onaylı randevuyu "tamamlandı" yapmazsa öğrenci bu süreden sonra mentörü beklemeden
+# değerlendirebilir (Mert'in #65 incelemesi; Hilal ve Tuğba onayladı). Durum değişmez.
+REVIEW_GRACE_PERIOD = timedelta(hours=24)
+ALREADY_REVIEWED = "Bu randevu zaten değerlendirildi."
+MENTEE_ONLY = "Değerlendirmeyi yalnızca randevunun öğrencisi yapabilir."
+STATE_ERRORS = {
+    "message": "Mesajlaşma yalnızca onaylanmış randevularda açıktır.",
+    "review": NOT_REVIEWABLE,
+}
 
 NOT_FOUND = "Randevu bulunamadı."
 
@@ -81,6 +95,7 @@ def _with_relations(statement):
         .selectinload(User.mentor_profile),
         selectinload(Appointment.mentee),
         selectinload(Appointment.course),
+        selectinload(Appointment.review),  # "review" ve my_rating için; listede N+1 olmaz
     )
 
 
@@ -105,6 +120,8 @@ def _role_problem(action: str, current: str, role: str) -> HTTPException | None:
     """Rol kuralları: kim hangi işlemi yapabilir (403)."""
     if action in MENTOR_ONLY_ACTIONS and role != "mentor":
         return _error(status.HTTP_403_FORBIDDEN, "Bu işlemi yalnızca mentör yapabilir.")
+    if action in MENTEE_ONLY_ACTIONS and role != "mentee":
+        return _error(status.HTTP_403_FORBIDDEN, MENTEE_ONLY)
     if action == "cancel" and current == "pending" and role == "mentor":
         return _error(
             status.HTTP_403_FORBIDDEN,
@@ -130,6 +147,27 @@ def _time_problem(
     return None
 
 
+def _approved_open_for_review(slot: MentorAvailabilitySlot, now: datetime) -> bool:
+    """Tamamlanmamış onaylı randevu ne zaman değerlendirilebilir: randevu bittiyse ve ya
+    mentör hesabını kapatmışsa (Berat'ın #51 notu) ya da bitişin üzerinden
+    REVIEW_GRACE_PERIOD geçmişse (Mert'in #65 notu). Tamamlamayı yalnız mentör yapabildiği
+    için aksi hâlde mentör değerlendirmeyi süresiz engelleyebilirdi."""
+    ends_at = as_utc(slot.ends_at)
+    if now < ends_at:
+        return False
+    return slot.mentor.deleted_at is not None or now >= ends_at + REVIEW_GRACE_PERIOD
+
+
+def _review_problem(appointment: Appointment, now: datetime) -> HTTPException | None:
+    """Değerlendirmeye özgü kurallar (409): randevu başına tek değerlendirme; `approved`
+    randevu yalnız _approved_open_for_review() koşulunda."""
+    if appointment.review is not None:
+        return _error(status.HTTP_409_CONFLICT, ALREADY_REVIEWED)
+    if appointment.status == "approved" and not _approved_open_for_review(appointment.slot, now):
+        return _error(status.HTTP_409_CONFLICT, NOT_REVIEWABLE)
+    return None
+
+
 def _rejection(
     action: str, appointment: Appointment, role: str, now: datetime
 ) -> HTTPException | None:
@@ -139,6 +177,8 @@ def _rejection(
     problem = _role_problem(action, current, role)
     if problem is None and current not in VALID_FROM[action]:
         problem = _error(status.HTTP_409_CONFLICT, STATE_ERRORS.get(action, WRONG_STATE))
+    if problem is None and action == "review":
+        problem = _review_problem(appointment, now)
     return problem or _time_problem(
         action,
         current,
@@ -191,6 +231,13 @@ def _is_blocked_with_counterpart(db: Session, appointment: Appointment, user_id:
 # --- Yanıt ---------------------------------------------------------------------
 
 
+def _my_rating(appointment: Appointment, role: str) -> int | None:
+    """Öğrencinin bu randevuya verdiği puan; mentör veya değerlendirilmemiş randevu için None."""
+    if role != "mentee" or appointment.review is None:
+        return None
+    return appointment.review.rating
+
+
 def to_response(
     appointment: Appointment,
     user_id: int,
@@ -218,6 +265,7 @@ def to_response(
         ),
         my_role=role,
         allowed_actions=allowed_actions(appointment, role, now, blocked),
+        my_rating=_my_rating(appointment, role),
         created_at=as_utc(appointment.created_at),
         updated_at=as_utc(appointment.updated_at),
         responded_at=as_utc(appointment.responded_at),
@@ -556,6 +604,29 @@ def _load_as_party(
     if role is None:
         raise _error(status.HTTP_404_NOT_FOUND, NOT_FOUND)
     return appointment, role
+
+
+def load_reviewable(db: Session, user: User, appointment_id: int) -> Appointment:
+    """Değerlendirme uç noktasının (Hilal, POST /appointments/{id}/reviews) ortak kuralı.
+
+    Randevuyu durum geçişleri ve hesap kapatmayla aynı kilit sırasında yükler (slot →
+    kullanıcılar → randevu); kurallar kilitten sonraki güncel satırla denetlenir:
+    404 randevu yok veya taraf değil, 401 öğrencinin hesabı kilit beklenirken kapatıldı,
+    403 öğrenci değil, 409 değerlendirilemez durum veya zaten değerlendirilmiş.
+    Dönen randevu kilitli kalır; çağıran değerlendirmeyi aynı transaction'da ekleyip commit
+    eder. Eşzamanlı iki istek randevu satırında sıraya girer, ikincisi ALREADY_REVIEWED alır;
+    UNIQUE kısıtı (`uq_appointment_reviews_appointment`) son savunmadır, çağıran
+    IntegrityError'ı da 409'a çevirmelidir. Hesap kapatma öğrencinin yorumlarını kendi
+    transaction'ında sildiği için hesap kilitten sonra yeniden kontrol edilir; aksi hâlde
+    kapatmayla yarışan bir yorum silinmeden kalırdı (#58 koordinasyon notu). Mentör satırı
+    da `_load_as_party`'deki `populate_existing` ile kilitten sonra yeniden okunur; kilit
+    beklenirken mentör hesabını kapatırsa istisna güncel durumla değerlendirilir."""
+    appointment, role = _load_as_party(db, user, appointment_id)
+    _ensure_requester_active(db, user)
+    problem = _rejection("review", appointment, role, utcnow())
+    if problem is not None:
+        raise problem
+    return appointment
 
 
 def _recheck_approval(db: Session, appointment: Appointment, role: str) -> datetime:
