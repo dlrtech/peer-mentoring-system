@@ -1367,6 +1367,8 @@ a.btn-primary:hover {
 /* T9: masaüstünde solda form, sağda mentör özeti; 640 px altında tek sütun */
 .booking-layout {
   display: grid;
+  /* Tek sütunda da minmax(0, 1fr): aksi halde sütun içeriğin min genişliğine uzar, 375 px'te yatay taşar */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
   align-items: start;
 }
