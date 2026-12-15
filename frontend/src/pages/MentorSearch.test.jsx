@@ -97,6 +97,17 @@ describe('MentorSearch: girdi doğrulama (istek gönderilmez)', () => {
     expect(input()).toHaveAttribute('maxLength', '100')
   })
 
+  it('yazmaya başlayınca hata mesajı kalkar, istek gönderilmez', async () => {
+    renderInRouter(<MentorSearch />)
+    await search('')
+    expect(screen.getByText('Aramak için bir ders adı yaz.')).toBeInTheDocument()
+    await userEvent.setup().type(input(), 'mat')
+    expect(screen.queryByText('Aramak için bir ders adı yaz.')).not.toBeInTheDocument()
+    expect(input()).toHaveAttribute('aria-invalid', 'false')
+    expect(input()).not.toHaveAttribute('aria-describedby')
+    expect(searchMentors).not.toHaveBeenCalled()
+  })
+
   it('hata mesajı geçerli bir aramadan sonra kalkar', async () => {
     searchMentors.mockResolvedValue([])
     renderInRouter(<MentorSearch />)
@@ -181,6 +192,8 @@ describe('MentorSearch: hatalar', () => {
     expect(input()).toHaveFocus()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(searchButton()).toBeEnabled()
+    await userEvent.setup().type(input(), 'e')
+    expect(screen.queryByText('Ders adı 1–100 karakter olmalı.')).not.toBeInTheDocument()
   })
 
   it.each([

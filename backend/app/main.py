@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import auth, mentors, courses, search, availability_slots, appointments, notifications, blocks, complaints, admin
+from app.routers import auth, mentors, courses, search, availability_slots, appointments, notifications, blocks, complaints, admin, messages
 from app.security.errors import validation_exception_handler
 
 load_dotenv()
@@ -52,6 +52,7 @@ app.include_router(notifications.router)
 app.include_router(blocks.router)
 app.include_router(complaints.router)
 app.include_router(admin.router)
+app.include_router(messages.router)
 
 
 @app.get("/")
