@@ -46,9 +46,9 @@ describe('Navbar', () => {
     renderNavbar()
     const learn = screen.getByRole('list', { name: 'Ders al' })
     const teach = screen.getByRole('list', { name: 'Ders ver' })
-    expect(within(learn).getByRole('link', { name: 'Mentor ara' })).toBeInTheDocument()
+    expect(within(learn).getByRole('link', { name: 'Mentör ara' })).toBeInTheDocument()
     expect(within(learn).getByRole('link', { name: 'Randevularım' })).toBeInTheDocument()
-    expect(within(teach).getByRole('link', { name: 'Mentor profilim' })).toBeInTheDocument()
+    expect(within(teach).getByRole('link', { name: 'Mentör profilim' })).toBeInTheDocument()
     expect(within(teach).getByRole('link', { name: 'Mentör takvimi' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Bildirimler' })).toBeInTheDocument()
   })
@@ -122,7 +122,7 @@ describe('Navbar', () => {
     await userEvent.click(button)
     expect(button).toHaveAttribute('aria-expanded', 'true')
 
-    await userEvent.click(screen.getByRole('link', { name: 'Mentor ara' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Mentör ara' }))
     expect(button).toHaveAttribute('aria-expanded', 'false')
   })
 

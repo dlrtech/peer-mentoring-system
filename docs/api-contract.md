@@ -593,7 +593,7 @@ Tüm uç noktalar `get_verified_user` ister: token yoksa veya geçersizse 401, h
 
 - `mentor.id` ve `mentee.id` kullanıcı kimliğidir (`users.id`). `mentor.mentor_id` ise mentörün profil kimliğidir (`mentor_profiles.id`); arama sonucundaki ve `GET /mentors/{mentor_id}/available-slots` yolundaki `mentor_id` ile aynıdır. "Bu mentörden yeni randevu al" bağlantısı için bu alan kullanılır.
 - `my_role`: İsteği yapan kullanıcının bu randevudaki rolü, `mentor` veya `mentee`.
-- `allowed_actions`: İsteği yapan kullanıcının o anda yapabileceği işlemler. Değerler: `approve`, `reject`, `cancel`, `complete`. `message` değeri, mesaj uç noktaları (§19) develop'a girdiğinde `pending` ve `approved` randevular için eklenecektir; o zamana kadar dönmez. Frontend butonları bu listeye göre gösterir; iş kurallarını ayrıca tekrarlamaz. Liste o anki zamana göre hesaplanır (ör. başlangıç saati geçince `cancel` listeden çıkar).
+- `allowed_actions`: İsteği yapan kullanıcının o anda yapabileceği işlemler. Değerler: `approve`, `reject`, `cancel`, `complete`, `message`. `message`, kullanıcının bu randevuya yeni mesaj gönderebileceğini gösterir: yalnız `approved` randevuda ve taraflar arasında engel yokken döner (§19). Taraflardan biri diğerini engellediyse `approve` ve `message` listelenmez; uç noktalar da 403 döner (§21). Frontend butonları bu listeye göre gösterir; iş kurallarını ayrıca tekrarlamaz. Liste o anki zamana göre hesaplanır (ör. başlangıç saati geçince `cancel` listeden çıkar).
 
 ### Durumlar ve geçişler
 
@@ -735,16 +735,55 @@ Oluşan bildirimler: `approve` → öğrenciye `appointment_approved`; `reject` 
 
 İptal ve tamamlamada işlemi yapan kullanıcı ve zaman (`cancelled_by_user_id`, `cancelled_at`, `completed_at`) kaydedilir; onay ve redde `responded_at` doldurulur.
 
-## 19. Randevu Mesajları (Faz 4)
 
-Bu bölüm frontend'in örnek veriyle çalışabilmesi için tanımlanmıştır. Engelleme modülü 21. bölümde tanımlıdır; mesaj gönderiminde `app.services.block.ensure_not_blocked()` çağrılır.
+### Randevu değerlendirmesi veri modeli (Faz 5)
 
-Kurallar:
+Bu alt bölüm, puanlama ve yorum özelliğinin kalıcı veri modelini tanımlar.
 
-- Yalnızca randevunun mentörü ve öğrencisi mesajları görebilir ve gönderebilir; diğer kullanıcılar için 404.
-- Yeni mesaj yalnızca `pending` ve `approved` durumlarında gönderilebilir. `rejected`, `cancelled` ve `completed` durumlarında eski mesajlar okunabilir, yeni mesaj 409 döner.
+**Veri modeli: `appointment_reviews`**
+
+| Alan | Tip | Açıklama |
+|---|---|---|
+| `id` | Integer | Birincil anahtar |
+| `appointment_id` | Integer | `appointments.id` alanına yabancı anahtar; benzersiz ve zorunlu |
+| `rating` | Integer | Veritabanında 1-5 aralığında tam sayı saklanır; model katmanında tam sayı olmayan değerler reddedilir. API doğrulaması değerlendirme uç noktası geliştirildiğinde uygulanacaktır. |
+| `comment` | Text | İsteğe bağlı yorum; en fazla 1000 karakter |
+| `created_at` | DateTime with timezone | Kayıt oluşturulma zamanı |
+
+**Veri bütünlüğü kuralları**
+
+- Her randevu için en fazla bir değerlendirme bulunabilir. `appointment_id` benzersiz veritabanı kısıtıyla korunur.
+- Değerlendirmeyi yalnızca randevunun öğrenci tarafı (`appointments.mentee_user_id`) oluşturabilir. Bu fazda mentörün öğrenciyi değerlendirmesi yoktur.
+- Randevu, `completed` durumundaysa veya (`approved` durumunda, bitiş zamanı geçmiş ve mentör hesabı kapatılmışsa) değerlendirilebilir. Randevunun güncel durumu, bitiş zamanı ve mentör hesabının `deleted_at` durumu backend tarafında kontrol edilir.
+- Mentör kimliği `appointments.slot_id` -> `mentor_availability_slots.mentor_user_id` ilişkisinden elde edilir. Öğrenci ve mentör kimlikleri değerlendirme tablosunda tekrar saklanmaz.
+- Puan yalnızca 1, 2, 3, 4 veya 5 olabilir.
+- Yorum isteğe bağlıdır. Gönderildiğinde baş ve son boşluklar temizlenir; boş veya yalnızca boşluk içeren yorum kabul edilmez. Uzunluk sınırı 1000 karakterdir.
+- Uygulama/API bu fazda kaydedilmiş değerlendirmeyi düzenleme veya silme ucu sunmaz. Bu kural servis/API katmanında uygulanır; veritabanı tetikleyicisiyle korunmaz. Aynı randevu için ikinci değerlendirme oluşturulması UNIQUE kısıtıyla veritabanında engellenir.
+- Değerlendirme yapan öğrencinin adı ve kişisel bilgileri herkese açık gösterilmez.
+- Değerlendirme kaydının randevu yabancı anahtarı `ON DELETE RESTRICT` davranışı kullanır.
+- Öğrenci hesabı kapatıldığında, öğrencinin yazdığı değerlendirmelerin rating değerleri korunur; comment alanları aynı hesap kapatma transaction'ı içinde NULL yapılır.
+
+Not: Puan, benzersiz randevu ve yorum kısıtları veritabanında korunur. Randevunun değerlendirmeye uygun durumu, bitiş zamanı, mentör hesabının açık/kapalı olması ve değerlendirmeyi yapan kullanıcının randevunun öğrencisi olması servis/API katmanında denetlenir.
+
+## 19. Randevu Mesajları (Faz 5)
+
+Uygulama: `routers/messages.py`, `services/message.py` (Yusuf). Engelleme modülü 21. bölümde tanımlıdır; mesaj gönderiminde `app.services.block.ensure_not_blocked()` çağrılır.
+
+Kurallar (Faz 5 kararı: mesajlaşma randevu onaylandıktan sonra açılır):
+
+| Randevu durumu | Okuma | Yeni mesaj |
+|---|---|---|
+| `pending` | Açık (henüz mesaj yoktur) | Kapalı, 409 |
+| `approved` | Açık | Açık |
+| `rejected`, `cancelled`, `completed` | Açık (eski mesajlar) | Kapalı, 409 |
+
+- Yalnızca randevunun mentörü ve öğrencisi mesajları görebilir ve gönderebilir; diğer kullanıcılar ve olmayan randevu için 404 (randevunun var olduğu sızdırılmaz).
+- Gönderme izni randevu nesnesindeki `allowed_actions` içinde `message` ile gelir (§18); frontend kuralı ayrıca tekrarlamaz.
 - Taraflardan biri diğerini engellediyse yeni mesaj gönderilemez (403, "Bu kullanıcıyla yeni randevu veya mesaj oluşturulamaz."). Eski mesajlar okunabilir.
-- Her mesajda karşı tarafa `new_message` bildirimi aynı transaction içinde oluşturulur.
+- Mesajda karşı tarafa `new_message` bildirimi ("<Ad Soyad> size mesaj gönderdi.") aynı transaction içinde oluşturulur; gönderene bildirim gitmez. Alıcının aynı randevu için okunmamış bir `new_message` bildirimi varsa yenisi eklenmez (art arda gelen mesajlar tek bildirimde birikir); bildirim okununca sonraki mesaj yeni bildirim üretir.
+- Hız sınırı (QR-10): kullanıcı başına 60 saniyede en fazla 20 mesaj; aşılırsa 429 ve `Retry-After` başlığı. Sınır kullanıcıya özeldir, karşı taraf yazmaya devam edebilir.
+- Gövde düz metin olarak saklanır ve olduğu gibi döner; HTML kaçışlama arayüzün işidir (QR-11).
+- Eşzamanlılık: gönderme, durum geçişleriyle aynı kilitleri aynı sırada alır (slot → kullanıcılar → randevu) ve kuralları kilitten sonra güncel satırla kontrol eder. Kilit beklenirken randevu iptal edilirse 409, engellenirse 403, gönderenin hesabı kapatılırsa 401 döner (`tests/integration/test_messages_postgres.py`).
 
 ### Mesaj nesnesi
 
@@ -790,7 +829,16 @@ Başarılı yanıt: HTTP 200 OK
 
 Başarılı yanıt: HTTP 201 Created, mesaj nesnesi.
 
-Hatalar: 404 (randevu yok veya taraf değil), 403 (engelleme), 409 (randevu durumu mesaja kapalı), 422 (geçersiz gövde).
+Hatalar:
+
+| Kod | Durum | `detail` |
+|---|---|---|
+| 401 | Token yok/geçersiz veya hesap kapatılmış | "Geçersiz veya eksik kimlik bilgisi." |
+| 403 | Taraflar arasında engel var | "Bu kullanıcıyla yeni randevu veya mesaj oluşturulamaz." |
+| 404 | Randevu yok veya kullanıcı taraf değil | "Randevu bulunamadı." |
+| 409 | Randevu `approved` değil | "Mesajlaşma yalnızca onaylanmış randevularda açıktır." |
+| 429 | 60 saniyede 20'den fazla mesaj | "Çok hızlı mesaj gönderiyorsunuz. Lütfen biraz bekleyip tekrar deneyin." |
+| 422 | Boş, yalnız boşluk, 2000 karakterden uzun veya fazladan alan içeren gövde | Doğrulama hata listesi |
 
 ## 20. Mentör Uygunluk Takvimi API Sözleşmesi
 
@@ -1090,7 +1138,7 @@ Veri saklama gerekçesi (QR-09, KVKK): mesajlar şikâyet delilidir ve karşı t
 Kabul edilen riskler (güvenlik incelemesi, Mert):
 
 - ~~Parola değişince eski token'lar 30 dk geçerli kalır.~~ Kapatıldı (token iptali PR'ı): `get_current_user`, token `iat` değeri `password_changed_at`'ten eskiyse 401 döner. Kalan pencere en fazla 1 saniyedir (`iat` saniye çözünürlüklü).
-- Mentör hesabını kapatınca başlangıç saati geçmiş `approved` randevular olduğu gibi kalır (gerçekleşmiş sayılır). "Tamamlandı" geçişini yalnız mentör yapabildiği için bu randevular bir daha tamamlanamaz; öğrenci puanlama kurallarına bağlı olarak değerlendirme yapamayabilir. Bu durum Faz 5 puanlama kuralları belirlenirken ele alınacaktır (Berat'ın #51 notu).
+- Mentör hesabını kapatınca başlangıç saati geçmiş `approved` randevular olduğu gibi kalır. Randevunun bitiş zamanı da geçmişse öğrenci, Faz 5 değerlendirme kuralı kapsamında değerlendirme oluşturabilir. Randevunun bitiş zamanı henüz geçmemişse değerlendirme yapılamaz.
 - Hesabını kapatan kullanıcı aynı e-postayla yeniden kayıt olunca yeni kullanıcı ID'si alır; ona konan engeller ve hakkındaki şikâyet geçmişi yeni hesaba geçmez. Admin'in ceza yetkisi olmadığı için risk düşüktür. Kalıcı yasak gelirse e-postanın tuzlu özeti saklanmalı ve KVKK ile tartılmalıdır.
 
 ---

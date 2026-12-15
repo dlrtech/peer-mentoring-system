@@ -423,7 +423,7 @@ def test_mentor_approves_and_mentee_is_notified(client, session_factory, world):
     assert response.status_code == 200
     assert response.json()["status"] == "approved"
     assert response.json()["responded_at"] is not None
-    assert response.json()["allowed_actions"] == ["cancel"]
+    assert response.json()["allowed_actions"] == ["cancel", "message"]
     assert notifications(session_factory, world["mehmet"])[-1][:3] == ("appointment_approved", world["ayse"], created["id"])
 
 

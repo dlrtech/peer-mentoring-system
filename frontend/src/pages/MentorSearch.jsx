@@ -1,4 +1,4 @@
-// Ders adına göre mentor arama ekranı (sorumlu: Miraç). Rota: /mentor/search
+// Ders adına göre mentör arama ekranı (sorumlu: Miraç). Rota: /mentor/search
 // Durumlar: başlangıç, yükleniyor, sonuç listesi, boş sonuç ([]), hata.
 // Kendi profilini dışarıda bırakma işi backend'dedir (Yusuf, search.py).
 //
@@ -186,7 +186,7 @@ function NoResults({ searchedFor }) {
     <div className="card search-empty">
       <h2>Sonuç bulunamadı</h2>
       <p className="text-muted">
-        “{searchedFor}” dersini veren başka bir mentor yok. Farklı bir ders adı veya daha kısa bir
+        “{searchedFor}” dersini veren başka bir mentör yok. Farklı bir ders adı veya daha kısa bir
         kelime dene.
       </p>
     </div>
@@ -197,7 +197,7 @@ function ResultList({ results, searchedFor }) {
   return (
     <>
       <p className="search-count">
-        “{searchedFor}” için {results.length} mentor bulundu.
+        “{searchedFor}” için {results.length} mentör bulundu.
       </p>
       <div className="mentor-grid">
         {results.map((mentor) => (
@@ -252,6 +252,12 @@ export default function MentorSearch() {
   const search = useMentorSearch(() => showInputError(`Ders adı 1–${MAX_LENGTH} karakter olmalı.`))
   const shortcuts = useCourseShortcuts()
 
+  // Kullanıcı düzeltmeye başlayınca eski girdi hatası kalkar; yeni hata ancak aramada çıkar.
+  function handleChange(value) {
+    setCourseName(value)
+    setInputError('')
+  }
+
   function handlePick(name) {
     setCourseName(name)
     setInputError('')
@@ -272,14 +278,14 @@ export default function MentorSearch() {
 
   return (
     <main className="container">
-      <h1>Mentor ara</h1>
+      <h1>Mentör ara</h1>
       <p className="text-muted">
         Destek almak istediğin dersi yaz; o dersi veren öğrencileri listeleyelim.
       </p>
 
       <SearchForm
         value={courseName}
-        onChange={setCourseName}
+        onChange={handleChange}
         onSubmit={handleSubmit}
         error={inputError}
         inputRef={inputRef}
