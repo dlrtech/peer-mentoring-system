@@ -4,26 +4,41 @@ Ortalama, mentörün randevularına verilmiş bütün değerlendirmelerin aritme
 (kapanmış öğrenci hesaplarının puanları da sayılır; yorumları silinse de puanları korunur,
 #58). Mentör kimliği değerlendirmede saklanmaz: değerlendirme → randevu → slot → mentör.
 
-Değerler tek bir gruplu alt sorguyla hesaplanır ve arama sorgusuna dış birleştirmeyle
-(LEFT JOIN) eklenir; mentör başına ayrı sorgu atılmaz. Filtre ham ortalamaya uygulanır
-(ekrandaki yuvarlanmış değere değil); değerlendirmesi olmayan mentörün ortalaması NULL'dur,
-bu yüzden `min_rating` verildiğinde sonuçta yer almaz.
+Gizlilik (Mert'in #66 incelemesi; Tuğba önerdi, Dilara onayladı): ham ortalama ve sayı
+birlikte verilirse mentör, kendi kartına bir seans önce ve sonra bakarak son öğrencinin
+puanını tam hesaplayabilir. Bu yüzden:
+- Değerlendirme sayısı MIN_REVIEWS_FOR_AVERAGE'tan azsa ortalama gösterilmez (NULL).
+- Ortalama bir ondalığa yuvarlanır ve `min_rating` bu yuvarlanmış değere uygulanır; filtre
+  ham değere uygulansaydı farklı eşiklerle sorgulanarak ham ortalama yine çıkarılırdı.
+Yuvarlama ve eşik veritabanında, alt sorguda yapılır: yanıttaki değer ile filtrenin baktığı
+değer aynı ifadedir. Kalan risk (sayı ve yuvarlanmış ortalamanın zaman içindeki değişimi)
+sözleşmede ve kalite raporunda belgelenir.
+
+Değerler tek bir gruplu alt sorguyla hesaplanır ve arama sorgusuna LEFT JOIN ile eklenir;
+mentör başına ayrı sorgu atılmaz.
 """
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 
 from app.models.appointment import Appointment
 from app.models.appointment_review import AppointmentReview
 from app.models.mentor_availability_slot import MentorAvailabilitySlot
 
+MIN_REVIEWS_FOR_AVERAGE = 3
+
 
 def rating_stats():
-    """mentor_user_id başına average_rating ve review_count (alt sorgu)."""
+    """mentor_user_id başına gösterilecek average_rating (yuvarlanmış, eşik altında NULL)
+    ve review_count (alt sorgu)."""
+    review_count = func.count(AppointmentReview.id)
     return (
         select(
             MentorAvailabilitySlot.mentor_user_id.label("mentor_user_id"),
-            func.avg(AppointmentReview.rating).label("average_rating"),
-            func.count(AppointmentReview.id).label("review_count"),
+            case(
+                (review_count >= MIN_REVIEWS_FOR_AVERAGE, func.round(func.avg(AppointmentReview.rating), 1)),
+                else_=None,
+            ).label("average_rating"),
+            review_count.label("review_count"),
         )
         .join(Appointment, Appointment.id == AppointmentReview.appointment_id)
         .join(MentorAvailabilitySlot, MentorAvailabilitySlot.id == Appointment.slot_id)
@@ -33,5 +48,5 @@ def rating_stats():
 
 
 def as_rating(value) -> float | None:
-    """PostgreSQL ortalamayı Decimal döndürür; JSON'da sayı olarak gitsin."""
+    """PostgreSQL NUMERIC'i Decimal döndürür; JSON'da sayı olarak gitsin."""
     return None if value is None else float(value)

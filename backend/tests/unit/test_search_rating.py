@@ -1,9 +1,12 @@
-"""Mentör aramasında puan (Faz 5). Sorumlu: Yusuf.
+"""Mentör aramasında puan (Faz 5, §13.1). Sorumlu: Yusuf.
 
-Kurallar (Dilara'nın Faz 5 gereksinimleri §2-3, grupta anlaşıldı):
-- Her sonuçta average_rating (ham ortalama, yuvarlama ekranda) ve review_count.
-- Değerlendirmesi olmayan mentör: average_rating null, review_count 0; filtre yoksa listelenir.
-- min_rating (1-5, ondalık olabilir) gerçek ortalamaya uygulanır; değerlendirmesiz mentör elenir.
+Kurallar (Dilara'nın Faz 5 gereksinimleri; gizlilik için Mert'in #66 incelemesi, Tuğba'nın
+önerisi, Dilara onayladı):
+- Her sonuçta average_rating ve review_count.
+- Ortalama bir ondalığa yuvarlanır; değerlendirme sayısı 3'ten azsa average_rating null
+  (review_count yine döner). Hiç değerlendirmesi olmayan mentör: null ve 0.
+- min_rating (1-5, ondalık olabilir) yanıttaki yuvarlanmış değere uygulanır; ortalaması
+  null olan mentör elenir. Filtre yokken herkes listelenir.
 - Diğer filtrelerle (ders, saat) birlikte çalışır.
 """
 
@@ -70,59 +73,67 @@ def by_name(results):
     return {item["full_name"]: (item["average_rating"], item["review_count"]) for item in results}
 
 
-def test_results_include_raw_average_and_count(client, session_factory, data):
+def test_average_is_rounded_to_one_decimal(client, session_factory, data):
     add_reviews(session_factory, data["ayse"], data["mehmet"], [5, 4, 4])  # 4.333...
 
     (result,) = search(client, data["mehmet"])
 
     assert result["review_count"] == 3
-    assert result["average_rating"] == pytest.approx(13 / 3)  # ham değer, yuvarlanmaz
+    assert result["average_rating"] == 4.3
 
 
-def test_mentor_without_reviews_is_listed_with_null_average(client, session_factory, data):
-    add_mentor(session_factory, "Zeynep")
-    add_reviews(session_factory, data["ayse"], data["mehmet"], [4])
+def test_average_is_hidden_below_three_reviews(client, session_factory, data):
+    zeynep, _ = add_mentor(session_factory, "Zeynep")
+    add_mentor(session_factory, "Puansiz")
+    add_reviews(session_factory, data["ayse"], data["mehmet"], [5, 2])  # 2 değerlendirme
+    add_reviews(session_factory, zeynep, data["mehmet"], [4, 4, 5])
 
-    assert by_name(search(client, data["mehmet"])) == {"Ayşe Test": (4.0, 1), "Zeynep": (None, 0)}
+    assert by_name(search(client, data["mehmet"])) == {
+        "Ayşe Test": (None, 2),  # sayı döner, ortalama gizli
+        "Zeynep": (4.3, 3),
+        "Puansiz": (None, 0),
+    }
 
 
 def test_average_is_per_mentor(client, session_factory, data):
     zeynep, _ = add_mentor(session_factory, "Zeynep")
-    add_reviews(session_factory, data["ayse"], data["mehmet"], [5, 3])
-    add_reviews(session_factory, zeynep, data["mehmet"], [2])
+    add_reviews(session_factory, data["ayse"], data["mehmet"], [5, 3, 4])
+    add_reviews(session_factory, zeynep, data["mehmet"], [2, 2, 3])
 
-    assert by_name(search(client, data["mehmet"])) == {"Ayşe Test": (4.0, 2), "Zeynep": (2.0, 1)}
+    assert by_name(search(client, data["mehmet"])) == {"Ayşe Test": (4.0, 3), "Zeynep": (2.3, 3)}
 
 
-def test_min_rating_uses_raw_average_and_drops_unrated(client, session_factory, data):
+def test_min_rating_uses_shown_rounded_average(client, session_factory, data):
     zeynep, _ = add_mentor(session_factory, "Zeynep")
-    add_mentor(session_factory, "Puansiz")
-    add_reviews(session_factory, data["ayse"], data["mehmet"], [5, 4, 4])  # 4.33: ekranda "4,3"
-    add_reviews(session_factory, zeynep, data["mehmet"], [4, 5])           # 4.5
+    az, _ = add_mentor(session_factory, "Az")
+    add_reviews(session_factory, data["ayse"], data["mehmet"], [5, 4, 4, 4])  # 4.25 → 4.3
+    add_reviews(session_factory, zeynep, data["mehmet"], [4, 5, 5])           # 4.67 → 4.7
+    add_reviews(session_factory, az, data["mehmet"], [5, 5])                  # eşik altı → null
 
-    assert set(by_name(search(client, data["mehmet"], min_rating=4))) == {"Ayşe Test", "Zeynep"}
-    # 4.33, 4.35 eşiğini geçmez (ekranda 4,3); yuvarlanmış değerle değil ham değerle karşılaştırılır.
-    assert set(by_name(search(client, data["mehmet"], min_rating=4.35))) == {"Zeynep"}
-    assert set(by_name(search(client, data["mehmet"], min_rating=4.5))) == {"Zeynep"}  # sınır dahil
-    assert search(client, data["mehmet"], min_rating=4.6) == []
-    # Filtre yokken puansız mentör de listelenir.
-    assert "Puansiz" in by_name(search(client, data["mehmet"]))
+    # Ham 4.25 < 4.3 ama gösterilen 4.3 ≥ 4.3: filtre gösterilen değere uygulanır.
+    assert set(by_name(search(client, data["mehmet"], min_rating=4.3))) == {"Ayşe Test", "Zeynep"}
+    assert set(by_name(search(client, data["mehmet"], min_rating=4.31))) == {"Zeynep"}
+    assert set(by_name(search(client, data["mehmet"], min_rating=4.7))) == {"Zeynep"}  # sınır dahil
+    assert search(client, data["mehmet"], min_rating=4.8) == []
+    # Eşik altı mentör filtreyle hiç gelmez; filtre yokken listelenir.
+    assert "Az" not in by_name(search(client, data["mehmet"], min_rating=1))
+    assert by_name(search(client, data["mehmet"]))["Az"] == (None, 2)
 
 
 def test_min_rating_combines_with_time_filter(client, session_factory, data):
     zeynep, _ = add_mentor(session_factory, "Zeynep")
-    add_reviews(session_factory, data["ayse"], data["mehmet"], [5])
-    add_reviews(session_factory, zeynep, data["mehmet"], [5])
+    add_reviews(session_factory, data["ayse"], data["mehmet"], [5, 5, 5])
+    add_reviews(session_factory, zeynep, data["mehmet"], [5, 5, 5])
     add_slot(session_factory, zeynep, TOMORROW_10)  # yalnız Zeynep'in aralıkta boş slotu var
 
     results = search(client, data["mehmet"], min_rating=4, **window())
 
-    assert by_name(results) == {"Zeynep": (5.0, 1)}
+    assert by_name(results) == {"Zeynep": (5.0, 3)}
 
 
 def test_reviews_of_any_course_count_for_mentor(client, session_factory, data):
     """Ortalama mentörün tüm değerlendirmeleridir; aranan derse göre değişmez."""
-    add_reviews(session_factory, data["ayse"], data["mehmet"], [3, 5])
+    add_reviews(session_factory, data["ayse"], data["mehmet"], [3, 5, 4])
 
     by_course = {
         name: search(client, data["mehmet"], course_name=name)[0]["average_rating"]

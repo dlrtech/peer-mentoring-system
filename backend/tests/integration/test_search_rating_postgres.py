@@ -1,8 +1,9 @@
-"""Mentör aramasında puan: gerçek PostgreSQL (Faz 5). Sorumlu: Yusuf.
+"""Mentör aramasında puan: gerçek PostgreSQL (Faz 5, §13.1). Sorumlu: Yusuf.
 
-PostgreSQL AVG() sonucunu NUMERIC (Python Decimal) döndürür; SQLite float döndürür.
-Bu test, yanıtın sayı olarak döndüğünü ve ondalıklı min_rating eşiğinin ham ortalamaya
-gerçek veritabanında da doğru uygulandığını doğrular.
+PostgreSQL ROUND(AVG()) sonucunu NUMERIC (Python Decimal) döndürür; SQLite float döndürür.
+Bu test yanıtın sayı olarak döndüğünü, yuvarlamanın (4.25 → 4.3) ve 3 değerlendirme
+eşiğinin gerçek veritabanında da aynı çalıştığını ve min_rating'in gösterilen değere
+uygulandığını doğrular.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -58,18 +59,22 @@ def search(world, viewer, min_rating=None):
         session.close()
 
 
-def test_average_is_float_and_threshold_uses_raw_value(world):
+def test_rounded_average_threshold_and_filter_on_postgres(world):
     mentee = world.user("Ogrenci")
-    reviewed_mentor(world, "Uc", [5, 4, 4], mentee)      # 4.333...
-    reviewed_mentor(world, "Bes", [4, 5], mentee)        # 4.5
+    reviewed_mentor(world, "Dort", [5, 4, 4, 4], mentee)   # 4.25 → 4.3
+    reviewed_mentor(world, "Bes", [5, 5, 4], mentee)       # 4.67 → 4.7
+    reviewed_mentor(world, "Iki", [5, 5], mentee)          # eşik altı
     world.user("Puansiz", mentor=True)
 
     everyone = search(world, mentee)
-    assert isinstance(everyone["Uc"][0], float)
-    assert everyone["Uc"] == (pytest.approx(13 / 3), 3)
-    assert everyone["Bes"] == (4.5, 2)
-    assert everyone["Puansiz"] == (None, 0)
+    assert isinstance(everyone["Dort"][0], float)
+    assert everyone == {
+        "Dort": (4.3, 4),
+        "Bes": (4.7, 3),
+        "Iki": (None, 2),
+        "Puansiz": (None, 0),
+    }
 
-    assert set(search(world, mentee, min_rating=4.35)) == {"Bes"}
-    assert set(search(world, mentee, min_rating=4.5)) == {"Bes"}
-    assert set(search(world, mentee, min_rating=4.0)) == {"Uc", "Bes"}
+    assert set(search(world, mentee, min_rating=4.3)) == {"Dort", "Bes"}  # ham 4.25 değil, 4.3
+    assert set(search(world, mentee, min_rating=4.31)) == {"Bes"}
+    assert set(search(world, mentee, min_rating=1)) == {"Dort", "Bes"}    # eşik altı ve puansız yok

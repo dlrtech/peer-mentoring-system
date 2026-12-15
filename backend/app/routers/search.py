@@ -8,8 +8,9 @@ GET /mentors/search?course_name=Matematik[&available_from=...&available_to=...]
 - Sonuç yoksa [] döner.
 - Saat filtresi (Faz 4, §17): available_from + available_to verilirse yalnız aralıkta
   talep edilebilir slotu olan mentörler döner.
-- Puan (Faz 5): her sonuçta average_rating (ham) ve review_count; min_rating verilirse
-  yalnız ortalaması en az bu değer olan mentörler döner, değerlendirmesi olmayanlar dönmez.
+- Puan (Faz 5, §13.1): her sonuçta average_rating (bir ondalık; 3'ten az değerlendirmede
+  null) ve review_count; min_rating verilirse yalnız gösterilen ortalaması en az bu değer
+  olan mentörler döner (gizlilik gerekçesi: services/rating.py).
 """
 
 from datetime import datetime
@@ -115,7 +116,7 @@ def search_mentors(
         )
 
     if min_rating is not None:
-        # Ham ortalamaya uygulanır; ortalaması NULL olan (değerlendirmesiz) mentör elenir.
+        # Yanıttaki yuvarlanmış değere uygulanır; ortalaması NULL olan (eşik altı) mentör elenir.
         statement = statement.where(stats.c.average_rating >= min_rating)
 
     rows = db.execute(statement).all()

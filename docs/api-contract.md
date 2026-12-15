@@ -363,7 +363,7 @@ Planlanan başarılı yanıt: HTTP 200 OK
         "name": "Matematik"
       }
     ],
-    "average_rating": 4.333333333333333,
+    "average_rating": 4.3,
     "review_count": 3
   }
 ]
@@ -383,12 +383,17 @@ Bu bölüm Faz 3 ortak arama sözleşmesini tanımlar. Puan alanları ve `min_ra
 
 ### 13.1 Puan alanları ve `min_rating` filtresi (Faz 5, Yusuf)
 
-- `average_rating`: Mentörün randevularına verilmiş bütün değerlendirmelerin aritmetik ortalaması, **ham** değer (ör. `4.333333333333333`). Yuvarlama ekranda yapılır (bir ondalık). Değerlendirmesi yoksa `null`; ekranda "Henüz değerlendirme yok" yazılır, `0` gösterilmez.
-- `review_count`: Değerlendirme sayısı; yoksa `0`.
+- `average_rating`: Mentörün randevularına verilmiş bütün değerlendirmelerin aritmetik ortalaması, **bir ondalığa yuvarlanmış** (ör. 4,25 → `4.3`). Değerlendirme sayısı **3'ten azsa** `null` döner. Ekranda: `null` ve `review_count` 0 ise "Henüz değerlendirme yok", `null` ve `review_count` 1-2 ise "Henüz yeterli değerlendirme yok"; `0` gösterilmez.
+- `review_count`: Değerlendirme sayısı; yoksa `0`. Eşik altında da döner.
 - Ortalama aranan derse göre değişmez (mentörün tüm değerlendirmeleri). Hesabını kapatan öğrencilerin puanları sayılmaya devam eder (yorumları silinir, #58).
-- `min_rating` (isteğe bağlı): 1 ile 5 arasında sayı, ondalık olabilir (arayüzde 3, 3.5, 4, 4.5). Verilirse yalnız `average_rating >= min_rating` olan mentörler döner; karşılaştırma ham ortalamayla yapılır (4,33 ortalamalı mentör ekranda "4,3" görünür ve 4,35 eşiğini geçmez). Değerlendirmesi olmayan mentör `min_rating` verildiğinde listelenmez; verilmediğinde listelenir.
+- `min_rating` (isteğe bağlı): 1 ile 5 arasında sayı, ondalık olabilir (arayüzde 3, 3.5, 4, 4.5). Verilirse yalnız **yanıtta gösterilen** `average_rating >= min_rating` olan mentörler döner. Ortalaması `null` olan mentör (hiç değerlendirmesi olmayan veya 3'ten az olan) `min_rating` verildiğinde listelenmez; verilmediğinde listelenir.
 - `min_rating` ders ve saat filtresiyle (§17) birlikte çalışır. Aralık dışı veya sayı olmayan değer: 422.
-- Performans: ortalama ve sayı tek bir gruplu alt sorguyla hesaplanıp arama sorgusuna LEFT JOIN ile eklenir; mentör başına ayrı sorgu atılmaz. Yusuf'un geliştirmesi tamamlandığında gerçek API yanıtlarıyla uyumluluğu doğrulanacaktır.
+
+**Kural değişikliği (gizlilik):** Faz 5 gereksinimlerindeki "filtre ekrandaki yuvarlanmış puana değil gerçek ortalamaya uygulanır" kuralı değiştirildi (Mert'in #66 güvenlik incelemesi, Tuğba'nın önerisi, Dilara onayladı). Ham ortalama ve sayı birlikte verilirse bir mentör, kendi kartına bir seans önce ve sonra bakarak son öğrencinin puanını tam hesaplayabilir (ör. 2 değerlendirme ve 4,5 ortalama iken 3,666… → son puan 2); filtre ham değere uygulansaydı farklı eşiklerle sorgulanarak ham ortalama yine çıkarılırdı. Bu yüzden yuvarlama ve eşik backend'de, filtreyle aynı değer üzerinde yapılır.
+
+**Kalan risk:** `review_count` ve yuvarlanmış ortalama zaman içinde izlenirse, özellikle değerlendirme sayısı az olan mentörlerde son puan hâlâ yaklaşık çıkarılabilir. Eşik yalnız ilk iki değerlendirmeyi tam korur. Tam koruma (ör. ortalamanın gecikmeli veya toplu güncellenmesi) bu fazın kapsamı dışındadır; kalite raporunda belgelenir.
+
+**Performans:** Ortalama, sayı, yuvarlama ve eşik tek bir gruplu alt sorguda hesaplanır ve arama sorgusuna LEFT JOIN ile eklenir; mentör başına ayrı sorgu atılmaz.
 
 ## 14. Ortak HTTP Durum Kodları
 
