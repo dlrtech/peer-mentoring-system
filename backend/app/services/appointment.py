@@ -54,7 +54,7 @@ VALID_FROM = {
     "review": ("completed", "approved"),
 }
 WRONG_STATE = "Randevu bu işlem için uygun durumda değil."
-NOT_REVIEWABLE = "Yalnızca tamamlanmış randevu değerlendirilebilir."
+NOT_REVIEWABLE = "Randevu henüz değerlendirmeye açık değil."
 # Mentör onaylı randevuyu "tamamlandı" yapmazsa öğrenci bu süreden sonra mentörü beklemeden
 # değerlendirebilir (Mert'in #65 incelemesi; Hilal ve Tuğba onayladı). Durum değişmez.
 REVIEW_GRACE_PERIOD = timedelta(hours=24)

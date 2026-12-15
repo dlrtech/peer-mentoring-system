@@ -1,8 +1,9 @@
 """Değerlendirme kuralı testleri (Faz 5). Sorumlu: Yusuf.
 
-Kural (grupta anlaşıldı, §18 veri modeli notu): yalnız randevunun öğrencisi, `completed`
-randevuyu veya (`approved` + bitişi geçmiş + mentör hesabı kapalı) randevuyu, bir kez
-değerlendirebilir. Kural motorda tek yerdedir: allowed_actions'taki "review" ve Hilal'in
+Kural (grupta anlaşıldı, §18 "Değerlendirme kuralı"): yalnız randevunun öğrencisi,
+`completed` randevuyu veya bitişi geçmiş `approved` randevuyu, mentör hesabı kapalıysa
+(Berat'ın #51 notu) ya da bitişten 24 saat geçmişse (Mert'in #65 notu), bir kez
+değerlendirebilir. Randevu durumu değişmez. Kural motorda tek yerdedir: allowed_actions'taki "review" ve Hilal'in
 uç noktasının çağıracağı load_reviewable() aynı _rejection() kuralını kullanır.
 """
 

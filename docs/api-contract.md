@@ -778,7 +778,7 @@ Kural randevu motorunda tek yerdedir (`services/appointment.py`): randevu nesnes
 | 401 | Öğrencinin hesabı kapatılmış (kilit beklenirken kapanmış dahil) | "Geçersiz veya eksik kimlik bilgisi." |
 | 403 | İsteği yapan randevunun mentörü | "Değerlendirmeyi yalnızca randevunun öğrencisi yapabilir." |
 | 404 | Randevu yok veya kullanıcı taraf değil (varlık sızdırılmaz) | "Randevu bulunamadı." |
-| 409 | `completed` değil (ve aşağıdaki istisnalar yok) | "Yalnızca tamamlanmış randevu değerlendirilebilir." |
+| 409 | Randevu değerlendirmeye açık değil: `completed` değil ve aşağıdaki istisnalardan biri sağlanmıyor | "Randevu henüz değerlendirmeye açık değil." |
 | 409 | Randevu zaten değerlendirilmiş | "Bu randevu zaten değerlendirildi." |
 
 Engel (§21) değerlendirmeyi engellemez (bilinçli karar, Mert'in #65 incelemesi): `review` engelle gizlenen işlemlerden değildir. Puan dersin niteliği içindir; kötüye kullanım şikâyetle ele alınır. Aksi hâlde mentör öğrenciyi engelleyerek kötü bir puanı susturabilirdi.
