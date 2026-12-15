@@ -89,6 +89,37 @@ describe('yorum listesi', () => {
     )
   })
 
+  it('sonraki sayfa yüklenemezse aynı sayfa yeniden istenir, sayfa atlanmaz', async () => {
+    reviewApi.listMentorReviews
+      .mockResolvedValueOnce(page([review('Bir')], true))
+      .mockRejectedValueOnce(new ApiError(500))
+      .mockResolvedValueOnce({ ...page([review('İki')], false), offset: 5 })
+    const user = userEvent.setup()
+    render(<MentorReviews mentor={RATED} />)
+    await user.click(await screen.findByRole('button', { name: 'Daha fazla yorum göster' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Daha fazla yorum göster' }))
+    expect(await screen.findByText('İki')).toBeInTheDocument()
+    const offsets = reviewApi.listMentorReviews.mock.calls.map((call) => call[1].offset)
+    expect(offsets).toEqual([0, 5, 5])
+  })
+
+  it('mentör değişince önceki mentörün yorumları ve sayfalama sıfırlanır', async () => {
+    reviewApi.listMentorReviews
+      .mockResolvedValueOnce(page([review('Eski mentör yorumu')], true))
+      .mockResolvedValueOnce(page([review('Yeni mentör yorumu')], false))
+    const { rerender } = render(<MentorReviews mentor={RATED} />)
+    expect(await screen.findByText('Eski mentör yorumu')).toBeInTheDocument()
+    rerender(<MentorReviews mentor={{ ...RATED, mentor_id: 7, full_name: 'Başka Mentör' }} />)
+    expect(await screen.findByText('Yeni mentör yorumu')).toBeInTheDocument()
+    expect(screen.queryByText('Eski mentör yorumu')).not.toBeInTheDocument()
+    expect(reviewApi.listMentorReviews).toHaveBeenLastCalledWith(
+      7,
+      { limit: 5, offset: 0 },
+      expect.any(Object),
+    )
+  })
+
   it('yüklenemezse hata ve "Tekrar dene"', async () => {
     reviewApi.listMentorReviews
       .mockRejectedValueOnce(new ApiError(500))

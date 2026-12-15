@@ -99,7 +99,7 @@ export default function ReviewForm({ appointment, onReviewed, onCancel }) {
         />
         <p id={`${commentId}-hint`} className="text-muted review-form-hint">
           {/* Ada ek getirilmez ("Can'ın" / "Elif'in" ünlü uyumu): cümle adsız kurulur. */}
-          <span>Yorumun mentörün sayfasında yalnızca ay bilgisiyle görünür; puanın ve adın görünmez.</span>
+          <span>Yorumun mentörün sayfasında yalnızca ay bilgisiyle görünür; verdiğin tekil puan ve adın görünmez.</span>
           <span className="note-count">
             {comment.length} / {COMMENT_MAX_LENGTH}
           </span>

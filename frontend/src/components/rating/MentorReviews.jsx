@@ -76,7 +76,9 @@ function useReviewPages(mentorId) {
     ...state,
     loadMore: () => {
       setState((current) => ({ ...current, status: 'loading' }))
-      setOffset((current) => current + REVIEWS_PAGE_SIZE)
+      // Önceki sayfa hata verdiyse offset zaten o sayfayı gösteriyor: aynısını tekrar iste, atlama.
+      if (state.status === 'error') setAttempt((count) => count + 1)
+      else setOffset((current) => current + REVIEWS_PAGE_SIZE)
     },
     retry: () => {
       setState((current) => ({ ...current, status: 'loading' }))
@@ -155,5 +157,6 @@ function ReviewsSection({ mentor }) {
 // Değerlendirmesi olmayan mentörde bölüm hiç çizilmez (yan kart "Henüz değerlendirme yok" der).
 export default function MentorReviews({ mentor }) {
   if (!hasRating(mentor)) return null
-  return <ReviewsSection mentor={mentor} />
+  // key: mentör değişince yorum listesi ve sayfalama durumu sıfırlanır.
+  return <ReviewsSection key={mentor.mentor_id} mentor={mentor} />
 }
