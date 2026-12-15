@@ -209,13 +209,19 @@ def test_admin_reads_messages_of_complained_appointment_oldest_first(client, ses
     assert [item["body"] for item in second["items"]] == ["Lütfen böyle yazma."]
 
 
-def test_messages_stay_readable_after_decision(client, session_factory, world, admin, complaint_id):
-    decide(client, admin, complaint_id)
+def test_messages_stay_readable_after_decision(client, session_factory, world, admin):
+    """Denetim: karardan önce yazılmış mesajlar karardan sonra da aynen okunur (Tuğba'nın #61 önerisi)."""
+    appt = appointment(session_factory, world, "approved")
+    add_messages(session_factory, appt, (world["ayse"], "Karar öncesi kanıt mesajı."))
+    complaint = complain(client, world["mehmet"], appt).json()["id"]
+    assert decide(client, admin, complaint).status_code == 200
 
-    response = client.get(f"/admin/complaints/{complaint_id}/messages", headers=h(admin))
+    response = client.get(f"/admin/complaints/{complaint}/messages", headers=h(admin))
 
     assert response.status_code == 200
-    assert response.json()["items"] == []
+    [message] = response.json()["items"]
+    assert message["sender"] == {"id": world["ayse"], "full_name": "Ayşe Yılmaz"}
+    assert message["body"] == "Karar öncesi kanıt mesajı."
 
 
 def test_messages_of_unknown_complaint_return_404(client, admin):
