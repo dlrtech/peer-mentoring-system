@@ -1,7 +1,8 @@
 """Mentör aramasında puan: gerçek PostgreSQL (Faz 5, §13.1). Sorumlu: Yusuf.
 
 PostgreSQL ROUND(AVG()) sonucunu NUMERIC (Python Decimal) döndürür; SQLite float döndürür.
-Bu test yanıtın sayı olarak döndüğünü, yuvarlamanın (4.25 → 4.3) ve 3 değerlendirme
+Bu test yanıtın sayı olarak döndüğünü, yarım yıldız yuvarlamasının (4.25 → 4.5: NUMERIC'te
+yarım yukarı; double precision'da yarım çifte olup 4.0 verebilirdi) ve 3 değerlendirme
 eşiğinin gerçek veritabanında da aynı çalıştığını ve min_rating'in gösterilen değere
 uygulandığını doğrular.
 """
@@ -61,20 +62,20 @@ def search(world, viewer, min_rating=None):
 
 def test_rounded_average_threshold_and_filter_on_postgres(world):
     mentee = world.user("Ogrenci")
-    reviewed_mentor(world, "Dort", [5, 4, 4, 4], mentee)   # 4.25 → 4.3
-    reviewed_mentor(world, "Bes", [5, 5, 4], mentee)       # 4.67 → 4.7
+    reviewed_mentor(world, "Dort", [5, 4, 4, 4], mentee)     # 4.25 → 4.5
+    reviewed_mentor(world, "Bes", [5, 5, 4, 5, 5], mentee)   # 4.8 → 5.0
     reviewed_mentor(world, "Iki", [5, 5], mentee)          # eşik altı
     world.user("Puansiz", mentor=True)
 
     everyone = search(world, mentee)
     assert isinstance(everyone["Dort"][0], float)
     assert everyone == {
-        "Dort": (4.3, 4),
-        "Bes": (4.7, 3),
+        "Dort": (4.5, 4),
+        "Bes": (5.0, 5),
         "Iki": (None, 2),
         "Puansiz": (None, 0),
     }
 
-    assert set(search(world, mentee, min_rating=4.3)) == {"Dort", "Bes"}  # ham 4.25 değil, 4.3
-    assert set(search(world, mentee, min_rating=4.31)) == {"Bes"}
+    assert set(search(world, mentee, min_rating=4.5)) == {"Dort", "Bes"}  # ham 4.25 değil, 4.5
+    assert set(search(world, mentee, min_rating=4.51)) == {"Bes"}
     assert set(search(world, mentee, min_rating=1)) == {"Dort", "Bes"}    # eşik altı ve puansız yok

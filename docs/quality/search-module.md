@@ -33,7 +33,7 @@ Komut: `python -m radon cc app/routers/search.py app/schemas/search.py -s -a`
 
 **`search_mentors` neden 7:** temel değer 1; `if not query_text` (+1); saat filtresi verildiyse slot koşulunu ekleyen `if window_start is not None` (+1, Faz 4); `min_rating` verildiyse puan koşulunu ekleyen `if min_rating is not None` (+1, Faz 5); sonuç listesini kuran `for ... in rows` (+1); her mentorun derslerini sıralayan iç `for item in ...` (+1); puanı olmayan mentörde LEFT JOIN'in döndürdüğü `NULL` sayıyı 0 yapan `count or 0` (+1, Faz 5).
 
-*Faz 5 güncellemesi:* Puan alanları öncesi değer 5 idi. Ortalama, sayı, 3 değerlendirme eşiği ve yuvarlama Python'da değil `services/rating.py`'deki tek SQL alt sorgusunda yapılır (`CASE` + `ROUND(AVG())`); radon bunları saymaz. Kalite kapısının (≤ 10) altında kalır.
+*Faz 5 güncellemesi:* Puan alanları öncesi değer 5 idi. Ortalama, sayı, 3 değerlendirme eşiği ve 0,5 adımına yuvarlama Python'da değil `services/rating.py`'deki tek SQL alt sorgusunda yapılır (`CASE` + `ROUND(AVG() * 2) / 2`); radon bunları saymaz. Kalite kapısının (≤ 10) altında kalır.
 
 *Faz 4 güncellemesi:* Saat filtresi eklenmeden önceki değer 4 (ortalama 1,5) idi. Filtrenin tarih doğrulaması ve "talep edilebilir slot" kuralı randevu motorundaki `validate_time_range` ve `free_slot_conditions` fonksiyonlarından gelir; kural iki yerde ayrı yazılmadığı için arama fonksiyonuna yalnız bir karar noktası eklenmiştir.
 
@@ -45,7 +45,7 @@ Komut: `python -m radon cc app/routers/search.py app/schemas/search.py -s -a`
 4. Türkçe İ/I/ı → i indirgemesi ve büyük/küçük harf duyarsız `ILIKE`
 5. `%` ve `_` karakterlerinin kaçışı (joker olarak çalışmaz)
 6. Kullanıcının engellediği mentör hariç (#47, Mert)
-7. Puan (Faz 5): ortalama 3'ten az değerlendirmede `NULL`, bir ondalığa yuvarlanmış; `min_rating` bu gösterilen değere uygulanır; puansız mentör LEFT JOIN ile listede kalır
+7. Puan (Faz 5): ortalama 3'ten az değerlendirmede `NULL`, 0,5 adımlarına yuvarlanmış; `min_rating` bu gösterilen değere uygulanır; puansız mentör LEFT JOIN ile listede kalır
 
 Bu nedenle "karmaşıklık düşük, az test yeter" sonucu çıkarılmamış; bu koşulların her biri aşağıdaki kara kutu testleriyle ayrıca doğrulanmıştır.
 
@@ -112,16 +112,17 @@ Not: Boş metin (`""`) ve 100 karakteri aşan girdi fonksiyona hiç girmez; Fast
 | Saat filtresi: geçersiz girdi | Yalnız biri, saat dilimsiz, ters aralık (4 girdi) | 422 | `test_time_filter_invalid_params_return_422[...]` |
 | Puan: denklik sınıfı (Faz 5) | 0 değerlendirme | `null`, 0; filtresiz listelenir | `test_average_is_hidden_below_three_reviews` |
 | | 1-2 değerlendirme (eşik altı) | `null`, gerçek sayı; `min_rating` ile elenir | `test_average_is_hidden_below_three_reviews`, `test_min_rating_uses_shown_rounded_average` |
-| | 3+ değerlendirme | bir ondalık (4,333 → 4.3) | `test_average_is_rounded_to_one_decimal` |
-| Puan: sınır değer | Ham 4,25 → gösterilen 4.3; `min_rating` 4.3 / 4.31 | listelenir / listelenmez (filtre gösterilen değere) | `test_min_rating_uses_shown_rounded_average` |
-| | `min_rating` = gösterilen ortalama (4.7) | listelenir (sınır dahil) | `test_min_rating_uses_shown_rounded_average` |
+| | 3+ değerlendirme | 0,5 adımı (4,33 → 4.5, 4,2 → 4.0, 2,33 → 2.5) | `test_average_is_rounded_to_half_star[...]` |
+| Puan: sınır değer | Yarım yukarı: 4,25 → 4.5 | 4.5 | `test_average_is_rounded_to_half_star[ratings1-4.5]` |
+| | Ham 4,25 → gösterilen 4.5; `min_rating` 4.5 / 4.51 | listelenir / listelenmez (filtre gösterilen değere) | `test_min_rating_uses_shown_rounded_average` |
+| | `min_rating` = gösterilen ortalama (5.0) | listelenir (sınır dahil) | `test_min_rating_uses_shown_rounded_average` |
 | | `min_rating` 1, 3.5, 5 | kabul | `test_boundary_min_rating_is_accepted[...]` |
 | Puan: geçersiz girdi | 0, 0.99, 5.01, 6, -1, "dort", "nan" | 422 | `test_invalid_min_rating_returns_422[...]` |
 | Puan: iş kuralı | Ortalama mentör başına, derse göre değişmez; saat filtresiyle birlikte | — | `test_average_is_per_mentor`, `test_reviews_of_any_course_count_for_mentor`, `test_min_rating_combines_with_time_filter` |
 
 Toplam: 25 test fonksiyonu, 44 test vakası (`test_search_api.py` 17/28, `test_search_rating.py` 8/16) ve 1 PostgreSQL entegrasyon testi, hepsi geçiyor (Faz 5 puan alanlarıyla birlikte güncellendi).
 
-**Puan için PostgreSQL entegrasyon testi (Faz 5):** PostgreSQL `ROUND(AVG())` sonucunu `Decimal` döndürür, SQLite `float`; `test_search_rating_postgres.py` yanıtın sayı olduğunu, yuvarlamanın (4,25 → 4.3), 3 eşiğinin ve gösterilen değere filtrenin gerçek veritabanında da aynı çalıştığını doğrular.
+**Puan için PostgreSQL entegrasyon testi (Faz 5):** PostgreSQL `ROUND(AVG())` sonucunu `Decimal` döndürür, SQLite `float`; `test_search_rating_postgres.py` yanıtın sayı olduğunu, yarım yukarı yuvarlamanın (4,25 → 4.5; çarpan `float` bağlansaydı double precision'da yarım çifte olup 4.0 verebilirdi), 3 eşiğinin ve gösterilen değere filtrenin gerçek veritabanında da aynı çalıştığını doğrular.
 
 **Mutasyon kontrolü (Faz 5):**
 
@@ -141,7 +142,8 @@ Toplam: 25 test fonksiyonu, 44 test vakası (`test_search_api.py` 17/28, `test_s
 | "SİSTEMLERİ" araması boş liste dönüyordu | Kod incelemesi (Tuğba, PR #13), gerçek PostgreSQL | PostgreSQL, Türkçe olmayan locale'de "İ"yi "i + birleşik nokta" olarak küçültüyor | Sorguda ve ders adında İ/I/ı → i indirgemesi (`_fold_i`, `_fold_i_column`). SQLite'ta `translate()` olmadığı için iç içe `replace()` | 6 parametreli test |
 | Arama için otomatik test yoktu | Kod incelemesi (Miraç, PR #13) | İlk sürümde yalnız elle test yapılmıştı | `test_search_api.py` eklendi | — |
 | Geçerli sınır değerleri (1 ve 100 karakter) test edilmiyordu | Bu rapor için yapılan sınır değer analizi | Testler yalnız geçersiz sınırları deniyordu | 2 test eklendi | — |
-| Ham ortalama ve sayı birlikte dönünce tek tek puanlar hesaplanabiliyordu (gizlilik) | Güvenlik incelemesi (Mert, #66) | Mentör kendi kartına seans öncesi/sonrası bakarak son puanı bulabilir (2 değerlendirme 4,5 → 3,666 ise son puan 2); filtre ham değere uygulanınca eşiklerle sorgulanarak ham değer çıkarılabilir | 3'ten az değerlendirmede ortalama `NULL`; bir ondalığa yuvarlama ve `min_rating` gösterilen değere (Tuğba önerdi, Dilara onayladı; Faz 5 "ham ortalamaya filtre" kuralı değişti, §13.1) | Eşik ve yuvarlama mutasyonları (yukarıda) |
+| Ham ortalama ve sayı birlikte dönünce tek tek puanlar hesaplanabiliyordu (gizlilik) | Güvenlik incelemesi (Mert, #66) | Mentör kendi kartına seans öncesi/sonrası bakarak son puanı bulabilir (2 değerlendirme 4,5 → 3,666 ise son puan 2); filtre ham değere uygulanınca eşiklerle sorgulanarak ham değer çıkarılabilir | 3'ten az değerlendirmede ortalama `NULL`; `min_rating` gösterilen değere (Tuğba önerdi, Dilara onayladı; Faz 5 "ham ortalamaya filtre" kuralı değişti, §13.1) | Eşik ve yuvarlama mutasyonları (yukarıda) |
+| İlk düzeltmedeki 0,1 yuvarlama 3-9 değerlendirmede hiç koruma sağlamıyordu | Güvenlik incelemesi (Mert, #66): bütün puan kombinasyonları denendi; aynı hesap tarafımdan tekrarlanıp doğrulandı | `review_count` tam döndüğü için 0,1 adımı, n ve n+1 değerlendirmedeki ortalamalardan yeni puanı tek değere indiriyor | 0,5 adımına (yarım yıldız) yuvarlama: kesin çıkarım oranı %100'den %2-14'e indi (tablo §7) | `test_average_is_rounded_to_half_star`, PostgreSQL testi |
 | pytest'te `HTTP_422_UNPROCESSABLE_ENTITY` kullanımdan kalkma uyarısı | pytest çıktısı | Starlette'te sabitin adı değişti | PR #21 (Tuğba) ile `422` olarak düzeltiliyor | — |
 
 **Bilinçli ödünleşim:** İ/I/ı indirgemesi nedeniyle "ısı" araması "isi" ile de eşleşir. Arama için kabul edilebilir bir esneklik olarak bırakılmıştır.
@@ -149,7 +151,14 @@ Toplam: 25 test fonksiyonu, 44 test vakası (`test_search_api.py` 17/28, `test_s
 ## 7. Bilinen sınırlamalar
 
 - Birim testler SQLite üzerinde çalışır. Puan hesabı PostgreSQL entegrasyon testiyle otomatikleştirildi (Faz 5); ILIKE ve Türkçe İ davranışları hâlâ yalnızca elle test edilmiştir.
-- **Puan gizliliğinde kalan risk (Faz 5):** 3 değerlendirme eşiği yalnız ilk iki değerlendirmeyi tam korur. `review_count` ve yuvarlanmış ortalama zaman içinde izlenirse, özellikle değerlendirmesi az olan mentörlerde son öğrencinin puanı hâlâ yaklaşık çıkarılabilir (ör. 3 değerlendirme 4.0 iken 4. değerlendirmeden sonra 3.5 → son puan yaklaşık 2). Tam koruma için ortalamanın gecikmeli veya toplu güncellenmesi gibi ayrı bir tasarım gerekir; bu fazın kapsamı dışındadır (ekip kararı, #66).
+- **Puan gizliliğinde kalan risk (Faz 5):** 3 değerlendirme eşiği ilk iki değerlendirmeyi tam korur. Sonrasında, mentör kendi kartına yeni bir değerlendirmeden önce ve sonra bakarsa son öğrencinin puanının kesin hesaplanabildiği durumların oranı (bütün kombinasyonlar):
+
+| Değerlendirme sayısı | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|
+| 0,1'e yuvarlama | %100 | %100 | %100 | %100 | %100 | %100 | %100 | %85 |
+| 0,5'e yuvarlama | %14 | %8 | %5 | %4 | %3 | %3 | %2 | %2 |
+
+  0,5 adımıyla risk azaltıldı ama sıfırlanmadı; kesin bulunamayan durumlarda puan bir aralığa daraltılabilir. Tam koruma için ortalamanın gecikmeli veya toplu güncellenmesi gibi ayrı bir tasarım gerekir; bu fazın kapsamı dışındadır (ekip kararı, #66).
 - Puan alt sorgusu tüm mentörler için hesaplanıp birleştirilir; proje ölçeğinde sorun değildir. Mentör sayısı çok artarsa alt sorgu eşleşen mentörlerle sınırlanabilir (Mert'in #66 notu).
 - Sonuçlar sayfalanmaz; ders/mentor sayısı büyürse yanıt boyutu artar.
 

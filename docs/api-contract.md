@@ -363,7 +363,7 @@ Planlanan başarılı yanıt: HTTP 200 OK
         "name": "Matematik"
       }
     ],
-    "average_rating": 4.3,
+    "average_rating": 4.5,
     "review_count": 3
   }
 ]
@@ -383,17 +383,24 @@ Bu bölüm Faz 3 ortak arama sözleşmesini tanımlar. Puan alanları ve `min_ra
 
 ### 13.1 Puan alanları ve `min_rating` filtresi (Faz 5, Yusuf)
 
-- `average_rating`: Mentörün randevularına verilmiş bütün değerlendirmelerin aritmetik ortalaması, **bir ondalığa yuvarlanmış** (ör. 4,25 → `4.3`). Değerlendirme sayısı **3'ten azsa** `null` döner. Ekranda: `null` ve `review_count` 0 ise "Henüz değerlendirme yok", `null` ve `review_count` 1-2 ise "Henüz yeterli değerlendirme yok"; `0` gösterilmez.
+- `average_rating`: Mentörün randevularına verilmiş bütün değerlendirmelerin aritmetik ortalaması, **0,5 adımlarına (yarım yıldız) yuvarlanmış**, yarım yukarı (ör. 4,2 → `4.0`, 4,25 → `4.5`, 4,33 → `4.5`). Değerlendirme sayısı **3'ten azsa** `null` döner. Ekran yuvarlama yapmaz, gelen değeri gösterir. Ekranda: `null` ve `review_count` 0 ise "Henüz değerlendirme yok", `null` ve `review_count` 1-2 ise "Henüz yeterli değerlendirme yok"; `0` gösterilmez.
 - `review_count`: Değerlendirme sayısı; yoksa `0`. Eşik altında da döner.
 - Ortalama aranan derse göre değişmez (mentörün tüm değerlendirmeleri). Hesabını kapatan öğrencilerin puanları sayılmaya devam eder (yorumları silinir, #58).
 - `min_rating` (isteğe bağlı): 1 ile 5 arasında sayı, ondalık olabilir (arayüzde 3, 3.5, 4, 4.5). Verilirse yalnız **yanıtta gösterilen** `average_rating >= min_rating` olan mentörler döner. Ortalaması `null` olan mentör (hiç değerlendirmesi olmayan veya 3'ten az olan) `min_rating` verildiğinde listelenmez; verilmediğinde listelenir.
 - `min_rating` ders ve saat filtresiyle (§17) birlikte çalışır. Aralık dışı veya sayı olmayan değer: 422.
 
-**Kural değişikliği (gizlilik):** Faz 5 gereksinimlerindeki "filtre ekrandaki yuvarlanmış puana değil gerçek ortalamaya uygulanır" kuralı değiştirildi (Mert'in #66 güvenlik incelemesi, Tuğba'nın önerisi, Dilara onayladı). Ham ortalama ve sayı birlikte verilirse bir mentör, kendi kartına bir seans önce ve sonra bakarak son öğrencinin puanını tam hesaplayabilir (ör. 2 değerlendirme ve 4,5 ortalama iken 3,666… → son puan 2); filtre ham değere uygulansaydı farklı eşiklerle sorgulanarak ham ortalama yine çıkarılırdı. Bu yüzden yuvarlama ve eşik backend'de, filtreyle aynı değer üzerinde yapılır.
+**Kural değişikliği (gizlilik):** Faz 5 gereksinimlerindeki "filtre ekrandaki yuvarlanmış puana değil gerçek ortalamaya uygulanır" ve "ortalama bir ondalıkla gösterilir" kuralları değiştirildi (Mert'in #66 güvenlik incelemesi; eşik ve gösterilen değere filtre Tuğba'nın önerisi, Dilara onayladı; 0,5 adımı Mert'in ölçümüyle). Ham ortalama ve sayı birlikte verilirse bir mentör, kendi kartına bir seans önce ve sonra bakarak son öğrencinin puanını tam hesaplayabilir (ör. 2 değerlendirme ve 4,5 ortalama iken 3,666… → son puan 2); filtre ham değere uygulansaydı farklı eşiklerle sorgulanarak ham ortalama yine çıkarılırdı. Bu yüzden yuvarlama ve eşik backend'de, filtreyle aynı değer üzerinde yapılır.
 
-**Kalan risk:** `review_count` ve yuvarlanmış ortalama zaman içinde izlenirse, özellikle değerlendirme sayısı az olan mentörlerde son puan hâlâ yaklaşık çıkarılabilir. Eşik yalnız ilk iki değerlendirmeyi tam korur. Tam koruma (ör. ortalamanın gecikmeli veya toplu güncellenmesi) bu fazın kapsamı dışındadır; kalite raporunda belgelenir.
+**Neden 0,5:** `review_count` tam döndüğü için bir ondalığa yuvarlama koruma sağlamaz. Bir mentör kendi kartına yeni bir değerlendirmeden önce ve sonra bakarsa, son öğrencinin puanının **kesin** hesaplanabildiği durumların oranı (önceki puanların ve yeni puanın bütün kombinasyonları denenerek; Mert ölçtü, aynı hesap tekrarlanıp doğrulandı):
 
-**Performans:** Ortalama, sayı, yuvarlama ve eşik tek bir gruplu alt sorguda hesaplanır ve arama sorgusuna LEFT JOIN ile eklenir; mentör başına ayrı sorgu atılmaz.
+| Değerlendirme sayısı | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|
+| 0,1'e yuvarlama | %100 | %100 | %100 | %100 | %100 | %100 | %100 | %85 |
+| 0,5'e yuvarlama | %14 | %8 | %5 | %4 | %3 | %3 | %2 | %2 |
+
+**Kalan risk:** 0,5'te de küçük bir oranda (%2-14, az değerlendirmede daha yüksek) son puan kesin bulunabilir; diğer durumlarda yalnız bir aralığa daraltılabilir. Tam koruma (ör. ortalamanın gecikmeli veya toplu güncellenmesi) bu fazın kapsamı dışındadır; kalite raporunda belgelenir.
+
+**Performans:** Ortalama, sayı, yuvarlama (`ROUND(AVG(rating) * 2) / 2`, NUMERIC'te kalır) ve eşik tek bir gruplu alt sorguda hesaplanır ve arama sorgusuna LEFT JOIN ile eklenir; mentör başına ayrı sorgu atılmaz.
 
 ## 14. Ortak HTTP Durum Kodları
 

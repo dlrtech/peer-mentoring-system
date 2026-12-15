@@ -3,7 +3,7 @@
 Kurallar (Dilara'nın Faz 5 gereksinimleri; gizlilik için Mert'in #66 incelemesi, Tuğba'nın
 önerisi, Dilara onayladı):
 - Her sonuçta average_rating ve review_count.
-- Ortalama bir ondalığa yuvarlanır; değerlendirme sayısı 3'ten azsa average_rating null
+- Ortalama 0,5 adımlarına (yarım yıldız) yuvarlanır; değerlendirme sayısı 3'ten azsa average_rating null
   (review_count yine döner). Hiç değerlendirmesi olmayan mentör: null ve 0.
 - min_rating (1-5, ondalık olabilir) yanıttaki yuvarlanmış değere uygulanır; ortalaması
   null olan mentör elenir. Filtre yokken herkes listelenir.
@@ -73,13 +73,23 @@ def by_name(results):
     return {item["full_name"]: (item["average_rating"], item["review_count"]) for item in results}
 
 
-def test_average_is_rounded_to_one_decimal(client, session_factory, data):
-    add_reviews(session_factory, data["ayse"], data["mehmet"], [5, 4, 4])  # 4.333...
+@pytest.mark.parametrize(
+    ("ratings", "shown"),
+    [
+        ([5, 4, 4], 4.5),     # 4.33 → 4.5
+        ([4, 4, 4, 5], 4.5),  # 4.25 → 4.5 (yarım yukarı)
+        ([4, 4, 4, 4, 5], 4.0),  # 4.2 → 4.0
+        ([2, 2, 3], 2.5),     # 2.33 → 2.5
+        ([5, 5, 5], 5.0),
+    ],
+)
+def test_average_is_rounded_to_half_star(client, session_factory, data, ratings, shown):
+    add_reviews(session_factory, data["ayse"], data["mehmet"], ratings)
 
     (result,) = search(client, data["mehmet"])
 
-    assert result["review_count"] == 3
-    assert result["average_rating"] == 4.3
+    assert result["review_count"] == len(ratings)
+    assert result["average_rating"] == shown
 
 
 def test_average_is_hidden_below_three_reviews(client, session_factory, data):
@@ -90,7 +100,7 @@ def test_average_is_hidden_below_three_reviews(client, session_factory, data):
 
     assert by_name(search(client, data["mehmet"])) == {
         "Ayşe Test": (None, 2),  # sayı döner, ortalama gizli
-        "Zeynep": (4.3, 3),
+        "Zeynep": (4.5, 3),
         "Puansiz": (None, 0),
     }
 
@@ -100,21 +110,20 @@ def test_average_is_per_mentor(client, session_factory, data):
     add_reviews(session_factory, data["ayse"], data["mehmet"], [5, 3, 4])
     add_reviews(session_factory, zeynep, data["mehmet"], [2, 2, 3])
 
-    assert by_name(search(client, data["mehmet"])) == {"Ayşe Test": (4.0, 3), "Zeynep": (2.3, 3)}
+    assert by_name(search(client, data["mehmet"])) == {"Ayşe Test": (4.0, 3), "Zeynep": (2.5, 3)}
 
 
 def test_min_rating_uses_shown_rounded_average(client, session_factory, data):
     zeynep, _ = add_mentor(session_factory, "Zeynep")
     az, _ = add_mentor(session_factory, "Az")
-    add_reviews(session_factory, data["ayse"], data["mehmet"], [5, 4, 4, 4])  # 4.25 → 4.3
-    add_reviews(session_factory, zeynep, data["mehmet"], [4, 5, 5])           # 4.67 → 4.7
+    add_reviews(session_factory, data["ayse"], data["mehmet"], [5, 4, 4, 4])  # 4.25 → 4.5
+    add_reviews(session_factory, zeynep, data["mehmet"], [5, 5, 4, 5, 5])     # 4.8 → 5.0
     add_reviews(session_factory, az, data["mehmet"], [5, 5])                  # eşik altı → null
 
-    # Ham 4.25 < 4.3 ama gösterilen 4.3 ≥ 4.3: filtre gösterilen değere uygulanır.
-    assert set(by_name(search(client, data["mehmet"], min_rating=4.3))) == {"Ayşe Test", "Zeynep"}
-    assert set(by_name(search(client, data["mehmet"], min_rating=4.31))) == {"Zeynep"}
-    assert set(by_name(search(client, data["mehmet"], min_rating=4.7))) == {"Zeynep"}  # sınır dahil
-    assert search(client, data["mehmet"], min_rating=4.8) == []
+    # Ham 4.25 < 4.5 ama gösterilen 4.5 ≥ 4.5: filtre gösterilen değere uygulanır.
+    assert set(by_name(search(client, data["mehmet"], min_rating=4.5))) == {"Ayşe Test", "Zeynep"}
+    assert set(by_name(search(client, data["mehmet"], min_rating=4.51))) == {"Zeynep"}
+    assert set(by_name(search(client, data["mehmet"], min_rating=5))) == {"Zeynep"}  # sınır dahil
     # Eşik altı mentör filtreyle hiç gelmez; filtre yokken listelenir.
     assert "Az" not in by_name(search(client, data["mehmet"], min_rating=1))
     assert by_name(search(client, data["mehmet"]))["Az"] == (None, 2)
