@@ -11,6 +11,7 @@ import MentorProfile from './pages/MentorProfile.jsx'
 import MentorSearch from './pages/MentorSearch.jsx'
 import Notifications from './pages/Notifications.jsx'
 import MyAppointments from './pages/MyAppointments.jsx'
+import AppointmentMessages from './pages/AppointmentMessages.jsx'
 import Register from './pages/Register.jsx'
 import VerifyEmail from './pages/VerifyEmail.jsx'
 
@@ -66,6 +67,7 @@ export default function App() {
             {/* UC-4 randevu talebi (Berat) */}
             <Route path="/mentors/:mentorId/randevu-talebi" element={<AppointmentRequest />} />
             <Route path="/randevularim" element={<MyAppointments />} />
+            <Route path="/randevular/:appointmentId/mesajlar" element={<AppointmentMessages />} />
             {/* Hesap yönetimi (Dilara, Faz 5) */}
             <Route path="/hesabim" element={<Account />} />
           </Route>

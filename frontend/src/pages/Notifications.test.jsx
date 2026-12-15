@@ -206,6 +206,14 @@ describe('Notifications: randevu talebine bağlantı', () => {
     expect(links[0]).toHaveAttribute('href', '/mentor/randevular')
     expect(rows()[0]).toContainElement(links[0])
   })
+
+  it('"Yeni mesaj" bildiriminde "Mesajı gör" randevunun mesajlarına gider (Faz 5)', async () => {
+    await openList()
+    const links = within(list()).getAllByRole('link', { name: 'Mesajı gör' })
+    expect(links).toHaveLength(1)
+    expect(rows()[1]).toContainElement(links[0])
+    expect(links[0].getAttribute('href')).toMatch(/^\/randevular\/\d+\/mesajlar$/)
+  })
 })
 
 describe('Notifications: tek bildirimi okundu işaretleme', () => {

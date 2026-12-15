@@ -11,11 +11,6 @@ const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
 
 export const REQUEST_NOTE_MAX_LENGTH = 500
 
-// Mesaj uç noktaları engelleme modülünden sonra gelecek (§19). Backend o zamana kadar
-// "message" döndürmüyor (#35); bu süzgeç, backend eklediğinde ekranın hazır olmadan
-// mesaj düğmesi göstermemesi için ikinci bir güvencedir. Mesaj ekranı gelince true yapılır.
-const MESSAGING_ENABLED = false
-
 const STATUS_LABELS = {
   pending: 'Onay Bekliyor',
   approved: 'Onaylandı',
@@ -26,11 +21,10 @@ const STATUS_LABELS = {
 
 export const statusLabel = (status) => STATUS_LABELS[status] ?? status
 
-// Ekranda gösterilecek işlemler. Kurallar backend'de; burada yalnızca henüz açılmamış
-// özellikler süzülür.
+// Ekranda gösterilecek işlemler. Kurallar backend'de; liste olduğu gibi kullanılır.
+// "message" düğme değil, kartın mesaj bölümündeki gönderme iznidir (MessageThread).
 export function visibleActions(appointment) {
-  const actions = appointment?.allowed_actions ?? []
-  return MESSAGING_ENABLED ? actions : actions.filter((action) => action !== 'message')
+  return appointment?.allowed_actions ?? []
 }
 
 // Kullanıcıya gösterilecek hata metni. api.js genel bir mesaj üretir (409 → "Bu kayıt zaten var.");
@@ -75,6 +69,7 @@ const realApi = {
   cancelAppointment: (id) => api.patch(`/appointments/${encodeURIComponent(id)}/cancel`),
   createReview: (id, data) =>
     api.post(`/appointments/${encodeURIComponent(id)}/reviews`, toReviewBody(data)),
+  getAppointment: (id, options) => api.get(`/appointments/${encodeURIComponent(id)}`, options),
 }
 
 // --- Örnek veri (yalnızca VITE_USE_MOCK=true iken) ---
@@ -171,18 +166,19 @@ const isBooked = (slot) =>
   mockAppointments.some((item) => item.slot.id === slot.id && BOOKED.includes(item.status))
 
 // Öğrenci gözünden izin verilen işlemler (backend'deki _rejection kurallarının öğrenci kısmı).
-// "message", mesaj uç noktaları gelene kadar backend'de de dönmüyor (§18).
 // "review" kuralı backend'de randevu motorundadır (Yusuf; Hilal'in ucu da aynı fonksiyonu çağırır):
 // tamamlanmış ve puanlanmamış, ya da mentörün hesabı kapalıyken bitmiş onaylı randevu.
 // Örnek veride kapalı mentör olmadığı için ilk kural yeter.
 const mockCanReview = (appointment) =>
   appointment.status === 'completed' && appointment.my_rating == null
 
+// Mesajlaşma yalnızca onaylı randevuda açık (Faz 5 kararı, §19).
 function mockAllowedActions(appointment) {
   if (mockCanReview(appointment)) return ['review']
   if (!ACTIVE.includes(appointment.status)) return []
   const canCancel = appointment.status === 'pending' || !hasStarted(appointment.slot)
-  return canCancel ? ['cancel'] : []
+  const actions = canCancel ? ['cancel'] : []
+  return appointment.status === 'approved' ? [...actions, 'message'] : actions
 }
 
 const withActions = (appointment) => ({
@@ -247,6 +243,12 @@ const mockApi = {
       offset,
       has_more: offset + limit < items.length,
     }
+  },
+  async getAppointment(id) {
+    await delay()
+    const appointment = mockAppointments.find((item) => item.id === Number(id))
+    if (!appointment) throw new ApiError(404, 'Randevu bulunamadı.', { hadToken: true })
+    return withActions(appointment)
   },
   async cancelAppointment(id) {
     await delay()
@@ -328,3 +330,5 @@ export const cancelAppointment = (id) => source.cancelAppointment(id)
 // POST /appointments/{id}/reviews — { rating, comment? } → 201 { id, appointment_id, rating,
 // comment, created_at }. Yalnızca randevunun öğrencisi; yorum boşsa null gönderilir.
 export const createReview = (id, data) => source.createReview(id, data)
+// GET /appointments/{id} → randevu nesnesi (my_role dahil); taraf değilse veya yoksa 404
+export const getAppointment = (id, options) => source.getAppointment(id, options)

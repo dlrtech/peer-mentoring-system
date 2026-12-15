@@ -129,8 +129,9 @@ function mockAllowedActions(appointment, now = Date.now()) {
   const ends = Date.parse(appointment.slot.ends_at)
   if (appointment.status === 'pending') return now < starts ? ['approve', 'reject'] : ['reject']
   if (appointment.status !== 'approved') return []
-  if (now < starts) return ['cancel']
-  return now >= ends ? ['complete'] : []
+  // Mesajlaşma yalnızca onaylı randevuda açık (Faz 5, §19).
+  if (now < starts) return ['cancel', 'message']
+  return now >= ends ? ['complete', 'message'] : ['message']
 }
 
 const withActions = (appointment) => ({

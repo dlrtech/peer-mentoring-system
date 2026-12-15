@@ -8,7 +8,6 @@ make_admin kullanıcı satırını kilitler; eşzamanlı kapatılan hesap admin 
 """
 
 import threading
-import time
 from datetime import datetime, timezone
 
 import pytest
@@ -22,7 +21,7 @@ from app.schemas.admin import ComplaintDecisionCreate
 from app.services.account import close_account
 from app.services.admin import decide_complaint
 from scripts.make_admin import make_admin
-from test_appointments_postgres import LOCK_SECONDS, world  # noqa: F401  (fixture)
+from test_appointments_postgres import wait_for_lock_wait, world  # noqa: F401  (fixture)
 
 
 def test_second_decision_waits_and_does_not_overwrite(world):
@@ -60,8 +59,7 @@ def test_second_decision_waits_and_does_not_overwrite(world):
 
         thread = threading.Thread(target=worker)
         thread.start()
-        time.sleep(LOCK_SECONDS)
-        assert thread.is_alive(), f"ikinci karar kilidi beklemedi: {result}"
+        wait_for_lock_wait(holder)  # ikinci karar şikâyet satırının kilidini bekliyor
         holder.commit()
         thread.join(timeout=30)
 
@@ -132,8 +130,7 @@ def test_make_admin_waits_for_account_closing_and_rejects_closed_account(world):
     def start_promoter_while_locked():
         # close_account kilitleri aldıktan sonra, commit etmeden önce çağırır.
         thread.start()
-        time.sleep(LOCK_SECONDS)
-        assert thread.is_alive(), f"make_admin kullanıcı kilidini beklemedi: {result}"
+        wait_for_lock_wait(closer)  # make_admin kullanıcı kilidini bekliyor
 
     closer = SessionLocal()
     try:

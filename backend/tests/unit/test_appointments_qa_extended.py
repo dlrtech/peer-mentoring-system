@@ -206,11 +206,12 @@ def test_allowed_actions_matrix_for_mentor_and_mentee(client, world):
     mentor_view = client.get(f"/appointments/{appt_id}", headers=_auth(world["ayse"])).json()
     assert set(mentor_view["allowed_actions"]) == {"approve", "reject"}
 
-    # Approved (gelecek slot): henüz saati gelmediği için her iki taraf için yalnızca cancel açık
+    # Approved (gelecek slot): henüz saati gelmediği için iptal açık; Faz 5'ten beri
+    # onaylı randevuda mesajlaşma da açık (§19)
     approved = client.patch(f"/appointments/{appt_id}/approve", headers=_auth(world["ayse"])).json()
-    assert set(approved["allowed_actions"]) == {"cancel"}
+    assert set(approved["allowed_actions"]) == {"cancel", "message"}
     mentee_approved = client.get(f"/appointments/{appt_id}", headers=_auth(world["mehmet"])).json()
-    assert set(mentee_approved["allowed_actions"]) == {"cancel"}
+    assert set(mentee_approved["allowed_actions"]) == {"cancel", "message"}
 
     # Cancelled: terminal durum, hiçbir aksiyon kalmamalı
     cancelled = client.patch(f"/appointments/{appt_id}/cancel", headers=_auth(world["mehmet"])).json()

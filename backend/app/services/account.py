@@ -16,10 +16,16 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
-from app.models import Appointment, EmailVerificationToken, MentorAvailabilitySlot, User
+from app.models import (
+    Appointment,
+    AppointmentReview,
+    EmailVerificationToken,
+    MentorAvailabilitySlot,
+    User,
+)
 from app.security.password import hash_password
 from app.services.appointment import ACTIVE_STATUSES, _lock_users, as_utc
 from app.services.notification import add_notification
@@ -174,6 +180,20 @@ def close_account(
         if appointment.status == "approved" and as_utc(appointment.slot.starts_at) <= now:
             continue
         _close_appointment(db, user, appointment, now)
+
+    # Hesabını kapatan kullanıcı mentiyse, verdiği değerlendirmelerdeki
+    # yorumu temizle; puanı ve değerlendirme kaydını koru.
+    db.execute(
+        update(AppointmentReview)
+        .where(
+            AppointmentReview.appointment_id.in_(
+                select(Appointment.id).where(
+                    Appointment.mentee_user_id == user.id
+                )
+            )
+        )
+        .values(comment=None)
+    )
 
     for slot in slots:
         slot.is_active = False

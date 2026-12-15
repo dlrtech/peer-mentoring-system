@@ -9,6 +9,7 @@ import {
   cancelAppointment,
   createAppointment,
   createReview,
+  getAppointment,
   getAvailableSlots,
   listAppointments,
   statusLabel,
@@ -33,6 +34,15 @@ afterEach(() => {
 })
 
 describe('gerçek API istekleri', () => {
+  it('tek randevuyu kimliğiyle ister (bildirimden mesaja geçiş için)', async () => {
+    const fetchMock = mockFetch(200, { id: 15, my_role: 'mentee' })
+    await getAppointment(15)
+    expect(sentRequest(fetchMock)).toMatchObject({
+      url: `${API_URL}/appointments/15`,
+      method: 'GET',
+    })
+  })
+
   it('boş saatleri mentör profili kimliğiyle ister', async () => {
     const fetchMock = mockFetch(200, [])
     await getAvailableSlots(7)
@@ -127,8 +137,11 @@ describe('ekran yardımcıları', () => {
     expect(appointmentErrorMessage(undefined)).toBe('Bir hata oluştu. Lütfen tekrar dene.')
   })
 
-  it('mesaj uç noktaları gelene kadar "message" işlemini gizler', () => {
-    expect(visibleActions({ allowed_actions: ['cancel', 'message'] })).toEqual(['cancel'])
+  it("backend'in işlem listesini olduğu gibi kullanır", () => {
+    expect(visibleActions({ allowed_actions: ['cancel', 'message'] })).toEqual([
+      'cancel',
+      'message',
+    ])
     expect(visibleActions({ allowed_actions: [] })).toEqual([])
     expect(visibleActions(undefined)).toEqual([])
   })

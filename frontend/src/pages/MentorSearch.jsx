@@ -313,6 +313,12 @@ export default function MentorSearch() {
   const search = useMentorSearch(() => showInputError(`Ders adı 1–${MAX_LENGTH} karakter olmalı.`))
   const shortcuts = useCourseShortcuts()
 
+  // Kullanıcı düzeltmeye başlayınca eski girdi hatası kalkar; yeni hata ancak aramada çıkar.
+  function handleChange(value) {
+    setCourseName(value)
+    setInputError('')
+  }
+
   function handlePick(name) {
     setCourseName(name)
     setInputError('')
@@ -346,7 +352,7 @@ export default function MentorSearch() {
 
       <SearchForm
         value={courseName}
-        onChange={setCourseName}
+        onChange={handleChange}
         onSubmit={handleSubmit}
         error={inputError}
         inputRef={inputRef}
