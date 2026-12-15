@@ -2,7 +2,7 @@
 
 **Son Güncelleme:** 15 Aralık 2026
 **Test Sorumlusu:** Hilal Zeynep Karaca (QA)  
-**Test Edilen Dal ve Commit:** `feature/hilal-faz5-tests` (`438b89c`, PR #67)
+**Test Edilen Dal ve Commit:** `feature/hilal-faz5-tests` (`227ac06`, PR #67)
 
 ---
 
@@ -191,11 +191,11 @@ Final regresyonu tüm PR’lar birleştikten sonra aynı `develop` commit’i ü
 
 ## Faz 5 — Randevu Mesajlaşması QA (#59) ve Puanlama & Yorum (§25) Test Sonuçları (15 Aralık 2026)
 
-**Güncel Koşum & Commit:** `feature/hilal-faz5-tests` (`438b89c` itibar?yla doğrulanan koşum) — **791/791** geçti (666 birim + 125 PostgreSQL entegrasyon; değerlendirme API testleri birim testlerine dahildir).
+**Güncel Koşum & Commit:** `feature/hilal-faz5-tests` (`227ac06` itibar?yla doğrulanan koşum) — **791/791** geçti (666 birim + 125 PostgreSQL entegrasyon; değerlendirme API testleri birim testlerine dahildir).
 
 **Test Ortamı:** Yerel Geliştirme Ortamı (PostgreSQL 17 + FastAPI Backend)  
 **Yürüten:** Hilal Zeynep Karaca (QA & Puanlama API Sorumlusu)  
-**Test Edilen Dal ve Commit:** `feature/hilal-faz5-tests` (`438b89c`, PR #67)
+**Test Edilen Dal ve Commit:** `feature/hilal-faz5-tests` (`227ac06`, PR #67)
 
 ### 1. Otomatik Test Koşusu Özeti (`pytest`)
 
