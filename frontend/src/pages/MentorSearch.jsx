@@ -245,7 +245,7 @@ function ResultList({ results, searchedFor, minRating, onClearFilter }) {
       <p className="search-count">{countText(searchedFor, results.length, minRating)}</p>
       {minRating !== null && (
         <p className="text-muted rating-filter-note">
-          Henüz değerlendirmesi olmayan mentörler puan filtresinde gösterilmez.
+          Yeterli değerlendirmesi (en az 3) olmayan mentörler puan filtresinde gösterilmez.
         </p>
       )}
       {results.length === 0 ? (

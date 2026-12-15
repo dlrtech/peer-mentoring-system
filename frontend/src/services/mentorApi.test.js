@@ -182,12 +182,13 @@ describe('örnek veri modu', () => {
     expect(value.map((mentor) => mentor.full_name)).toEqual(names)
   })
 
-  it('puan filtresi: ham ortalamaya uygulanır, puansız mentör çıkmaz', async () => {
+  it('puan filtresi: yuvarlanmış ortalamaya uygulanır, puansız mentör çıkmaz', async () => {
     const at = async (minRating) =>
       (await call(mentorApi.searchMentors('a', { minRating }))).value.map((m) => m.full_name)
     expect(await at(null)).toEqual(['Zeynep Arslan', 'Can Demir', 'Elif Kaya'])
     expect(await at(4)).toEqual(['Zeynep Arslan', 'Can Demir'])
-    expect(await at(4.5)).toEqual(['Can Demir']) // Zeynep 4,46: ekranda 4,5 ama eşiğin altında
+    expect(await at(4.5)).toEqual(['Zeynep Arslan', 'Can Demir']) // Zeynep 4,5: eşiğe eşit, dahil
+    expect(await at(4.7)).toEqual(['Can Demir'])
   })
 
   it('kendi profili aynı dersi verse de aramada çıkmaz', async () => {

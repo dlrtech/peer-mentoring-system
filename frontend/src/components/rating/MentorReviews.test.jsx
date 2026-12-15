@@ -38,6 +38,11 @@ describe('puan özeti', () => {
     )
   })
 
+  it('3\'ten az değerlendirmede ortalama gösterilmez, "yeterli değerlendirme yok" yazar', () => {
+    render(<RatingSummary mentor={{ ...UNRATED, review_count: 2 }} />)
+    expect(screen.getByText('Henüz yeterli değerlendirme yok')).toBeInTheDocument()
+  })
+
   it('değerlendirme yoksa bunu söyler', () => {
     render(<RatingSummary mentor={UNRATED} />)
     expect(screen.getByText('Henüz değerlendirme yok')).toBeInTheDocument()

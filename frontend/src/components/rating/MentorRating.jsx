@@ -1,12 +1,12 @@
 // Mentörün ortalama puanı ve değerlendirme sayısı (Faz 5, sorumlu: Berat).
-// Arama kartında tek satır olarak gösterilir. Ortalama ham gelir; burada bir ondalığa yuvarlanır.
+// Arama kartında tek satır olarak gösterilir. Ortalama backend'den bir ondalığa yuvarlanmış gelir.
 
-import { formatRating, hasRating } from '../../services/reviewRules.js'
+import { formatRating, hasRating, noRatingText } from '../../services/reviewRules.js'
 import { Star } from './Stars.jsx'
 
 export default function MentorRating({ mentor }) {
   if (!hasRating(mentor)) {
-    return <p className="mentor-rating mentor-rating-empty">Henüz değerlendirme yok</p>
+    return <p className="mentor-rating mentor-rating-empty">{noRatingText(mentor)}</p>
   }
   return (
     <p className="mentor-rating">

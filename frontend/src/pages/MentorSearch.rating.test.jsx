@@ -87,7 +87,7 @@ describe('"En az puan" filtresi', () => {
     expect(names()).toEqual(['Zeynep Arslan', 'Can Demir'])
     expect(filterButton('4+')).toHaveAttribute('aria-pressed', 'true')
     expect(
-      screen.getByText('Henüz değerlendirmesi olmayan mentörler puan filtresinde gösterilmez.'),
+      screen.getByText('Yeterli değerlendirmesi (en az 3) olmayan mentörler puan filtresinde gösterilmez.'),
     ).toBeInTheDocument()
   })
 

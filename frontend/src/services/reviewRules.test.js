@@ -5,6 +5,7 @@ import {
   canReview,
   formatRating,
   hasRating,
+  noRatingText,
   minRatingLabel,
   passesMinRating,
   toReviewBody,
@@ -35,6 +36,19 @@ describe('gösterim', () => {
   })
 })
 
+describe('ortalama yokken gösterilecek metin', () => {
+  it('hiç değerlendirme yoksa "Henüz değerlendirme yok"', () => {
+    expect(noRatingText({ average_rating: null, review_count: 0 })).toBe('Henüz değerlendirme yok')
+    expect(noRatingText({})).toBe('Henüz değerlendirme yok')
+  })
+
+  it('3\'ten az değerlendirmede (ortalama null, sayı dolu) "Henüz yeterli değerlendirme yok"', () => {
+    expect(noRatingText({ average_rating: null, review_count: 2 })).toBe(
+      'Henüz yeterli değerlendirme yok',
+    )
+  })
+})
+
 describe('puan filtresi', () => {
   const mentor = (average) => ({ average_rating: average })
 
@@ -46,10 +60,10 @@ describe('puan filtresi', () => {
     expect(passesMinRating(mentor(null), 3)).toBe(false)
   })
 
-  it('ham ortalamaya uygulanır: 4,46 ekranda 4,5 görünse de 4,5+ filtresinde çıkmaz', () => {
-    expect(passesMinRating(mentor(4.46), 4.5)).toBe(false)
+  it('backend yuvarlanmış ortalamaya uygular: ekranda görünen 4,5 değeri 4,5+ filtresinde çıkar', () => {
     expect(passesMinRating(mentor(4.5), 4.5)).toBe(true)
-    expect(passesMinRating(mentor(4.46), 4)).toBe(true)
+    expect(passesMinRating(mentor(4.4), 4.5)).toBe(false)
+    expect(passesMinRating(mentor(4.4), 4)).toBe(true)
   })
 })
 

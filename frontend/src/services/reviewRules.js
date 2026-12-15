@@ -22,15 +22,17 @@ const oneDecimal = new Intl.NumberFormat('tr-TR', {
   maximumFractionDigits: 1,
 })
 
-// 4.46 → "4,5". Ortalama backend'den ham gelir; yuvarlama yalnızca ekranda yapılır.
+// 4.3 → "4,3". Ortalama backend'den bir ondalığa yuvarlanmış gelir (#66); burada yalnızca
+// Türkçe ondalık virgülü ve sabit tek basamak (5 → "5,0") için biçimlendirilir.
 export const formatRating = (value) => oneDecimal.format(value)
 
 // Filtre seçeneğinin etiketi: null → "Tümü", 3.5 → "3,5+".
 export const minRatingLabel = (value) =>
   value === null ? 'Tümü' : `${new Intl.NumberFormat('tr-TR').format(value)}+`
 
-// Filtre ham ortalamaya uygulanır: 4,46 ekranda 4,5 görünür ama 4,5+ seçiliyken çıkmaz.
-// Filtre seçiliyken puanı olmayan mentörler gizlenir, seçili değilken listelenir.
+// Süzme backend'de yapılır (#66): filtre, ekranda görünen yuvarlanmış ortalamaya uygulanır ve
+// 3'ten az değerlendirmesi olan (average_rating null) mentörler dahil edilmez. Bu fonksiyon
+// yalnızca örnek veri (mock) içindir. Filtre seçili değilken puansız mentörler listelenir.
 export function passesMinRating(mentor, minRating) {
   if (minRating === null) return true
   return typeof mentor.average_rating === 'number' && mentor.average_rating >= minRating
@@ -53,4 +55,12 @@ export function canReview(appointment) {
 export function toReviewBody({ rating, comment }) {
   const text = comment?.trim()
   return { rating, comment: text ? text : null }
+}
+
+// Ortalama gösterilemiyorsa nedeni: değerlendirme hiç yok ya da 3'ten az (#66: gizlilik için
+// average_rating null döner ama review_count dolu olabilir).
+export function noRatingText(mentor) {
+  return (mentor?.review_count ?? 0) > 0
+    ? 'Henüz yeterli değerlendirme yok'
+    : 'Henüz değerlendirme yok'
 }

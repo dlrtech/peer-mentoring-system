@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react'
 import { appointmentErrorMessage } from '../../services/appointmentApi.js'
 import { REVIEWS_PAGE_SIZE, listMentorReviews } from '../../services/reviewApi.js'
-import { formatRating, hasRating } from '../../services/reviewRules.js'
+import { formatRating, hasRating, noRatingText } from '../../services/reviewRules.js'
 import { TIME_ZONE } from '../../utils/dateTime.js'
 import Stars, { Star } from './Stars.jsx'
 
@@ -21,7 +21,7 @@ const reviewDate = new Intl.DateTimeFormat('tr-TR', {
 // Talep sayfasının yan kartında: büyük ortalama ve yorumlara giden bağlantı.
 export function RatingSummary({ mentor }) {
   if (!hasRating(mentor)) {
-    return <p className="rating-summary rating-summary-empty">Henüz değerlendirme yok</p>
+    return <p className="rating-summary rating-summary-empty">{noRatingText(mentor)}</p>
   }
   return (
     <div className="rating-summary">
