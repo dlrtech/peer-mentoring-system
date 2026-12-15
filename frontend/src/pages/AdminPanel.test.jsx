@@ -95,12 +95,12 @@ describe('yükleme ve yetki', () => {
       'aria-pressed',
       'false',
     )
+
+    const card = await screen.findByRole('listitem', { name: 'Şikâyet SK-2026-0001' })
     expect(listComplaints).toHaveBeenCalledWith(
       { status: 'open', limit: 20, offset: 0 },
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     )
-
-    const card = await screen.findByRole('listitem', { name: 'Şikâyet SK-2026-0001' })
     expect(within(card).getByText('Hakaret / taciz')).toBeInTheDocument()
     expect(within(card).getByText('Zeynep Arslan')).toBeInTheDocument()
     expect(within(card).getByText('Can Demir')).toBeInTheDocument()
@@ -165,11 +165,11 @@ describe('sekmeler ve liste', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Haklı bulunan (1)' }))
 
+    const card = await screen.findByRole('listitem', { name: 'Şikâyet SK-2026-0005' })
     expect(listComplaints).toHaveBeenLastCalledWith(
       { status: 'resolved', limit: 20, offset: 0 },
       expect.anything(),
     )
-    const card = await screen.findByRole('listitem', { name: 'Şikâyet SK-2026-0005' })
     expect(within(card).getByText('Karar: Haklı bulundu')).toBeInTheDocument()
     expect(within(card).getByText(/Selin Aydın/)).toBeInTheDocument()
     expect(
@@ -240,12 +240,12 @@ describe('mesajlar (delil)', () => {
     renderPage()
     const card = await openComplaint(user)
 
+    const list = await within(card).findByRole('list', { name: 'Randevu mesajları' })
     expect(listComplaintMessages).toHaveBeenCalledWith(
       1,
       { limit: 100, offset: 0 },
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     )
-    const list = await within(card).findByRole('list', { name: 'Randevu mesajları' })
     const items = within(list).getAllByRole('listitem')
     expect(items).toHaveLength(2)
     expect(items[0]).toHaveTextContent('Zeynep Arslan')
@@ -294,6 +294,9 @@ describe('gerekçeli karar', () => {
     expect(within(card).getByRole('radio', { name: /Haklı bul/ })).toHaveFocus()
 
     await user.click(within(card).getByRole('radio', { name: /Reddet/ }))
+    // Düzeltilen alanın hatası hemen kalkar, diğerininki kayda kadar durur.
+    expect(within(card).queryByText('Bir karar seç.')).not.toBeInTheDocument()
+    expect(within(card).getByText('Gerekçe en az 10 karakter olmalı.')).toBeInTheDocument()
     await user.type(within(card).getByLabelText('Gerekçe'), '   kısa   ')
     await user.click(submit)
     const reason = within(card).getByLabelText('Gerekçe')

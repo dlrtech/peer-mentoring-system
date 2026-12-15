@@ -180,7 +180,15 @@ export function DecisionForm({ complaint, onDecided, onGone }) {
     }
   }
 
-  const update = (field) => (event) => setValues({ ...values, [field]: event.target.value })
+  // Alan değişince o alanın hatası kalkar; doğrulama yeniden "Kararı kaydet"te yapılır.
+  const update = (field) => (event) => {
+    setValues({ ...values, [field]: event.target.value })
+    setErrors((current) => {
+      const next = { ...current }
+      delete next[field]
+      return next
+    })
+  }
 
   return (
     <form
