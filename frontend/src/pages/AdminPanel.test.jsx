@@ -208,6 +208,22 @@ describe('sekmeler ve liste', () => {
     expect(screen.queryByRole('button', { name: 'Daha fazla göster' })).not.toBeInTheDocument()
   })
 
+  it('"Daha fazla göster" başarısız olursa hata gösterilir, liste korunur', async () => {
+    const user = userEvent.setup()
+    listComplaints.mockResolvedValueOnce(page([complaint(1)], { hasMore: true }))
+    renderPage()
+    await screen.findByRole('listitem', { name: 'Şikâyet SK-2026-0001' })
+
+    listComplaints.mockRejectedValueOnce(apiError(0, null))
+    await user.click(screen.getByRole('button', { name: 'Daha fazla göster' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Daha fazla şikâyet yüklenemedi: Sunucuya ulaşılamadı.',
+    )
+    expect(screen.getByRole('listitem', { name: 'Şikâyet SK-2026-0001' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Daha fazla göster' })).toBeEnabled()
+  })
+
   it('liste yüklenemezse "Tekrar dene" yeniden ister', async () => {
     const user = userEvent.setup()
     listComplaints.mockRejectedValueOnce(apiError(500, null))
@@ -273,6 +289,12 @@ describe('mesajlar (delil)', () => {
     listComplaintMessages.mockResolvedValueOnce(page([first], { limit: 100, hasMore: true }))
     await user.click(within(card).getByRole('button', { name: 'Tekrar dene' }))
     expect(await within(card).findByText('İlk')).toBeInTheDocument()
+
+    listComplaintMessages.mockRejectedValueOnce(apiError(0, null))
+    await user.click(within(card).getByRole('button', { name: 'Daha fazla mesaj yükle' }))
+    expect(await within(card).findByRole('alert')).toHaveTextContent(
+      'Daha fazla mesaj yüklenemedi: Sunucuya ulaşılamadı.',
+    )
 
     listComplaintMessages.mockResolvedValueOnce(page([second], { limit: 100, offset: 1 }))
     await user.click(within(card).getByRole('button', { name: 'Daha fazla mesaj yükle' }))
@@ -357,6 +379,23 @@ describe('gerekçeli karar', () => {
     )
     expect(screen.queryByRole('listitem', { name: 'Şikâyet SK-2026-0001' })).not.toBeInTheDocument()
     await waitFor(() => expect(getAdminStats).toHaveBeenCalledTimes(2))
+  })
+
+  it('karar sonrası sayılar yenilenemezse eski sayılar kalır, sayfa çalışmaya devam eder', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    const card = await openComplaint(user)
+    await user.click(await within(card).findByRole('radio', { name: /Reddet/ }))
+    await user.type(within(card).getByLabelText('Gerekçe'), 'Kanıt bulunamadı, reddedildi.')
+
+    decideComplaint.mockResolvedValueOnce(complaint(1, { status: 'dismissed' }))
+    getAdminStats.mockRejectedValueOnce(apiError(500, null))
+    await user.click(within(card).getByRole('button', { name: 'Kararı kaydet' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('karar kaydedildi: Reddedildi.')
+    await waitFor(() => expect(getAdminStats).toHaveBeenCalledTimes(2))
+    expect(screen.getByRole('button', { name: 'Açık (2)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Genel durum' })).toBeInTheDocument()
   })
 
   it('taraf olunan şikâyet (403): formda sunucunun metni, kart yerinde kalır', async () => {
