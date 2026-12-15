@@ -1,4 +1,4 @@
-// Mentor profili formu (sorumlu: Miraç). Hem profil oluşturmada hem düzenlemede kullanılır.
+// Mentör profili formu (sorumlu: Miraç). Hem profil oluşturmada hem düzenlemede kullanılır.
 // Doğrulama, 422 alan hataları ve odak yönetimi burada; isteği gönderen işlev (onSubmit) dışarıdan gelir.
 // onSubmit hata fırlatırsa: 422 → alan altında Türkçe mesaj, diğerleri → hata kutusunda error.message.
 

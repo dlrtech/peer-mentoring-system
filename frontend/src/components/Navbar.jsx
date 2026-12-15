@@ -14,14 +14,14 @@ const LINK_GROUPS = [
   {
     label: 'Ders al',
     links: [
-      { to: '/mentor/search', text: 'Mentor ara' },
+      { to: '/mentor/search', text: 'Mentör ara' },
       { to: '/randevularim', text: 'Randevularım' },
     ],
   },
   {
     label: 'Ders ver',
     links: [
-      { to: '/mentor/profile', text: 'Mentor profilim' },
+      { to: '/mentor/profile', text: 'Mentör profilim' },
       { to: '/mentor/randevular', text: 'Mentör takvimi' },
     ],
   },

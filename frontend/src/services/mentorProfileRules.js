@@ -1,4 +1,4 @@
-// Mentor profili ekranının saf kuralları (sorumlu: Miraç).
+// Mentör profili ekranının saf kuralları (sorumlu: Miraç).
 // Ekrandan bağımsız oldukları için ayrı test edilir (mentorProfileRules.test.js).
 // Sınırlar docs/api-contract.md §10–§12 ile aynıdır.
 
@@ -11,7 +11,7 @@ export const FIELD_ORDER = ['department', 'bio']
 
 export const INVALID_FIELDS_MESSAGE = 'Bazı alanlar geçersiz. Lütfen kontrol et.'
 export const PROFILE_EXISTS_LOAD_FAILED =
-  'Zaten bir mentor profilin var ama yüklenemedi. Biraz sonra tekrar dene.'
+  'Zaten bir mentör profilin var ama yüklenemedi. Biraz sonra tekrar dene.'
 
 // İstemci tarafı doğrulama. Hatalı alanlar için { alan: mesaj } döndürür; hata yoksa {}.
 export function validateProfile({ bio, department }) {
