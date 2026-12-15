@@ -86,6 +86,11 @@ function NotificationItem({ item, pending, focus, onMarkRead }) {
             Talebi yanıtla
           </Link>
         )}
+        {item.type === 'new_message' && item.appointment_id && (
+          <Link to={`/randevular/${item.appointment_id}/mesajlar`} className="notification-link">
+            Mesajı gör
+          </Link>
+        )}
       </div>
       {!item.is_read && (
         <button
