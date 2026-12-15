@@ -81,6 +81,7 @@ def _with_relations(statement):
         .selectinload(User.mentor_profile),
         selectinload(Appointment.mentee),
         selectinload(Appointment.course),
+        selectinload(Appointment.review),
     )
 
 
@@ -153,12 +154,17 @@ def allowed_actions(
 ) -> list[str]:
     """`blocked`: taraflardan biri diğerini engellemiş mi. Engel varken onay ve mesaj
     gönderme gizlenir; uç noktalar da aynı durumda 403 döner (ensure_not_blocked)."""
-    return [
+    from app.services.review import can_review_appointment
+
+    actions = [
         action
         for action in LISTED_ACTIONS
         if not (blocked and action in BLOCKABLE_ACTIONS)
         and _rejection(action, appointment, role, now) is None
     ]
+    if can_review_appointment(appointment, role, now):
+        actions.append("review")
+    return actions
 
 
 def counterpart_id(appointment: Appointment, user_id: int) -> int:
@@ -217,6 +223,7 @@ def to_response(
             id=appointment.mentee.id, full_name=appointment.mentee.full_name
         ),
         my_role=role,
+        my_rating=appointment.review.rating if (role == "mentee" and appointment.review is not None) else None,
         allowed_actions=allowed_actions(appointment, role, now, blocked),
         created_at=as_utc(appointment.created_at),
         updated_at=as_utc(appointment.updated_at),

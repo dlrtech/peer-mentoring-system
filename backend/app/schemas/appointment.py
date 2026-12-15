@@ -1,4 +1,4 @@
-"""Randevu şemaları (Faz 4, docs/api-contract.md §18). Sorumlu: Yusuf."""
+﻿"""Randevu şemaları (Faz 4, docs/api-contract.md §18). Sorumlu: Yusuf."""
 
 from datetime import datetime
 from typing import Literal
@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 AppointmentStatus = Literal["pending", "approved", "rejected", "cancelled", "completed"]
-AppointmentAction = Literal["approve", "reject", "cancel", "complete", "message"]
+AppointmentAction = Literal["approve", "reject", "cancel", "complete", "message", "review"]
 
 
 class AppointmentCreate(BaseModel):
@@ -59,6 +59,7 @@ class AppointmentResponse(BaseModel):
     mentor: MentorSummary
     mentee: UserSummary
     my_role: Literal["mentor", "mentee"]
+    my_rating: int | None
     allowed_actions: list[AppointmentAction]
     created_at: datetime
     updated_at: datetime

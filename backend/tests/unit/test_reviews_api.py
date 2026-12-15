@@ -1,8 +1,4 @@
-﻿"""Puanlama ve Yorum (Faz 5, docs/api-contract.md §25) API ve Sınır Testleri.
-
-Tuğba'nın Review modeli develop dalına merge edildiğinde `Review` modeli ve
-`reviews` router'ı aktif edilerek çalıştırılacaktır.
-"""
+﻿"""Puanlama ve Yorum (Faz 5, docs/api-contract.md §25) API ve Sınır Testleri. Sorumlu: Hilal."""
 
 import os
 
@@ -69,13 +65,12 @@ def client(session_factory):
     app.dependency_overrides.clear()
 
 
-def _add_user(db, full_name: str, email: str, *, verified: bool = True, active: bool = True) -> User:
+def _add_user(db, full_name: str, email: str, *, verified: bool = True) -> User:
     user = User(
         email=email,
         password_hash=hash_password(PASSWORD),
         full_name=full_name,
         is_verified=verified,
-        is_active=active,
     )
     db.add(user)
     db.flush()
@@ -354,3 +349,65 @@ def test_appointment_response_exposes_my_rating_and_review_action(client, scenar
     assert after.status_code == 200
     assert after.json()["my_rating"] == 5
     assert "review" not in after.json()["allowed_actions"]
+
+
+# --- 7. Ekstra Sınır, Yetki ve Sayfalama Doğrulamaları (QA) ----------------------
+
+
+def test_rating_and_comment_exact_boundaries_succeed(client, scenario):
+    """Puan alt/üst sınırları (1 ve 5) ile tam 1000 karakterlik yorum kabul edilmelidir."""
+    res_min = client.post(
+        f"/appointments/{scenario['completed_id']}/reviews",
+        json={"rating": 1, "comment": "B" * 1000},
+        headers=_headers(scenario["mehmet_id"]),
+    )
+    assert res_min.status_code == 201
+    assert res_min.json()["rating"] == 1
+    assert len(res_min.json()["comment"]) == 1000
+
+
+def test_boolean_rating_is_rejected_with_422(client, scenario):
+    """Python'da bool int alt sınıfı olsa da True/False puan olarak 422 ile reddedilmelidir."""
+    for val in (True, False):
+        res = client.post(
+            f"/appointments/{scenario['completed_id']}/reviews",
+            json={"rating": val},
+            headers=_headers(scenario["mehmet_id"]),
+        )
+        assert res.status_code == 422
+
+
+def test_unverified_mentee_cannot_create_review_returns_403(client, session_factory, scenario):
+    with session_factory() as db:
+        unverified = _add_user(db, "Dogrulanmamis Ogrenci", "unverified@istun.edu.tr", verified=False)
+        db.commit()
+        unverified_id = unverified.id
+
+    res = client.post(
+        f"/appointments/{scenario['completed_id']}/reviews",
+        json={"rating": 5},
+        headers=_headers(unverified_id),
+    )
+    assert res.status_code == 403
+
+
+def test_mentor_view_never_exposes_my_rating_or_review_action(client, scenario):
+    """Mentör randevuyu görüntülediğinde my_rating her zaman null ve 'review' aksiyonu gizli olmalıdır."""
+    appt_id = scenario["completed_id"]
+    client.post(
+        f"/appointments/{appt_id}/reviews",
+        json={"rating": 5, "comment": "Harika mentör"},
+        headers=_headers(scenario["mehmet_id"]),
+    )
+
+    mentor_res = client.get(f"/appointments/{appt_id}", headers=_headers(scenario["ayse_id"]))
+    assert mentor_res.status_code == 200
+    assert mentor_res.json()["my_rating"] is None
+    assert "review" not in mentor_res.json()["allowed_actions"]
+
+
+@pytest.mark.parametrize("query", ["limit=0", "limit=101", "offset=-1"])
+def test_list_mentor_reviews_invalid_pagination_returns_422(client, scenario, query):
+    mentor_id = scenario["mentor_profile_id"]
+    res = client.get(f"/mentors/{mentor_id}/reviews?{query}")
+    assert res.status_code == 422

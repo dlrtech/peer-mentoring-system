@@ -162,3 +162,33 @@ PR #51 (Hesap Yönetimi - \UC-1\), PR #54 (Randevu Zaman Filtresi) ve Puanlama &
 | :--- | :--- | :--- | :--- |
 | **Randevu Zaman Filtresi (\#54\)** | Swagger UI üzerinden \GET /appointments?role=all&limit=20&offset=0&starts_from=2026-12-13T18:09:00Z\ | \200 OK\ döndü; yalnızca belirtilen zaman damgasından sonraki gelecek randevular (\slot.starts_at > starts_from\) listelendi | ✅ **Geçti** |
 | **Veritabanı Şema Senkronizasyonu (\#51\)** | \lembic upgrade head\ ve \python -m app.seed_demo_data\ | Hesap kapatma (\deleted_at\) migration'ı sorunsuz uygulandı ve demo verileri yüklendi | ✅ **Geçti** |
+
+---
+
+## Faz 5 — Randevu Mesajlaşması QA (#59) ve Puanlama & Yorum (§25) Test Sonuçları (15 Aralık 2026)
+
+**Test Ortamı:** Yerel Geliştirme Ortamı (PostgreSQL 17 + FastAPI Backend)  
+**Yürüten:** Hilal Zeynep Karaca (QA & Puanlama API Sorumlusu)  
+**Test Edilen Dal:** `feature/hilal-faz5-tests` (`develop` PR #58 ve #59 sonrası senkronize)
+
+### 1. Otomatik Test Koşusu Özeti (`pytest`)
+
+| Test Katmanı | Komut / Kapsam | Toplam Test | Geçen | Kalan | Durum |
+|---|---|---:|---:|---:|---|
+| **Backend Birim Testleri** | `python -m pytest tests/unit` (Mesajlaşma QA #59 + Puanlama API & Sınır Testleri §25 dahil) | **618** | **618** | 0 | ✅ **Geçti** |
+| **PostgreSQL Entegrasyon Testleri** | `python -m pytest tests/integration` (`alembic upgrade head` sonrası eşzamanlılık, tekil kısıt ve KVKK anonimleştirme testleri) | **118** | **118** | 0 | ✅ **Geçti** |
+| **Backend Toplam** | **Tüm Backend Test Paketi** | **736** | **736** | **0** | ✅ **Başarılı** |
+
+### 2. Eklenen Uygulama ve QA Test Dosyaları
+
+- **Puanlama API Uygulaması (§25):**
+  - `backend/app/schemas/review.py`, `backend/app/services/review.py`, `backend/app/routers/reviews.py`
+  - `POST /appointments/{appointment_id}/reviews` (`201 Created`) ve `GET /mentors/{mentor_id}/reviews` (`200 OK`, sayfalama + kimlik gizleme)
+  - `GET /appointments` ve `GET /appointments/{appointment_id}` yanıtlarına `my_rating` alanı ile `allowed_actions` listesine `"review"` aksiyonu entegrasyonu
+- **Puanlama API Birim & Sınır Testleri (`backend/tests/unit/test_reviews_api.py` — 32 test):**
+  - Başarı akışları (yorumlu/yorumsuz), mükerrer değerlendirme (`409`), yetki/rol kontrolleri (`401`, `403`, `404`), randevu durum makinesi (`completed` ve süresi geçmiş + mentör hesabı kapanmış `approved`), sınır değerleri (`1..5` katı tam sayı, `bool` reddi, `1000` karakter yorum sınırı, boşluk kırpma), sayfalama (`limit`, `offset`, `has_more`) ve hesap kapatma sonrası yorum anonimleştirme (`comment: null`).
+- **Puanlama PostgreSQL Entegrasyon Testleri (`backend/tests/integration/test_reviews_postgres.py` — 2 test):**
+  - Eşzamanlı mükerrer puanlama yarışında (`Barrier` ile iki paralel oturum) PostgreSQL satır kilidi ve `UNIQUE` kısıtı sayesinde yalnızca bir isteğin `201`, diğerinin `409 Conflict` dönmesi.
+  - Öğrenci hesabı kapatıldığında (`close_account`) PostgreSQL üzerinde `comment` alanının `NULL` yapılması ve `rating` değerinin korunması.
+- **Randevu Mesajlaşması Bağımsız QA Testleri (`backend/tests/unit/test_messages_qa.py` — 9 test):**
+  - Boş mesaj dizisi, sayfalama sınırları (`limit=1`, `limit=100`), `reject` ve `complete` geçişlerinde mesajlaşmanın salt-okunur/kapalı kalması, önceki randevudan gelen engelin yeni randevuya etkisi, engel kaldırılınca mesajlaşmanın geri açılması ve kapanmış hesaplarda gönderim engeli/geçmiş koruması.
