@@ -201,7 +201,7 @@ Final regresyonu tüm PR’lar birleştikten sonra aynı `develop` commit’i ü
 
 | Test Katmanı | Komut / Kapsam | Toplam Test | Geçen | Kalan | Durum |
 |---|---|---:|---:|---:|---|
-| **Backend Birim Testleri** | `python -m pytest tests/unit` (Mesajlaşma QA #59 + Puanlama API & Sınır Testleri §25 dahil) | **665** | **665** | 0 | ✅ **Geçti** |
+| **Backend Birim Testleri** | `python -m pytest tests/unit` (Mesajlaşma QA #59 + Puanlama API & Sınır Testleri §25 dahil) | **666** | **666** | 0 | ✅ **Geçti** |
 | **PostgreSQL Entegrasyon Testleri** | `python -m pytest tests/integration` (`alembic upgrade head` sonrası eşzamanlılık, tekil kısıt ve KVKK anonimleştirme testleri) | **125** | **125** | 0 | ✅ **Geçti** |
 | **Backend Toplam** | **Tüm Backend Test Paketi** | **791** | **791** | **0** | ✅ **Başarılı** |
 
