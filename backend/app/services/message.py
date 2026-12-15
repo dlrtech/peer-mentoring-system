@@ -9,10 +9,11 @@ randevu, `_load_as_party`): eşzamanlı engelleme, hesap kapatma veya iptal ile 
 kontroller kilitten sonraki güncel satırla yapılır.
 """
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.appointment_message import AppointmentMessage
+from app.models.notification import Notification
 from app.models.user import User
 from app.schemas.appointment import UserSummary
 from app.schemas.message import MessageCreate, MessageListResponse, MessageResponse
@@ -59,6 +60,23 @@ def list_messages(
     )
 
 
+def _has_unread_message_notification(db: Session, recipient_id: int, appointment_id: int) -> bool:
+    """Aynı randevu için okunmamış "yeni mesaj" bildirimi varsa yenisi eklenmez: 20 mesajlık
+    bir konuşma 20 bildirim üretmez (Mert'in #59 incelemesi). Bildirim okununca sonraki
+    mesaj yeni bildirim üretir. Kullanıcı satırları kilitli olduğundan eşzamanlı iki mesaj
+    aynı anda iki bildirim oluşturamaz."""
+    return db.scalar(
+        select(
+            exists().where(
+                Notification.recipient_user_id == recipient_id,
+                Notification.appointment_id == appointment_id,
+                Notification.notification_type == "new_message",
+                Notification.read_at.is_(None),
+            )
+        )
+    )
+
+
 def send_message(
     db: Session, user: User, appointment_id: int, data: MessageCreate
 ) -> MessageResponse:
@@ -74,14 +92,15 @@ def send_message(
         appointment_id=appointment.id, sender_user_id=user.id, body=data.body
     )
     db.add(message)
-    add_notification(
-        db,
-        recipient_user_id=other_id,
-        actor=user,
-        appointment_id=appointment.id,
-        notification_type="new_message",
-        message=f"{user.full_name} size mesaj gönderdi.",
-    )
+    if not _has_unread_message_notification(db, other_id, appointment.id):
+        add_notification(
+            db,
+            recipient_user_id=other_id,
+            actor=user,
+            appointment_id=appointment.id,
+            notification_type="new_message",
+            message=f"{user.full_name} size mesaj gönderdi.",
+        )
     db.commit()
     db.refresh(message)
     return to_response(message, user.id)

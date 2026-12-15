@@ -239,3 +239,60 @@ def test_body_limit_is_counted_after_stripping(client, session_factory, world):
 
     assert response.status_code == 201
     assert len(response.json()["body"]) == 2000
+
+
+# --- Mert'in #59 güvenlik incelemesi ------------------------------------------------
+
+
+def test_consecutive_messages_keep_one_unread_notification(client, session_factory, world):
+    """Aynı randevuda okunmamış "yeni mesaj" bildirimi varken yenisi eklenmez; okununca
+    sonraki mesaj yine bildirim üretir."""
+    appointment_id = approved(session_factory, world)
+
+    for index in range(3):
+        send(client, world["mehmet"], appointment_id, f"mesaj {index}")
+    first = new_message_notifications(session_factory, world["ayse"])
+    assert len(first) == 1
+
+    assert client.patch(f"/notifications/{first[0].id}/read", headers=h(world["ayse"])).status_code == 200
+    send(client, world["mehmet"], appointment_id, "okuduktan sonra")
+    assert len(new_message_notifications(session_factory, world["ayse"])) == 2
+
+
+def test_notification_dedup_is_per_appointment(client, session_factory, world):
+    with_ayse = approved(session_factory, world)
+    other = add_appointment(session_factory, world["ayse_11"], world["mehmet"], world["mat"], "approved")
+
+    send(client, world["mehmet"], with_ayse)
+    send(client, world["mehmet"], other)
+
+    assert {n.appointment_id for n in new_message_notifications(session_factory, world["ayse"])} == {with_ayse, other}
+
+
+def test_message_rate_limit_returns_429_per_user(client, session_factory, world):
+    """QR-10: kullanıcı başına dakikada 20 mesaj; aşınca 429 + Retry-After, mesaj kaydedilmez.
+    Sınır kullanıcıya özeldir; karşı taraf yazmaya devam edebilir."""
+    appointment_id = approved(session_factory, world)
+    for index in range(20):
+        assert send(client, world["mehmet"], appointment_id, f"{index}").status_code == 201
+
+    blocked = send(client, world["mehmet"], appointment_id, "21. mesaj")
+
+    assert blocked.status_code == 429
+    assert blocked.json()["detail"] == "Çok hızlı mesaj gönderiyorsunuz. Lütfen biraz bekleyip tekrar deneyin."
+    assert int(blocked.headers["Retry-After"]) >= 1
+    assert thread(client, world["ayse"], appointment_id, limit=100).json()["items"][-1]["body"] == "19"
+    assert send(client, world["ayse"], appointment_id, "mentör yazabilir").status_code == 201
+
+
+def test_html_body_is_stored_and_returned_unchanged(client, session_factory, world):
+    """QR-11: gövde HTML olarak yorumlanmaz, olduğu gibi saklanıp döner; kaçışlama
+    arayüzün işidir (React metni kaçışlar, #60'ta dangerouslySetInnerHTML yok)."""
+    appointment_id = approved(session_factory, world)
+    payload = '<script>alert(1)</script><img src=x onerror="alert(2)">'
+
+    sent = send(client, world["mehmet"], appointment_id, payload)
+
+    assert sent.status_code == 201
+    assert sent.json()["body"] == payload
+    assert thread(client, world["ayse"], appointment_id).json()["items"][0]["body"] == payload

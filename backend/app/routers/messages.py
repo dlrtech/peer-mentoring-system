@@ -7,6 +7,7 @@ from app.database import get_db
 from app.models.user import User
 from app.schemas.message import MessageCreate, MessageListResponse, MessageResponse
 from app.security.dependencies import get_verified_user
+from app.security.rate_limit import MESSAGE_PER_USER, TOO_MANY_MESSAGES, enforce
 from app.services.message import list_messages, send_message
 
 router = APIRouter(prefix="/appointments", tags=["Messages"])
@@ -38,4 +39,5 @@ def post_message(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_verified_user),
 ):
+    enforce(MESSAGE_PER_USER, f"user:{current_user.id}", TOO_MANY_MESSAGES)  # QR-10
     return send_message(db, current_user, appointment_id, payload)
