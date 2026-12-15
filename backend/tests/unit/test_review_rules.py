@@ -168,3 +168,39 @@ def test_load_reviewable_rejects_closed_mentee_account(session_factory, world):
     close_account(session_factory, world["mehmet"])
 
     assert check(session_factory, world["mehmet"], appointment_id)[0] == 401
+
+
+# --- 24 saat kuralı (Mert'in #65 notu; Hilal ve Tuğba onayladı) ----------------------
+
+
+def approved_ended(session_factory, world, ended_ago):
+    """`ended_ago` önce biten (60 dk'lık) onaylı randevu; mentör hesabı açık."""
+    slot_id = add_slot(session_factory, world["ayse"], NOW - ended_ago - timedelta(hours=1))
+    return add_appointment(session_factory, slot_id, world["mehmet"], world["mat"], "approved")
+
+
+def test_approved_is_not_reviewable_before_24_hours(client, session_factory, world):
+    appointment_id = approved_ended(session_factory, world, timedelta(hours=23, minutes=59))
+
+    assert "review" not in view(client, world["mehmet"], appointment_id)["allowed_actions"]
+    assert check(session_factory, world["mehmet"], appointment_id) == (409, NOT_REVIEWABLE)
+
+
+def test_approved_is_reviewable_after_24_hours_without_mentor(client, session_factory, world):
+    appointment_id = approved_ended(session_factory, world, timedelta(hours=24, minutes=1))
+
+    mentee = view(client, world["mehmet"], appointment_id)
+    assert mentee["status"] == "approved"  # durum otomatik değişmez
+    assert "review" in mentee["allowed_actions"]
+    assert "review" not in view(client, world["ayse"], appointment_id)["allowed_actions"]
+    assert check(session_factory, world["mehmet"], appointment_id) == "ok"
+    assert check(session_factory, world["ayse"], appointment_id) == (403, MENTEE_ONLY)
+
+
+def test_24_hours_rule_does_not_open_other_states(session_factory, world):
+    """Kural yalnız onaylı randevu için: 24 saatten eski reddedilmiş/iptal edilmiş/bekleyen
+    randevu değerlendirilemez."""
+    for status_ in ("pending", "rejected", "cancelled"):
+        slot_id = add_slot(session_factory, world["ayse"], NOW - timedelta(days=3, hours=len(status_)))
+        appointment_id = add_appointment(session_factory, slot_id, world["mehmet"], world["mat"], status_)
+        assert check(session_factory, world["mehmet"], appointment_id) == (409, NOT_REVIEWABLE)

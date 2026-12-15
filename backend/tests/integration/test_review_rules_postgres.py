@@ -15,7 +15,7 @@ from sqlalchemy import delete, func, select
 
 from app.database import SessionLocal
 from app.models import Appointment, AppointmentReview, User
-from app.services.appointment import ALREADY_REVIEWED, load_reviewable
+from app.services.appointment import ALREADY_REVIEWED, NOT_REVIEWABLE, load_reviewable
 from test_appointments_postgres import World, wait_for_lock_wait
 
 
@@ -130,3 +130,41 @@ def test_mentor_closed_while_waiting_opens_review_of_finished_approved(world):
 
     assert review_while_change_in_flight(mentee, appointment_id, close_mentor) == "ok"
     assert review_count(world, appointment_id) == 1
+
+
+def approved_ended_ago(world, ended_ago):
+    """`ended_ago` önce biten onaylı randevu; mentör hesabı açık: (öğrenci, randevu)."""
+    mentor = world.user("Mentor", mentor=True)
+    mentee = world.user("Ogrenci")
+    starts = datetime.now(timezone.utc) - ended_ago - timedelta(hours=1)
+    appointment_id = world.pending(world.slot_at(mentor, starts), mentee)
+    world.db.get(Appointment, appointment_id).status = "approved"
+    world.db.commit()
+    return mentee, appointment_id
+
+
+def review_result(mentee_id, appointment_id):
+    session = SessionLocal()
+    try:
+        review(session, mentee_id, appointment_id)
+        return "ok"
+    except HTTPException as exc:
+        session.rollback()
+        return exc.status_code, exc.detail
+    finally:
+        session.close()
+
+
+def test_approved_review_is_rejected_before_24_hours(world):
+    mentee, appointment_id = approved_ended_ago(world, timedelta(hours=23, minutes=59))
+
+    assert review_result(mentee, appointment_id) == (409, NOT_REVIEWABLE)
+    assert review_count(world, appointment_id) == 0
+
+
+def test_approved_review_is_stored_after_24_hours_and_status_is_unchanged(world):
+    mentee, appointment_id = approved_ended_ago(world, timedelta(hours=24, minutes=1))
+
+    assert review_result(mentee, appointment_id) == "ok"
+    assert review_count(world, appointment_id) == 1
+    assert world.status_of(appointment_id) == "approved"  # randevu durumu otomatik değişmez

@@ -778,12 +778,15 @@ Kural randevu motorunda tek yerdedir (`services/appointment.py`): randevu nesnes
 | 401 | Öğrencinin hesabı kapatılmış (kilit beklenirken kapanmış dahil) | "Geçersiz veya eksik kimlik bilgisi." |
 | 403 | İsteği yapan randevunun mentörü | "Değerlendirmeyi yalnızca randevunun öğrencisi yapabilir." |
 | 404 | Randevu yok veya kullanıcı taraf değil (varlık sızdırılmaz) | "Randevu bulunamadı." |
-| 409 | `completed` değil (ve aşağıdaki istisna yok) | "Yalnızca tamamlanmış randevu değerlendirilebilir." |
+| 409 | `completed` değil (ve aşağıdaki istisnalar yok) | "Yalnızca tamamlanmış randevu değerlendirilebilir." |
 | 409 | Randevu zaten değerlendirilmiş | "Bu randevu zaten değerlendirildi." |
 
 Engel (§21) değerlendirmeyi engellemez (bilinçli karar, Mert'in #65 incelemesi): `review` engelle gizlenen işlemlerden değildir. Puan dersin niteliği içindir; kötüye kullanım şikâyetle ele alınır. Aksi hâlde mentör öğrenciyi engelleyerek kötü bir puanı susturabilirdi.
 
-İstisna: `approved` randevu, bitiş zamanı geçmişse **ve** mentör hesabını kapatmışsa değerlendirilebilir (tamamlamayı yalnız mentör yapabildiği için bu randevular aksi hâlde hiç değerlendirilemezdi). Kilit beklenirken mentör hesabını kapatırsa kural güncel durumla değerlendirilir.
+İstisnalar: `approved` randevu, bitiş zamanı geçmişse ve aşağıdakilerden biri sağlanıyorsa değerlendirilebilir. Tamamlamayı yalnız mentör yapabildiği için aksi hâlde mentör değerlendirmeyi süresiz engelleyebilirdi. Randevunun durumu otomatik değişmez (`approved` kalır); yalnız değerlendirme açılır.
+
+- Mentör hesabını kapatmış (Berat'ın #51 notu). Kilit beklenirken mentör hesabını kapatırsa kural güncel durumla değerlendirilir.
+- Bitişin üzerinden **24 saat** geçmiş (Mert'in #65 notu; Hilal ve Tuğba onayladı). 24 saat dolmadan 409 döner.
 
 Eşzamanlılık (`tests/integration/test_review_rules_postgres.py`): aynı randevuya eşzamanlı ikinci değerlendirme UNIQUE kısıtına çarpmadan 409 "Bu randevu zaten değerlendirildi." alır; değerlendirmeyle yarışan öğrenci hesap kapatması 401 ile sonuçlanır ve kayıt oluşmaz.
 

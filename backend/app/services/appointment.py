@@ -5,7 +5,7 @@ Durum geçişleri, çakışma kontrolü, eşzamanlılık kilitleri ve bildirim o
 allowed_actions listesi hem de PATCH uç noktaları onu kullanır.
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy import and_, exists, or_, select
@@ -55,6 +55,9 @@ VALID_FROM = {
 }
 WRONG_STATE = "Randevu bu işlem için uygun durumda değil."
 NOT_REVIEWABLE = "Yalnızca tamamlanmış randevu değerlendirilebilir."
+# Mentör onaylı randevuyu "tamamlandı" yapmazsa öğrenci bu süreden sonra mentörü beklemeden
+# değerlendirebilir (Mert'in #65 incelemesi; Hilal ve Tuğba onayladı). Durum değişmez.
+REVIEW_GRACE_PERIOD = timedelta(hours=24)
 ALREADY_REVIEWED = "Bu randevu zaten değerlendirildi."
 MENTEE_ONLY = "Değerlendirmeyi yalnızca randevunun öğrencisi yapabilir."
 STATE_ERRORS = {
@@ -144,16 +147,23 @@ def _time_problem(
     return None
 
 
+def _approved_open_for_review(slot: MentorAvailabilitySlot, now: datetime) -> bool:
+    """Tamamlanmamış onaylı randevu ne zaman değerlendirilebilir: randevu bittiyse ve ya
+    mentör hesabını kapatmışsa (Berat'ın #51 notu) ya da bitişin üzerinden
+    REVIEW_GRACE_PERIOD geçmişse (Mert'in #65 notu). Tamamlamayı yalnız mentör yapabildiği
+    için aksi hâlde mentör değerlendirmeyi süresiz engelleyebilirdi."""
+    ends_at = as_utc(slot.ends_at)
+    if now < ends_at:
+        return False
+    return slot.mentor.deleted_at is not None or now >= ends_at + REVIEW_GRACE_PERIOD
+
+
 def _review_problem(appointment: Appointment, now: datetime) -> HTTPException | None:
-    """Değerlendirmeye özgü kurallar (409). Randevu başına tek değerlendirme. `approved`
-    randevu yalnız mentör hesabını kapatmışsa ve randevu bittiyse değerlendirilebilir:
-    tamamlamayı yalnız mentör yapabildiği için bu randevular aksi hâlde hiç
-    değerlendirilemezdi (Berat'ın #51 notu, Faz 5 kararı)."""
+    """Değerlendirmeye özgü kurallar (409): randevu başına tek değerlendirme; `approved`
+    randevu yalnız _approved_open_for_review() koşulunda."""
     if appointment.review is not None:
         return _error(status.HTTP_409_CONFLICT, ALREADY_REVIEWED)
-    slot = appointment.slot
-    mentor_closed = slot.mentor.deleted_at is not None
-    if appointment.status == "approved" and not (mentor_closed and now >= as_utc(slot.ends_at)):
+    if appointment.status == "approved" and not _approved_open_for_review(appointment.slot, now):
         return _error(status.HTTP_409_CONFLICT, NOT_REVIEWABLE)
     return None
 
