@@ -2,7 +2,7 @@
 
 **Son Güncelleme:** 15 Aralık 2026
 **Test Sorumlusu:** Hilal Zeynep Karaca (QA)  
-**Test Edilen Dal ve Commit:** `feature/hilal-faz5-tests` (`36510ee`, PR #67)
+**Test Edilen Dal ve Commit:** `feature/hilal-faz5-tests` (`775114f`, PR #67)
 
 ---
 
@@ -191,11 +191,11 @@ Final regresyonu tüm PR’lar birleştikten sonra aynı `develop` commit’i ü
 
 ## Faz 5 — Randevu Mesajlaşması QA (#59) ve Puanlama & Yorum (§25) Test Sonuçları (15 Aralık 2026)
 
-**Güncel Koşum & Commit:** `36510ee` (`feature/hilal-faz5-tests`) — **790/790** geçti (665 birim + 125 PostgreSQL entegrasyon; 37 değerlendirme API testi birim testlerine dahildir).
+**Güncel Koşum & Commit:** `feature/hilal-faz5-tests` (`775114f` itibar?yla doğrulanan koşum) — **791/791** geçti (666 birim + 125 PostgreSQL entegrasyon; değerlendirme API testleri birim testlerine dahildir).
 
 **Test Ortamı:** Yerel Geliştirme Ortamı (PostgreSQL 17 + FastAPI Backend)  
 **Yürüten:** Hilal Zeynep Karaca (QA & Puanlama API Sorumlusu)  
-**Test Edilen Dal ve Commit:** `feature/hilal-faz5-tests` (`36510ee`, PR #67)
+**Test Edilen Dal ve Commit:** `feature/hilal-faz5-tests` (`775114f`, PR #67)
 
 ### 1. Otomatik Test Koşusu Özeti (`pytest`)
 
@@ -203,7 +203,7 @@ Final regresyonu tüm PR’lar birleştikten sonra aynı `develop` commit’i ü
 |---|---|---:|---:|---:|---|
 | **Backend Birim Testleri** | `python -m pytest tests/unit` (Mesajlaşma QA #59 + Puanlama API & Sınır Testleri §25 dahil) | **665** | **665** | 0 | ✅ **Geçti** |
 | **PostgreSQL Entegrasyon Testleri** | `python -m pytest tests/integration` (`alembic upgrade head` sonrası eşzamanlılık, tekil kısıt ve KVKK anonimleştirme testleri) | **125** | **125** | 0 | ✅ **Geçti** |
-| **Backend Toplam** | **Tüm Backend Test Paketi** | **790** | **790** | **0** | ✅ **Başarılı** |
+| **Backend Toplam** | **Tüm Backend Test Paketi** | **791** | **791** | **0** | ✅ **Başarılı** |
 
 ### 2. Eklenen Uygulama ve QA Test Dosyaları
 
