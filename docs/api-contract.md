@@ -1255,3 +1255,36 @@ Başarılı yanıt: HTTP 200, güncel şikâyet nesnesi (yukarıdaki biçim).
 ```
 
 Hiç kaydı olmayan durumlar 0 olarak döner. Kullanıcı sayılarına kapatılmış hesaplar (`deleted_at` dolu, §23) katılmaz.
+
+---
+
+## 25. Puanlama ve Yorum (Faz 5)
+
+Sorumlular: Tuğba (veri modeli ve migration), Hilal (değerlendirme API'si ve testler), Yusuf (puan ortalaması ve arama puan filtresi), Berat (arayüz).
+
+Kurallar:
+- Yalnızca randevunun öğrenci tarafındaki kullanıcısı değerlendirme yapabilir; mentör öğrenciyi değerlendiremez.
+- Randevu `completed` durumundaysa veya (`approved` + bitiş saati geçmiş + (mentör hesabı kapatılmış veya bitiş saatinin üzerinden 24 saat geçmiş)) değerlendirme yapılabilir (§18 ile uyumlu).
+- Puan tam sayı (`int`) olarak `1` ile `5` arasında olmalıdır (`0`, `6` ve ondalıklı puanlar `422` ile reddedilir).
+- Her randevu için en fazla bir değerlendirme oluşturulabilir (ikinci deneme `409 Conflict`). Gönderilen değerlendirme düzenlenemez ve silinemez.
+- Yorum isteğe bağlıdır (`null` gönderilebilir). Gönderilirse boşluklar temizlendikten sonra `1-1000` karakter olmalıdır; boş veya yalnızca boşluklardan oluşan string `422` ile reddedilir.
+- Değerlendirme yapan öğrencinin adı ve kimlik bilgisi herkese açık listelerde gösterilmez.
+- Gizlilik (#66 ve #67 kararı): Tekil puanların mentör tarafından seans günüyle eşleştirilmesini önlemek amacıyla yorum listesinde tekil `rating` alanı döndürülmez; tarih gün/saat yerine ay bazında (`YYYY-MM`) döner; kayıtlar ay bazında en yeniden eskiye, ay içinde ise kronolojik sıra sızmaması için `comment` artan sırayla (eşit yorumlarda sayfalama kararlılığı için `id` artan sırayla) döner ve mentörün toplam değerlendirme sayısı üçün altındaysa liste boş (`[]`) döner.
+- Öğrenci hesabını kapattığında sayısal puan mentörün ortalamasında kalır, yorum metni (`comment`) `null` yapılır ve yorum listesinde artık görünmez.
+- Kabul edilen gizlilik riski: Yorum metninin içeriği dolaylı olarak öğrenciyi ele verebilir; bu risk dokümante edilmiş olup teknik olarak yalnızca sayısal puan ve tarih granülaritesi gizlenmiştir.
+
+### Mevcut Uçlara Eklenen Alanlar
+- `GET /appointments` ve `GET /appointments/{appointment_id}`: `my_rating` (`int | null`, `1-5` veya `null`) ve değerlendirme uygunsa `allowed_actions` listesinde `"review"` aksiyonu.
+- `GET /mentors/{mentor_id}`, `GET /mentors/search` ve `min_rating` filtresi: `average_rating`, `review_count` ve `min_rating` kuralları için bkz. §13.1.
+
+### POST /appointments/{appointment_id}/reviews
+- Yetki: Doğrulanmış kullanıcı (`get_verified_user`).
+- İstek: `{"rating": 5, "comment": "..."}` (`comment` isteğe bağlı, max 1000 karakter).
+- Başarılı yanıt (`201 Created`): `{"id": 1, "appointment_id": 12, "rating": 5, "comment": "...", "created_at": "2026-12-13T18:30:00Z"}`.
+- Hatalar: `401` (kimlik doğrulama yok), `403` (doğrulanmamış veya randevunun mentörü değerlendirme yapmaya çalışıyor), `404` (randevu yok veya kullanıcı randevunun tarafı değil), `409` (randevu uygun durumda değil veya zaten değerlendirilmiş), `422` (geçersiz puan/yorum veya fazladan alan).
+
+### GET /mentors/{mentor_id}/reviews
+- Yetki: Doğrulanmış kullanıcı (`get_verified_user`).
+- Sorgu parametreleri: `limit` (varsayılan `20`, `1-100`), `offset` (varsayılan `0`, `>= 0`).
+- Başarılı yanıt (`200 OK`): `{"items": [{"comment": "...", "created_at": "2026-12"}], "limit": 20, "offset": 0, "has_more": false}`. Mentörün toplam değerlendirme sayısı `3`'ten azsa `items: []` döner; listede yalnızca yorum metni (`comment`) olan kayıtlar yer alır ve tekil `rating` dönmez.
+- Hatalar: `401` (kimlik doğrulama yok), `403` (doğrulanmamış hesap), `404` (mentör yok), `422` (geçersiz sayfalama).
