@@ -312,6 +312,24 @@ describe('Gelen talepler', () => {
     expect(listRequests).toHaveBeenCalledTimes(2)
   })
 
+  it('403 (engellenmiş öğrenci) → sunucunun metni, liste yenilenmez, reddetmek hâlâ mümkün', async () => {
+    const blocked = 'Bu kullanıcıyla yeni randevu veya mesaj oluşturulamaz.'
+    await openPage()
+    actOnRequest.mockRejectedValueOnce(new ApiError(403, blocked, { hadToken: true }))
+    await userEvent.click(screen.getByRole('button', { name: `Onayla: Öğrenci 1, ${WHEN}` }))
+    // api.js'in genel 403 metnine ("Hesabın henüz doğrulanmadı…") düşmemeli.
+    expect(screen.getByRole('alert')).toHaveTextContent(blocked)
+    expect(screen.getByRole('alert')).not.toHaveTextContent('doğrulanmadı')
+    expect(listRequests).toHaveBeenCalledTimes(1)
+    expect(cards()).toHaveLength(2)
+
+    actOnRequest.mockResolvedValueOnce(appointment(1, { status: 'rejected', allowed_actions: [] }))
+    await userEvent.click(screen.getByRole('button', { name: `Reddet: Öğrenci 1, ${WHEN}` }))
+    await userEvent.click(screen.getByRole('button', { name: 'Evet, reddet' }))
+    expect(actOnRequest).toHaveBeenLastCalledWith(1, 'reject')
+    expect(cards()).toHaveLength(1)
+  })
+
   it('ağ hatası → genel mesaj, liste yenilenmez, düğmeler yeniden kullanılabilir', async () => {
     await openPage()
     actOnRequest.mockRejectedValueOnce(new ApiError(0, null))
