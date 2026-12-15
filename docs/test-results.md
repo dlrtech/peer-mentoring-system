@@ -2,7 +2,7 @@
 
 **Son Güncelleme:** 15 Aralık 2026
 **Test Sorumlusu:** Hilal Zeynep Karaca (QA)  
-**Test Edilen Dal:** `feature/hilal-faz5-tests` (PR #67, `e313f59` üzerine uygulanan düzeltmeler)
+**Test Edilen Dal ve Commit:** `feature/hilal-faz5-tests` (`36510ee`, PR #67)
 
 ---
 
@@ -165,7 +165,7 @@ PR #51 (Hesap Yönetimi - `UC-1`), PR #54 (Randevu Zaman Filtresi) ve Puanlama &
 
 ---
 
-## Faz 5 — Randevu Mesajlaşması QA (#59) ve Puanlama & Yorum (§25) Test Sonuçları (15 Aralık 2026)
+## Faz 5 — Geçmiş Test Koşusu (512/512) · Randevu Mesajlaşması QA (#59) ve Puanlama & Yorum (§25) Test Sonuçları (15 Aralık 2026)
 
 PR #67 için `e313f59` üzerine uygulanan düzeltmelerle 15 Aralık 2026 tarihinde çalıştırıldı.
 Python 3.12 ve PostgreSQL 17.12 kullanıldı. Boş veritabanına migration zinciri uygulandı,
@@ -191,9 +191,11 @@ Final regresyonu tüm PR’lar birleştikten sonra aynı `develop` commit’i ü
 
 ## Faz 5 — Randevu Mesajlaşması QA (#59) ve Puanlama & Yorum (§25) Test Sonuçları (15 Aralık 2026)
 
+**Güncel Koşum & Commit:** `36510ee` (`feature/hilal-faz5-tests`) — **790/790** geçti (665 birim + 125 PostgreSQL entegrasyon; 37 değerlendirme API testi birim testlerine dahildir).
+
 **Test Ortamı:** Yerel Geliştirme Ortamı (PostgreSQL 17 + FastAPI Backend)  
 **Yürüten:** Hilal Zeynep Karaca (QA & Puanlama API Sorumlusu)  
-**Test Edilen Dal:** `feature/hilal-faz5-tests` (`develop` PR #58 ve #59 sonrası senkronize)
+**Test Edilen Dal ve Commit:** `feature/hilal-faz5-tests` (`36510ee`, PR #67)
 
 ### 1. Otomatik Test Koşusu Özeti (`pytest`)
 
