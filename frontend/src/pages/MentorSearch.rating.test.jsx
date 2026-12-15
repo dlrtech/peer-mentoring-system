@@ -119,4 +119,28 @@ describe('"En az puan" filtresi', () => {
     })
     expect(filterButton('Tümü')).toHaveAttribute('aria-pressed', 'true')
   })
+
+  it('"Tüm mentörleri göster" sonrası klavye odağı "Tümü" düğmesinde kalır', async () => {
+    const user = userEvent.setup()
+    await searchFor(user, 'matematik')
+    searchMentors.mockResolvedValueOnce([])
+    await user.click(filterButton('4,5+'))
+    await user.click(await screen.findByRole('button', { name: 'Tüm mentörleri göster' }))
+    await screen.findByText('“matematik” için 3 mentör bulundu.')
+    expect(filterButton('Tümü')).toHaveFocus()
+  })
+
+  it('yeni arama sürerken filtre seçilirse önceki ders değil, son istenen ders aranır', async () => {
+    const user = userEvent.setup()
+    await searchFor(user, 'matematik')
+    searchMentors.mockImplementationOnce(() => new Promise(() => {})) // "fizik" yanıtı gelmez
+    await user.clear(screen.getByLabelText('Ders adı'))
+    await user.type(screen.getByLabelText('Ders adı'), 'fizik')
+    await user.click(screen.getByRole('button', { name: 'Ara' }))
+    await user.click(filterButton('4+'))
+    expect(searchMentors).toHaveBeenLastCalledWith('fizik', {
+      signal: expect.any(AbortSignal),
+      minRating: 4,
+    })
+  })
 })

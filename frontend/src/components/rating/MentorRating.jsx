@@ -1,5 +1,5 @@
 // Mentörün ortalama puanı ve değerlendirme sayısı (Faz 5, sorumlu: Berat).
-// Arama kartında tek satır olarak gösterilir. Ortalama backend'den bir ondalığa yuvarlanmış gelir.
+// Arama kartında tek satır olarak gösterilir. Ortalama backend'den 0,5 adımlarıyla yuvarlanmış gelir (#66).
 
 import { formatRating, hasRating, noRatingText } from '../../services/reviewRules.js'
 import { Star } from './Stars.jsx'

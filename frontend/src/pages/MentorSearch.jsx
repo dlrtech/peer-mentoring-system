@@ -201,9 +201,9 @@ function NoResults({ searchedFor }) {
 
 // Yükleme sırasında da tıklanabilir kalır: kapatılırsa klavye odağı kaybolur; önceki istek
 // zaten iptal edilir (useAbortSignal).
-function RatingFilter({ value, onChange }) {
+function RatingFilter({ value, onChange, groupRef }) {
   return (
-    <div className="rating-filter" role="group" aria-labelledby="rating-filter-label">
+    <div className="rating-filter" role="group" ref={groupRef} aria-labelledby="rating-filter-label">
       <span id="rating-filter-label" className="rating-filter-label">
         En az puan
       </span>
@@ -304,6 +304,9 @@ export default function MentorSearch() {
   const [inputError, setInputError] = useState('')
   const [minRating, setMinRating] = useState(null)
   const inputRef = useRef(null)
+  const filterRef = useRef(null)
+  // Son istenen ders: arama sürerken filtre değişirse önceki dersle değil, bununla aranır.
+  const lastQueryRef = useRef('')
 
   const showInputError = (message) => {
     setInputError(message)
@@ -312,6 +315,11 @@ export default function MentorSearch() {
 
   const search = useMentorSearch(() => showInputError(`Ders adı 1–${MAX_LENGTH} karakter olmalı.`))
   const shortcuts = useCourseShortcuts()
+
+  function runSearch(query, rating) {
+    lastQueryRef.current = query
+    search.run(query, rating)
+  }
 
   // Kullanıcı düzeltmeye başlayınca eski girdi hatası kalkar; yeni hata ancak aramada çıkar.
   function handleChange(value) {
@@ -322,7 +330,7 @@ export default function MentorSearch() {
   function handlePick(name) {
     setCourseName(name)
     setInputError('')
-    search.run(name, minRating)
+    runSearch(name, minRating)
   }
 
   function handleSubmit(event) {
@@ -334,13 +342,19 @@ export default function MentorSearch() {
       return
     }
     setInputError('')
-    search.run(query, minRating)
+    runSearch(query, minRating)
   }
 
   // Filtre değişince son aranan ders yeni eşikle yeniden aranır.
   function changeMinRating(value) {
     setMinRating(value)
-    if (search.searchedFor) search.run(search.searchedFor, value)
+    if (lastQueryRef.current) runSearch(lastQueryRef.current, value)
+  }
+
+  // "Tüm mentörleri göster" düğmesi kalkacağı için odak filtredeki ilk düğmeye ("Tümü") taşınır.
+  function clearFilter() {
+    changeMinRating(null)
+    filterRef.current?.querySelector('button')?.focus()
   }
 
   return (
@@ -361,10 +375,12 @@ export default function MentorSearch() {
         onPick={handlePick}
       />
 
-      {search.searchedFor && <RatingFilter value={minRating} onChange={changeMinRating} />}
+      {search.searchedFor && (
+        <RatingFilter value={minRating} onChange={changeMinRating} groupRef={filterRef} />
+      )}
 
       <section aria-live="polite">
-        <SearchResults {...search} onClearFilter={() => changeMinRating(null)} />
+        <SearchResults {...search} onClearFilter={clearFilter} />
       </section>
     </main>
   )

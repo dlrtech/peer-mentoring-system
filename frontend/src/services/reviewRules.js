@@ -22,7 +22,7 @@ const oneDecimal = new Intl.NumberFormat('tr-TR', {
   maximumFractionDigits: 1,
 })
 
-// 4.3 → "4,3". Ortalama backend'den bir ondalığa yuvarlanmış gelir (#66); burada yalnızca
+// 4.3 → "4,3". Ortalama backend'den 0,5 adımlarıyla yuvarlanmış gelir (#66); burada yalnızca
 // Türkçe ondalık virgülü ve sabit tek basamak (5 → "5,0") için biçimlendirilir.
 export const formatRating = (value) => oneDecimal.format(value)
 

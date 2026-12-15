@@ -211,5 +211,5 @@ export const removeCourse = (courseId) => source.removeCourse(courseId)
 
 // GET /mentors/search?course_name=...&min_rating=... — sonuç yoksa []
 // options: { signal?, minRating? } — minRating null ise filtre gönderilmez. Filtre seçiliyken
-// puansız mentörler dönmez; eşik ham ortalamaya uygulanır (Hilal ve Yusuf, Faz 5).
+// puansız mentörler dönmez; eşik, yanıttaki 0,5 adımlarıyla yuvarlanmış ortalamaya uygulanır (Hilal ve Yusuf, #66).
 export const searchMentors = (courseName, options) => source.searchMentors(courseName, options)
