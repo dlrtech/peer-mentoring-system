@@ -31,7 +31,6 @@ class ReviewCreate(BaseModel):
 
 
 class ReviewResponse(BaseModel):
-    id: int
     appointment_id: int
     rating: int
     comment: str | None
@@ -39,7 +38,6 @@ class ReviewResponse(BaseModel):
 
 
 class MentorReviewItem(BaseModel):
-    id: int
     comment: str
     created_at: str
 

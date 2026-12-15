@@ -91,7 +91,8 @@ def list_mentor_reviews(
         .order_by(
             extract("year", AppointmentReview.created_at).desc(),
             extract("month", AppointmentReview.created_at).desc(),
-            AppointmentReview.id.desc(),
+            AppointmentReview.comment.asc(),
+            AppointmentReview.id.asc(),
         )
         .offset(offset)
         .limit(limit + 1)
@@ -100,7 +101,6 @@ def list_mentor_reviews(
     return MentorReviewListResponse(
         items=[
             MentorReviewItem(
-                id=item.id,
                 comment=item.comment,
                 created_at=as_utc(item.created_at).strftime("%Y-%m"),
             )

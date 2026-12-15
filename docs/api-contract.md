@@ -362,9 +362,7 @@ Planlanan başarılı yanıt: HTTP 200 OK
         "code": "MAT101",
         "name": "Matematik"
       }
-    ],
-    "average_rating": 4.5,
-    "review_count": 3
+    ]
   }
 ]
 ```
@@ -379,28 +377,7 @@ Arama kuralları:
 - Aynı mentör sonuçlarda tekrarlanmaz.
 - Sonuç bulunmadığında boş JSON dizisi döndürülür.
 
-Bu bölüm Faz 3 ortak arama sözleşmesini tanımlar. Puan alanları ve `min_rating` 13.1'de (Faz 5).
-
-### 13.1 Puan alanları ve `min_rating` filtresi (Faz 5, Yusuf)
-
-- `average_rating`: Mentörün randevularına verilmiş bütün değerlendirmelerin aritmetik ortalaması, **0,5 adımlarına (yarım yıldız) yuvarlanmış**, yarım yukarı (ör. 4,2 → `4.0`, 4,25 → `4.5`, 4,33 → `4.5`). Değerlendirme sayısı **3'ten azsa** `null` döner. Ekran yuvarlama yapmaz, gelen değeri gösterir. Ekranda: `null` ve `review_count` 0 ise "Henüz değerlendirme yok", `null` ve `review_count` 1-2 ise "Henüz yeterli değerlendirme yok"; `0` gösterilmez.
-- `review_count`: Değerlendirme sayısı; yoksa `0`. Eşik altında da döner.
-- Ortalama aranan derse göre değişmez (mentörün tüm değerlendirmeleri). Hesabını kapatan öğrencilerin puanları sayılmaya devam eder (yorumları silinir, #58).
-- `min_rating` (isteğe bağlı): 1 ile 5 arasında sayı, ondalık olabilir (arayüzde 3, 3.5, 4, 4.5). Verilirse yalnız **yanıtta gösterilen** `average_rating >= min_rating` olan mentörler döner. Ortalaması `null` olan mentör (hiç değerlendirmesi olmayan veya 3'ten az olan) `min_rating` verildiğinde listelenmez; verilmediğinde listelenir.
-- `min_rating` ders ve saat filtresiyle (§17) birlikte çalışır. Aralık dışı veya sayı olmayan değer: 422.
-
-**Kural değişikliği (gizlilik):** Faz 5 gereksinimlerindeki "filtre ekrandaki yuvarlanmış puana değil gerçek ortalamaya uygulanır" ve "ortalama bir ondalıkla gösterilir" kuralları değiştirildi (Mert'in #66 güvenlik incelemesi; eşik ve gösterilen değere filtre Tuğba'nın önerisi, Dilara onayladı; 0,5 adımı Mert'in ölçümüyle). Ham ortalama ve sayı birlikte verilirse bir mentör, kendi kartına bir seans önce ve sonra bakarak son öğrencinin puanını tam hesaplayabilir (ör. 2 değerlendirme ve 4,5 ortalama iken 3,666… → son puan 2); filtre ham değere uygulansaydı farklı eşiklerle sorgulanarak ham ortalama yine çıkarılırdı. Bu yüzden yuvarlama ve eşik backend'de, filtreyle aynı değer üzerinde yapılır.
-
-**Neden 0,5:** `review_count` tam döndüğü için bir ondalığa yuvarlama koruma sağlamaz. Bir mentör kendi kartına yeni bir değerlendirmeden önce ve sonra bakarsa, son öğrencinin puanının **kesin** hesaplanabildiği durumların oranı (önceki puanların ve yeni puanın bütün kombinasyonları denenerek; Mert ölçtü, aynı hesap tekrarlanıp doğrulandı):
-
-| Değerlendirme sayısı | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
-|---|---|---|---|---|---|---|---|---|
-| 0,1'e yuvarlama | %100 | %100 | %100 | %100 | %100 | %100 | %100 | %85 |
-| 0,5'e yuvarlama | %14 | %8 | %5 | %4 | %3 | %3 | %2 | %2 |
-
-**Kalan risk:** 0,5'te de küçük bir oranda (%2-14, az değerlendirmede daha yüksek) son puan kesin bulunabilir; diğer durumlarda yalnız bir aralığa daraltılabilir. Tam koruma (ör. ortalamanın gecikmeli veya toplu güncellenmesi) bu fazın kapsamı dışındadır; kalite raporunda belgelenir.
-
-**Performans:** Ortalama, sayı, yuvarlama (`ROUND(AVG(rating) * 2) / 2`, NUMERIC'te kalır) ve eşik tek bir gruplu alt sorguda hesaplanır ve arama sorgusuna LEFT JOIN ile eklenir; mentör başına ayrı sorgu atılmaz.
+Bu bölüm Faz 3 ortak arama sözleşmesini tanımlar. Yusuf'un geliştirmesi tamamlandığında gerçek API yanıtlarıyla uyumluluğu doğrulanacaktır.
 
 ## 14. Ortak HTTP Durum Kodları
 
@@ -1260,31 +1237,31 @@ Hiç kaydı olmayan durumlar 0 olarak döner. Kullanıcı sayılarına kapatılm
 
 ## 25. Puanlama ve Yorum (Faz 5)
 
-Sorumlular: Tu?ba (veri modeli ve migration), Hilal (de?erlendirme API'si ve testler), Yusuf (puan ortalamas? ve arama puan filtresi), Berat (aray?z).
+Sorumlular: Tuğba (veri modeli ve migration), Hilal (değerlendirme API'si ve testler), Yusuf (puan ortalaması ve arama puan filtresi), Berat (arayüz).
 
 Kurallar:
-- Yaln?zca randevunun ??renci taraf?ndaki kullan?c?s? de?erlendirme yapabilir; ment?r ??renciyi de?erlendiremez.
-- Randevu `completed` durumundaysa veya (`approved` + biti? saati ge?mi? + ment?r hesab? kapat?lm??sa) de?erlendirme yap?labilir.
-- Puan tam say? (`int`) olarak `1` ile `5` aras?nda olmal?d?r (`0`, `6` ve ondal?kl? puanlar `422` ile reddedilir).
-- Her randevu i?in en fazla bir de?erlendirme olu?turulabilir (ikinci deneme `409 Conflict`). G?nderilen de?erlendirme d?zenlenemez ve silinemez.
-- Yorum iste?e ba?l?d?r (`null` g?nderilebilir). G?nderilirse bo?luklar temizlendikten sonra `1-1000` karakter olmal?d?r; bo? veya yaln?zca bo?luklardan olu?an string `422` ile reddedilir.
-- De?erlendirme yapan ??rencinin ad? ve kimlik bilgisi herkese a??k listelerde g?sterilmez.
-- Gizlilik (#66 ve #67 karar?): Tekil puanlar?n ment?r taraf?ndan seans g?n?yle e?le?tirilmesini ?nlemek amac?yla yorum listesinde tekil `rating` alan? d?nd?r?lmez; tarih g?n/saat yerine ay baz?nda (`YYYY-MM`) d?ner; ay i?inde kronolojik s?ra s?zmamas? i?in kay?tlar `id` azalan s?rayla d?ner ve ment?r?n toplam de?erlendirme say?s? `3`'?n alt?ndaysa liste bo? (`[]`) d?ner.
-- ??renci hesab?n? kapatt???nda say?sal puan ment?r?n ortalamas?nda kal?r, yorum metni (`comment`) `null` yap?l?r ve yorum listesinde art?k g?r?nmez.
-- Kabul edilen gizlilik riski: Yorum metninin i?eri?i dolayl? olarak ??renciyi ele verebilir; bu risk dok?mante edilmi? olup teknik olarak yaln?zca say?sal puan ve tarih gran?laritesi gizlenmi?tir.
+- Yalnızca randevunun öğrenci tarafındaki kullanıcısı değerlendirme yapabilir; mentör öğrenciyi değerlendiremez.
+- Randevu `completed` durumundaysa veya (`approved` + bitiş saati geçmiş + (mentör hesabı kapatılmış veya bitiş saatinin üzerinden 24 saat geçmiş)) değerlendirme yapılabilir (?18 ile uyumlu).
+- Puan tam sayı (`int`) olarak `1` ile `5` arasında olmalıdır (`0`, `6` ve ondalıklı puanlar `422` ile reddedilir).
+- Her randevu için en fazla bir değerlendirme oluşturulabilir (ikinci deneme `409 Conflict`). Gönderilen değerlendirme düzenlenemez ve silinemez.
+- Yorum isteğe bağlıdır (`null` gönderilebilir). Gönderilirse boşluklar temizlendikten sonra `1-1000` karakter olmalıdır; boş veya yalnızca boşluklardan oluşan string `422` ile reddedilir.
+- Değerlendirme yapan öğrencinin adı ve kimlik bilgisi herkese açık listelerde gösterilmez.
+- Gizlilik (#66 ve #67 kararı): Tekil puanların mentör tarafından seans günüyle eşleştirilmesini önlemek amacıyla yorum listesinde tekil `rating` alanı döndürülmez; tarih gün/saat yerine ay bazında (`YYYY-MM`) döner; kayıtlar ay bazında en yeniden eskiye, ay içinde ise kronolojik sıra sızmaması için `comment` artan sırayla (eşit yorumlarda sayfalama kararılığı için `id` artan sırayla) döner ve mentörün toplam değerlendirme sayısı `3`'(ü)n altındaysa liste boş (`[]`) döner.
+- Öğrenci hesabını kapattığında sayısal puan mentörün ortalamasında kalır, yorum metni (`comment`) `null` yapılır ve yorum listesinde artık görünmez.
+- Kabul edilen gizlilik riski: Yorum metninin içeriği dolaylı olarak öğrenciyi ele verebilir; bu risk dokümante edilmiş olup teknik olarak yalnızca sayısal puan ve tarih granülaritesi gizlenmiştir.
 
-### Mevcut U?lara Eklenen Alanlar
-- `GET /appointments` ve `GET /appointments/{appointment_id}`: `my_rating` (`int | null`, `1-5` veya `null`) ve de?erlendirme uygunsa `allowed_actions` listesinde `"review"` aksiyonu.
-- `GET /mentors/{mentor_id}`, `GET /mentors/search` ve `min_rating` filtresi: `average_rating`, `review_count` ve `min_rating` kurallar? i?in bkz. ?13.1.
+### Mevcut Uçlara Eklenen Alanlar
+- `GET /appointments` ve `GET /appointments/{appointment_id}`: `my_rating` (`int | null`, `1-5` veya `null`) ve değerlendirme uygunsa `allowed_actions` listesinde `"review"` aksiyonu.
+- `GET /mentors/{mentor_id}`, `GET /mentors/search` ve `min_rating` filtresi: `average_rating`, `review_count` ve `min_rating` kuralları için bkz. §13.1.
 
 ### POST /appointments/{appointment_id}/reviews
-- Yetki: Do?rulanm?? kullan?c? (`get_verified_user`).
-- ?stek: `{"rating": 5, "comment": "..."}` (`comment` iste?e ba?l?, max 1000 karakter).
-- Ba?ar?l? yan?t (`201 Created`): `{"id": 1, "appointment_id": 12, "rating": 5, "comment": "...", "created_at": "2026-12-13T18:30:00Z"}`.
-- Hatalar: `401` (kimlik do?rulama yok), `403` (do?rulanmam?? veya randevunun ment?r? de?erlendirme yapmaya ?al???yor), `404` (randevu yok veya kullan?c? randevunun taraf? de?il), `409` (randevu uygun durumda de?il veya zaten de?erlendirilmi?), `422` (ge?ersiz puan/yorum veya fazladan alan).
+- Yetki: Doğrulanmış kullanıcı (`get_verified_user`).
+- İstek: `{"rating": 5, "comment": "..."}` (`comment` isteğe bağlı, max 1000 karakter).
+- Başarılı yanıt (`201 Created`): `{"id": 1, "appointment_id": 12, "rating": 5, "comment": "...", "created_at": "2026-12-13T18:30:00Z"}`.
+- Hatalar: `401` (kimlik doğrulama yok), `403` (doğrulanmamış veya randevunun mentörü değerlendirme yapmaya çalışıyor), `404` (randevu yok veya kullanıcı randevunun tarafı değil), `409` (randevu uygun durumda değil veya zaten değerlendirilmiş), `422` (geçersiz puan/yorum veya fazladan alan).
 
 ### GET /mentors/{mentor_id}/reviews
-- Yetki: Do?rulanm?? kullan?c? (`get_verified_user`).
-- Sorgu parametreleri: `limit` (varsay?lan `20`, `1-100`), `offset` (varsay?lan `0`, `>= 0`).
-- Ba?ar?l? yan?t (`200 OK`): `{"items": [{"id": 1, "comment": "...", "created_at": "2026-12"}], "limit": 20, "offset": 0, "has_more": false}`. Ment?r?n toplam de?erlendirme say?s? `3`'ten azsa `items: []` d?ner; listede yaln?zca yorum metni (`comment`) olan kay?tlar yer al?r ve tekil `rating` d?nmez.
-- Hatalar: `401` (kimlik do?rulama yok), `403` (do?rulanmam?? hesap), `404` (ment?r yok), `422` (ge?ersiz sayfalama).
+- Yetki: Doğrulanmış kullanıcı (`get_verified_user`).
+- Sorgu parametreleri: `limit` (varsayılan `20`, `1-100`), `offset` (varsayılan `0`, `>= 0`).
+- Başarılı yanıt (`200 OK`): `{"items": [{"comment": "...", "created_at": "2026-12"}], "limit": 20, "offset": 0, "has_more": false}`. Mentörün toplam değerlendirme sayısı `3`'ten azsa `items: []` döner; listede yalnızca yorum metni (`comment`) olan kayıtlar yer alır ve tekil `rating` dönmez.
+- Hatalar: `401` (kimlik doğrulama yok), `403` (doğrulanmamış hesap), `404` (mentör yok), `422` (geçersiz sayfalama).

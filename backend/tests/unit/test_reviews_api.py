@@ -334,25 +334,31 @@ def test_list_mentor_reviews_hides_items_below_three_reviews_and_strips_rating(c
     assert data["has_more"] is True
     assert len(data["items"]) == 2
     item = data["items"][0]
-    assert item["comment"] == "Ucuncu yorum"
+    assert item["comment"] == "Birinci yorum"
     assert len(item["created_at"]) == 7 and item["created_at"][4] == "-"
     assert "rating" not in item
     assert "mentee_id" not in item
     assert "full_name" not in item
 
 
-def test_list_mentor_reviews_orders_within_same_month_by_id_desc(client, scenario, session_factory):
+def test_list_mentor_reviews_orders_within_same_month_by_comment_asc(client, scenario, session_factory):
     mentor_id = scenario["mentor_profile_id"]
     viewer_headers = _headers(scenario["zeynep_id"])
 
-    r1 = _seed_completed_review(session_factory, scenario, 5, "Ilk kayit", datetime(2026, 12, 20, 10, 0, tzinfo=timezone.utc))
-    r2 = _seed_completed_review(session_factory, scenario, 4, "Ikinci kayit", datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc))
-    r3 = _seed_completed_review(session_factory, scenario, 5, "Ucuncu kayit", datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc))
+    _seed_completed_review(session_factory, scenario, 5, "Zeytin gibi aciklayici", datetime(2026, 12, 20, 10, 0, tzinfo=timezone.utc))
+    _seed_completed_review(session_factory, scenario, 4, "Anlasilir anlatim", datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc))
+    _seed_completed_review(session_factory, scenario, 5, "Basta zorlayiciydi", datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc))
 
     res = client.get(f"/mentors/{mentor_id}/reviews", headers=viewer_headers)
     assert res.status_code == 200
-    ids = [item["id"] for item in res.json()["items"]]
-    assert ids == [r3, r2, r1]
+    items = res.json()["items"]
+    assert [item["comment"] for item in items] == [
+        "Anlasilir anlatim",
+        "Basta zorlayiciydi",
+        "Zeytin gibi aciklayici",
+    ]
+    assert all("id" not in item and "rating" not in item for item in items)
+    assert all(item["created_at"] == "2026-12" for item in items)
 
 
 def _seed_completed_review_by_mentee(session_factory, scenario, mentee_id: int, rating: int, comment: str) -> int:
@@ -402,7 +408,7 @@ def test_deleted_student_comment_is_anonymized_and_removed_from_list(client, sce
     assert list_res.status_code == 200
     comments = [item["comment"] for item in list_res.json()["items"]]
     assert "Kapanacak hesap yorumu" not in comments
-    assert comments == ["Kalici yorum 2", "Kalici yorum 1"]
+    assert comments == ["Kalici yorum 1", "Kalici yorum 2"]
 
 
 def test_list_reviews_unknown_mentor_returns_404(client, scenario):
