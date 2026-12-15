@@ -547,7 +547,7 @@ def test_approved_appointment_24h01m_after_end_returns_201_and_keeps_approved(cl
     assert detail["status"] == "approved"
     assert detail["my_rating"] == 5
 def test_review_comment_is_stored_and_returned_as_plain_text(client, scenario):
-    """QR-11/QR-12: yorum HTML olarak yorumlanmaz, aynen saklan?p d?ner; ka???lama istemcide."""
+    """QR-11/QR-12: yorum HTML olarak yorumlanmaz, aynen saklanıp döner; kaçışlama istemcide."""
     payload = '<script>alert(1)</script><img src=x onerror="alert(2)">\'; DROP TABLE appointment_reviews; --'
     res = client.post(
         f"/appointments/{scenario['completed_id']}/reviews",

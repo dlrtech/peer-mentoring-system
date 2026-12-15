@@ -191,7 +191,7 @@ Final regresyonu tüm PR’lar birleştikten sonra aynı `develop` commit’i ü
 
 ## Faz 5 — Randevu Mesajlaşması QA (#59) ve Puanlama & Yorum (§25) Test Sonuçları (15 Aralık 2026)
 
-**Güncel Koşum & Commit:** `feature/hilal-faz5-tests` (`227ac06` itibar?yla doğrulanan koşum) — **791/791** geçti (666 birim + 125 PostgreSQL entegrasyon; değerlendirme API testleri birim testlerine dahildir).
+**Güncel Koşum & Commit:** `feature/hilal-faz5-tests` (`4696df1` itibarıyla doğrulanan koşum) — **791/791** geçti (666 birim testi `48.03s` içinde 2 uyarı ile ve 125 PostgreSQL entegrasyon testi `24.86s` içinde olmak üzere toplam 791 test geçti; değerlendirme API testleri birim testlerine dahildir).
 
 **Test Ortamı:** Yerel Geliştirme Ortamı (PostgreSQL 17 + FastAPI Backend)  
 **Yürüten:** Hilal Zeynep Karaca (QA & Puanlama API Sorumlusu)  
