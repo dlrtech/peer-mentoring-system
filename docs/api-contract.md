@@ -593,7 +593,7 @@ Tüm uç noktalar `get_verified_user` ister: token yoksa veya geçersizse 401, h
 
 - `mentor.id` ve `mentee.id` kullanıcı kimliğidir (`users.id`). `mentor.mentor_id` ise mentörün profil kimliğidir (`mentor_profiles.id`); arama sonucundaki ve `GET /mentors/{mentor_id}/available-slots` yolundaki `mentor_id` ile aynıdır. "Bu mentörden yeni randevu al" bağlantısı için bu alan kullanılır.
 - `my_role`: İsteği yapan kullanıcının bu randevudaki rolü, `mentor` veya `mentee`.
-- `allowed_actions`: İsteği yapan kullanıcının o anda yapabileceği işlemler. Değerler: `approve`, `reject`, `cancel`, `complete`. `message` değeri, mesaj uç noktaları (§19) develop'a girdiğinde `pending` ve `approved` randevular için eklenecektir; o zamana kadar dönmez. Frontend butonları bu listeye göre gösterir; iş kurallarını ayrıca tekrarlamaz. Liste o anki zamana göre hesaplanır (ör. başlangıç saati geçince `cancel` listeden çıkar).
+- `allowed_actions`: İsteği yapan kullanıcının o anda yapabileceği işlemler. Değerler: `approve`, `reject`, `cancel`, `complete`, `message`. `message`, kullanıcının bu randevuya yeni mesaj gönderebileceğini gösterir: yalnız `approved` randevuda ve taraflar arasında engel yokken döner (§19). Taraflardan biri diğerini engellediyse `approve` ve `message` listelenmez; uç noktalar da 403 döner (§21). Frontend butonları bu listeye göre gösterir; iş kurallarını ayrıca tekrarlamaz. Liste o anki zamana göre hesaplanır (ör. başlangıç saati geçince `cancel` listeden çıkar).
 
 ### Durumlar ve geçişler
 
@@ -765,16 +765,25 @@ Bu alt bölüm, puanlama ve yorum özelliğinin kalıcı veri modelini tanımlar
 
 Not: Puan, benzersiz randevu ve yorum kısıtları veritabanında korunur. Randevunun değerlendirmeye uygun durumu, bitiş zamanı, mentör hesabının açık/kapalı olması ve değerlendirmeyi yapan kullanıcının randevunun öğrencisi olması servis/API katmanında denetlenir.
 
-## 19. Randevu Mesajları (Faz 4)
+## 19. Randevu Mesajları (Faz 5)
 
-Bu bölüm frontend'in örnek veriyle çalışabilmesi için tanımlanmıştır. Engelleme modülü 21. bölümde tanımlıdır; mesaj gönderiminde `app.services.block.ensure_not_blocked()` çağrılır.
+Uygulama: `routers/messages.py`, `services/message.py` (Yusuf). Engelleme modülü 21. bölümde tanımlıdır; mesaj gönderiminde `app.services.block.ensure_not_blocked()` çağrılır.
 
-Kurallar:
+Kurallar (Faz 5 kararı: mesajlaşma randevu onaylandıktan sonra açılır):
 
-- Yalnızca randevunun mentörü ve öğrencisi mesajları görebilir ve gönderebilir; diğer kullanıcılar için 404.
-- Yeni mesaj yalnızca `pending` ve `approved` durumlarında gönderilebilir. `rejected`, `cancelled` ve `completed` durumlarında eski mesajlar okunabilir, yeni mesaj 409 döner.
+| Randevu durumu | Okuma | Yeni mesaj |
+|---|---|---|
+| `pending` | Açık (henüz mesaj yoktur) | Kapalı, 409 |
+| `approved` | Açık | Açık |
+| `rejected`, `cancelled`, `completed` | Açık (eski mesajlar) | Kapalı, 409 |
+
+- Yalnızca randevunun mentörü ve öğrencisi mesajları görebilir ve gönderebilir; diğer kullanıcılar ve olmayan randevu için 404 (randevunun var olduğu sızdırılmaz).
+- Gönderme izni randevu nesnesindeki `allowed_actions` içinde `message` ile gelir (§18); frontend kuralı ayrıca tekrarlamaz.
 - Taraflardan biri diğerini engellediyse yeni mesaj gönderilemez (403, "Bu kullanıcıyla yeni randevu veya mesaj oluşturulamaz."). Eski mesajlar okunabilir.
-- Her mesajda karşı tarafa `new_message` bildirimi aynı transaction içinde oluşturulur.
+- Mesajda karşı tarafa `new_message` bildirimi ("<Ad Soyad> size mesaj gönderdi.") aynı transaction içinde oluşturulur; gönderene bildirim gitmez. Alıcının aynı randevu için okunmamış bir `new_message` bildirimi varsa yenisi eklenmez (art arda gelen mesajlar tek bildirimde birikir); bildirim okununca sonraki mesaj yeni bildirim üretir.
+- Hız sınırı (QR-10): kullanıcı başına 60 saniyede en fazla 20 mesaj; aşılırsa 429 ve `Retry-After` başlığı. Sınır kullanıcıya özeldir, karşı taraf yazmaya devam edebilir.
+- Gövde düz metin olarak saklanır ve olduğu gibi döner; HTML kaçışlama arayüzün işidir (QR-11).
+- Eşzamanlılık: gönderme, durum geçişleriyle aynı kilitleri aynı sırada alır (slot → kullanıcılar → randevu) ve kuralları kilitten sonra güncel satırla kontrol eder. Kilit beklenirken randevu iptal edilirse 409, engellenirse 403, gönderenin hesabı kapatılırsa 401 döner (`tests/integration/test_messages_postgres.py`).
 
 ### Mesaj nesnesi
 
@@ -820,7 +829,16 @@ Başarılı yanıt: HTTP 200 OK
 
 Başarılı yanıt: HTTP 201 Created, mesaj nesnesi.
 
-Hatalar: 404 (randevu yok veya taraf değil), 403 (engelleme), 409 (randevu durumu mesaja kapalı), 422 (geçersiz gövde).
+Hatalar:
+
+| Kod | Durum | `detail` |
+|---|---|---|
+| 401 | Token yok/geçersiz veya hesap kapatılmış | "Geçersiz veya eksik kimlik bilgisi." |
+| 403 | Taraflar arasında engel var | "Bu kullanıcıyla yeni randevu veya mesaj oluşturulamaz." |
+| 404 | Randevu yok veya kullanıcı taraf değil | "Randevu bulunamadı." |
+| 409 | Randevu `approved` değil | "Mesajlaşma yalnızca onaylanmış randevularda açıktır." |
+| 429 | 60 saniyede 20'den fazla mesaj | "Çok hızlı mesaj gönderiyorsunuz. Lütfen biraz bekleyip tekrar deneyin." |
+| 422 | Boş, yalnız boşluk, 2000 karakterden uzun veya fazladan alan içeren gövde | Doğrulama hata listesi |
 
 ## 20. Mentör Uygunluk Takvimi API Sözleşmesi
 
