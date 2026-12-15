@@ -31,6 +31,7 @@ from app.database import Base, get_db
 from app.main import app
 from app.models import (
     Appointment,
+    AppointmentReview,
     Course,
     EmailVerificationToken,
     MentorAvailabilitySlot,
@@ -367,6 +368,60 @@ def test_delete_account_closes_upcoming_appointments_only(client, session_factor
             db.get(Appointment, world["approved_as_mentor"]).cancelled_by_user_id
             == world["ayse"]
         )
+
+
+def test_delete_account_clears_review_comment_but_preserves_rating_when_mentee_closes(
+    client, session_factory, world
+):
+    with session_factory() as db:
+        db.add(
+            AppointmentReview(
+                appointment_id=world["completed"],
+                rating=5,
+                comment="Çok iyi bir mentör.",
+            )
+        )
+        db.commit()
+
+    response = delete_account(client, world["mehmet"])
+    assert response.status_code == 200
+
+    with session_factory() as db:
+        review = db.scalar(
+            select(AppointmentReview).where(
+                AppointmentReview.appointment_id == world["completed"]
+            )
+        )
+        assert review is not None
+        assert review.rating == 5
+        assert review.comment is None
+
+
+def test_delete_account_keeps_review_comment_when_mentor_closes(
+    client, session_factory, world
+):
+    with session_factory() as db:
+        db.add(
+            AppointmentReview(
+                appointment_id=world["completed"],
+                rating=5,
+                comment="Çok iyi bir mentör.",
+            )
+        )
+        db.commit()
+
+    response = delete_account(client, world["ayse"])
+    assert response.status_code == 200
+
+    with session_factory() as db:
+        review = db.scalar(
+            select(AppointmentReview).where(
+                AppointmentReview.appointment_id == world["completed"]
+            )
+        )
+        assert review is not None
+        assert review.rating == 5
+        assert review.comment == "Çok iyi bir mentör."
 
 
 def test_delete_account_notifies_other_parties(client, session_factory, world):
