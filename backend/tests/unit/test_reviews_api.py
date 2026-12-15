@@ -546,3 +546,13 @@ def test_approved_appointment_24h01m_after_end_returns_201_and_keeps_approved(cl
     detail = client.get(f"/appointments/{appt_id}", headers=_headers(scenario["mehmet_id"])).json()
     assert detail["status"] == "approved"
     assert detail["my_rating"] == 5
+def test_review_comment_is_stored_and_returned_as_plain_text(client, scenario):
+    """QR-11/QR-12: yorum HTML olarak yorumlanmaz, aynen saklan?p d?ner; ka???lama istemcide."""
+    payload = '<script>alert(1)</script><img src=x onerror="alert(2)">\'; DROP TABLE appointment_reviews; --'
+    res = client.post(
+        f"/appointments/{scenario['completed_id']}/reviews",
+        json={"rating": 4, "comment": payload},
+        headers=_headers(scenario["mehmet_id"]),
+    )
+    assert res.status_code == 201
+    assert res.json()["comment"] == payload
