@@ -20,6 +20,7 @@ Sorumlu: Miraç Arda Seçkin · Sözleşme: `docs/api-contract.md` §24 · Backe
 - **Yetki sunucuda.** `is_admin` `/auth/me` yanıtında yoktur (sözleşme: "password_hash ve is_admin asla yanıtta yer almaz"). Bu yüzden menüde bağlantı yoktur. Sayfa önce istatistikleri ister; 403 gelirse erişim engeli gösterilir ve şikâyet listesi hiç istenmez.
 - **Hata metni.** `api.js`'in genel 403 metni ("Hesabın henüz doğrulanmadı…") admin için yanlış olur. Admin ekranı sunucunun Türkçe `detail` metnini gösterir ("Bu işlem için yönetici yetkisi gerekir.", "Bu şikâyet için zaten karar verilmiş."). 422 alan listesi genel mesaja bırakılır.
 - **Kuyruk.** Liste eskiden yeniye sıralanır (en uzun bekleyen üstte), 20'şer kayıt gelir. Sonraki sayfa `offset = gösterilen kayıt sayısı` ile istenir. Karar verilen kart listeden düştüğü için bu sayı sunucunun sayımıyla uyumlu kalır. Tekrar gelen kayıt id'ye göre ayıklanır.
+- **Sekme değişirken süren istekler.** Sekme değiştirilince ya da liste yeniden yüklenince süren "Daha fazla göster" isteği iptal edilir; geç gelen yanıt yok sayılır ve yeni sekmenin listesine eklenmez. Karar isteği sürerken sekme değişirse kart yalnızca "Açık" sekmesi gösteriliyorsa listeden çıkarılır. Bu iki durumu Tuğba #73 incelemesinde bildirdi; ikisi için de regresyon testi var.
 - **Karar.** İstemci doğrulaması sunucuyla aynıdır: karar seçilmeli, gerekçe kırpıldıktan sonra 10–2000 karakter olmalı. Gerekçe kırpılarak gönderilir. Karar kesindir; formda bu yazılıdır.
   - 409 (başka admin karar vermiş) ve 404: kart listeden çıkar, sunucunun metni gösterilir.
   - 403 (admin şikâyetin tarafı): hata formda kalır, kart yerinde durur.
@@ -36,9 +37,9 @@ Sorumlu: Miraç Arda Seçkin · Sözleşme: `docs/api-contract.md` §24 · Backe
 
 | Ölçüt | Sonuç |
 |---|---|
-| McCabe (ESLint 9 `complexity`, README §1'deki yöntem) | 114 fonksiyon, ortalama 1,80, en yüksek 6 (dört fonksiyon). Kapı ≤ 10 |
-| Kapsam (yeni dosyalar) | Satır %99,6, fonksiyon %100, dal %89,1. Kalan dallar: iptal edilen istek, `?? 0` yedekleri, örnek mod varsayılanları |
-| Testler | `adminApi.test.js` 13, `AdminPanel.test.jsx` 16 (29 yeni test); frontend toplamı 552/552 |
+| McCabe (ESLint 9 `complexity`, README §1'deki yöntem) | 117 fonksiyon, ortalama 1,83, en yüksek 6 (dört fonksiyon). Kapı ≤ 10 |
+| Kapsam (yeni dosyalar) | Satır %99,6, fonksiyon %100, dal %89,0. Kalan dallar: iptal edilen istek, `?? 0` yedekleri, örnek mod varsayılanları |
+| Testler | `adminApi.test.js` 13, `AdminPanel.test.jsx` 18 (31 yeni test); frontend toplamı 554/554 |
 | Lint / Prettier / build | Temiz |
 
 **Kara kutu.** Gerekçe sınırları test edildi: kırpılınca 9 ve 10 karakter, 2000 ve 2001 karakter. Hata sınıfları da sınandı:
@@ -68,6 +69,7 @@ Sorumlu: Miraç Arda Seçkin · Sözleşme: `docs/api-contract.md` §24 · Backe
 4. 409'da kart listede bırakıldı.
 5. Alt sınır 10 yerine 9 yapıldı.
 6. Düzeltilen alanın hatası temizlenmedi.
+7. Sekme değişince süren "Daha fazla göster" isteği iptal edilmedi ve karar sonrası kart her sekmede listeden çıkarıldı (üç test düştü).
 
 ## Uçtan uca deneme (15 Aralık, gerçek backend ve PostgreSQL, Playwright)
 

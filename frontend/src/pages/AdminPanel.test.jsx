@@ -2,7 +2,7 @@
 // Kara kutu: istatistikler, yetki engeli (403), durum sekmeleri, şikâyet mesajları (delil),
 // gerekçeli karar formu (doğrulama, başarı, 403/404/409), sayfalama. API katmanı sahte.
 
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -58,6 +58,15 @@ const page = (items, { offset = 0, hasMore = false, limit = 20 } = {}) => ({
 })
 
 const apiError = (status, detail) => new ApiError(status, detail, { hadToken: true })
+
+// Sonucu testin istediği anda verilen istek (yarış durumlarını sınamak için).
+function deferred() {
+  let resolve
+  const promise = new Promise((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
 
 function renderPage() {
   return render(
@@ -200,7 +209,10 @@ describe('sekmeler ve liste', () => {
     listComplaints.mockResolvedValueOnce(page([complaint(2), complaint(3)], { offset: 2 }))
     await user.click(screen.getByRole('button', { name: 'Daha fazla göster' }))
 
-    expect(listComplaints).toHaveBeenLastCalledWith({ status: 'open', limit: 20, offset: 2 })
+    expect(listComplaints).toHaveBeenLastCalledWith(
+      { status: 'open', limit: 20, offset: 2 },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    )
     expect(
       await screen.findByRole('listitem', { name: 'Şikâyet SK-2026-0003' }),
     ).toBeInTheDocument()
@@ -222,6 +234,36 @@ describe('sekmeler ve liste', () => {
     )
     expect(screen.getByRole('listitem', { name: 'Şikâyet SK-2026-0001' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Daha fazla göster' })).toBeEnabled()
+  })
+
+  it('"Daha fazla göster" sürerken sekme değişirse eski yanıt yeni listeye eklenmez', async () => {
+    const user = userEvent.setup()
+    listComplaints.mockResolvedValueOnce(page([complaint(1), complaint(2)], { hasMore: true }))
+    renderPage()
+    await screen.findByRole('listitem', { name: 'Şikâyet SK-2026-0002' })
+
+    const more = deferred()
+    listComplaints.mockReturnValueOnce(more.promise)
+    await user.click(screen.getByRole('button', { name: 'Daha fazla göster' }))
+    expect(screen.getByRole('button', { name: 'Yükleniyor…' })).toBeDisabled()
+
+    const decided = {
+      decided_by: ADMIN,
+      reason: 'Gerekçe metni.',
+      decided_at: '2026-12-15T10:00:00Z',
+    }
+    listComplaints.mockResolvedValueOnce(
+      page([complaint(5, { status: 'resolved', decision: decided })]),
+    )
+    await user.click(screen.getByRole('button', { name: 'Haklı bulunan (1)' }))
+    await screen.findByRole('listitem', { name: 'Şikâyet SK-2026-0005' })
+    expect(listComplaints.mock.calls[1][1].signal.aborted).toBe(true)
+
+    // Eski sekmenin (Açık) ikinci sayfası geç gelir: yok sayılır.
+    await act(async () => more.resolve(page([complaint(3)], { offset: 2 })))
+    expect(screen.queryByRole('listitem', { name: 'Şikâyet SK-2026-0003' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('listitem', { name: /^Şikâyet SK-/ })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: /Yükleniyor|Daha fazla göster/ })).toBeNull()
   })
 
   it('liste yüklenemezse "Tekrar dene" yeniden ister', async () => {
@@ -396,6 +438,36 @@ describe('gerekçeli karar', () => {
     await waitFor(() => expect(getAdminStats).toHaveBeenCalledTimes(2))
     expect(screen.getByRole('button', { name: 'Açık (2)' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Genel durum' })).toBeInTheDocument()
+  })
+
+  it('karar sürerken sekme değişirse yeni sekmenin listesine dokunulmaz', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    const card = await openComplaint(user)
+    await user.click(await within(card).findByRole('radio', { name: /Haklı bul/ }))
+    await user.type(within(card).getByLabelText('Gerekçe'), 'Mesajlarda hakaret doğrulandı.')
+
+    const decision = deferred()
+    decideComplaint.mockReturnValueOnce(decision.promise)
+    await user.click(within(card).getByRole('button', { name: 'Kararı kaydet' }))
+
+    const resolved = complaint(1, {
+      status: 'resolved',
+      decision: {
+        decided_by: ADMIN,
+        reason: 'Mesajlarda hakaret doğrulandı.',
+        decided_at: '2026-12-15T12:00:00Z',
+      },
+    })
+    listComplaints.mockResolvedValueOnce(page([resolved]))
+    await user.click(screen.getByRole('button', { name: 'Haklı bulunan (1)' }))
+    await screen.findByText(/^Karar: Haklı bulundu/)
+
+    await act(async () => decision.resolve(resolved))
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'SK-2026-0001 için karar kaydedildi: Haklı bulundu.',
+    )
+    expect(screen.getByRole('listitem', { name: 'Şikâyet SK-2026-0001' })).toBeInTheDocument()
   })
 
   it('taraf olunan şikâyet (403): formda sunucunun metni, kart yerinde kalır', async () => {

@@ -193,11 +193,25 @@ export default function ComplaintQueue({ counts, onChanged }) {
   const [loadingMore, setLoadingMore] = useState(false)
   const [notice, setNotice] = useState(null)
   const headingRef = useRef(null)
+  // Sekme değişince süren istekler eski sekmeye aittir (Tuğba, #73 incelemesi): "Daha fazla
+  // göster" isteği iptal edilir, karar yanıtı da yalnız "Açık" listesi görünüyorsa listeye dokunur.
+  const moreRef = useRef(null)
+  const filterRef = useRef(filter)
+
+  useEffect(() => () => moreRef.current?.abort(), [])
 
   const showLoading = () => setState((current) => ({ ...current, status: 'loading' }))
 
+  function cancelMore() {
+    moreRef.current?.abort()
+    moreRef.current = null
+    setLoadingMore(false)
+  }
+
   function chooseFilter(key) {
     if (key === filter) return
+    cancelMore()
+    filterRef.current = key
     setNotice(null)
     setOpenId(null)
     showLoading()
@@ -205,16 +219,19 @@ export default function ComplaintQueue({ counts, onChanged }) {
   }
 
   function reload() {
+    cancelMore()
     showLoading()
     setAttempt((value) => value + 1)
   }
 
   // Karar sonrası (ya da şikâyet artık açık değilse) kart listeden çıkar, odak başlığa döner.
   function finish(complaintId, nextNotice) {
-    setState((current) => ({
-      ...current,
-      items: current.items.filter((item) => item.id !== complaintId),
-    }))
+    if (filterRef.current === 'open') {
+      setState((current) => ({
+        ...current,
+        items: current.items.filter((item) => item.id !== complaintId),
+      }))
+    }
     setOpenId(null)
     setNotice(nextNotice)
     headingRef.current?.focus()
@@ -236,26 +253,32 @@ export default function ComplaintQueue({ counts, onChanged }) {
   }
 
   async function handleLoadMore() {
+    const controller = new AbortController()
+    moreRef.current = controller
     setLoadingMore(true)
     setNotice(null)
     try {
-      const page = await listComplaints({
-        status: filter,
-        limit: COMPLAINT_PAGE_SIZE,
-        offset: state.items.length,
-      })
+      const page = await listComplaints(
+        { status: filter, limit: COMPLAINT_PAGE_SIZE, offset: state.items.length },
+        { signal: controller.signal },
+      )
+      if (controller.signal.aborted) return
       setState((current) => ({
         ...current,
         items: appendNew(current.items, page.items),
         hasMore: page.has_more,
       }))
     } catch (error) {
+      if (controller.signal.aborted) return
       setNotice({
         type: 'error',
         text: `Daha fazla şikâyet yüklenemedi: ${adminErrorMessage(error)}`,
       })
     } finally {
-      setLoadingMore(false)
+      if (moreRef.current === controller) {
+        moreRef.current = null
+        setLoadingMore(false)
+      }
     }
   }
 
