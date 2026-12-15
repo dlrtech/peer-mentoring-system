@@ -132,6 +132,7 @@ Toplam: 25 test fonksiyonu, 44 test vakası (`test_search_api.py` 17/28, `test_s
 | LEFT JOIN → JOIN (puansız mentörler kaybolur) | 15 test (puan ve Faz 3 arama testleri) |
 | 3 değerlendirme eşiği kaldırıldı | 2 birim + 1 PostgreSQL |
 | Yuvarlama kaldırıldı (filtre ham değere) | 4 birim + 1 PostgreSQL |
+| Yarım yıldız → 0,1 adımı (`STEPS_PER_POINT` 2 → 10) | 7 birim + 1 PostgreSQL |
 
 **Gerçek PostgreSQL ile elle test:** Birim testler SQLite kullanır. Veritabanına özgü davranışlar (ILIKE, locale, Türkçe İ) için 8 senaryo gerçek PostgreSQL üzerinde curl ile ayrıca denenmiş, sonuçlar PR #13 açıklamasına kaydedilmiştir.
 
