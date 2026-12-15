@@ -7,7 +7,6 @@ kilit bırakılınca değerlendirme güncel durumu görmelidir.
 """
 
 import threading
-import time
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -17,7 +16,7 @@ from sqlalchemy import delete, func, select
 from app.database import SessionLocal
 from app.models import Appointment, AppointmentReview, User
 from app.services.appointment import ALREADY_REVIEWED, load_reviewable
-from test_appointments_postgres import LOCK_SECONDS, World
+from test_appointments_postgres import World, wait_for_lock_wait
 
 
 @pytest.fixture
@@ -83,8 +82,7 @@ def review_while_change_in_flight(mentee_id, appointment_id, change):
 
         thread = threading.Thread(target=worker)
         thread.start()
-        time.sleep(LOCK_SECONDS)
-        assert thread.is_alive(), "değerlendirme kilidi beklemeliydi"
+        wait_for_lock_wait(holder)  # değerlendirme kilidi gerçekten bekliyor (#64)
         holder.commit()
         thread.join(timeout=30)
     finally:
