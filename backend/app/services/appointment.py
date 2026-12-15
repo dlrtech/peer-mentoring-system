@@ -17,6 +17,7 @@ from app.models.mentor import MentorProfile
 from app.models.mentor_availability_slot import MentorAvailabilitySlot
 from app.models.mentor_course import MentorCourse
 from app.models.user import User
+from app.models.user_block import UserBlock
 from app.schemas.appointment import (
     AppointmentCreate,
     AppointmentListResponse,
@@ -26,7 +27,7 @@ from app.schemas.appointment import (
     SlotSummary,
     UserSummary,
 )
-from app.services.block import blocked_by_viewer, ensure_not_blocked
+from app.services.block import blocked_by_viewer, ensure_not_blocked, is_blocked_between
 from app.services.notification import add_notification
 
 ACTIVE_STATUSES = ("pending", "approved")
@@ -34,13 +35,21 @@ ACTIVE_STATUSES = ("pending", "approved")
 SLOT_TAKEN_STATUSES = ("pending", "approved", "completed")
 ALL_STATUSES = ("pending", "approved", "rejected", "cancelled", "completed")
 TRANSITION_ACTIONS = ("approve", "reject", "cancel", "complete")
+# allowed_actions'ta listelenen işlemler: durum geçişleri ve mesaj gönderme (§19).
+LISTED_ACTIONS = TRANSITION_ACTIONS + ("message",)
+# Taraflar arasında engel varken yapılamayan işlemler (#43: onay yeni bir taahhüttür).
+BLOCKABLE_ACTIONS = ("approve", "message")
 MENTOR_ONLY_ACTIONS = ("approve", "reject", "complete")
 VALID_FROM = {
     "approve": ("pending",),
     "reject": ("pending",),
     "cancel": ("pending", "approved"),
     "complete": ("approved",),
+    # Faz 5 kararı: mesajlaşma yalnız onaylı randevuda açık; kapanmışta eski mesajlar okunur.
+    "message": ("approved",),
 }
+WRONG_STATE = "Randevu bu işlem için uygun durumda değil."
+STATE_ERRORS = {"message": "Mesajlaşma yalnızca onaylanmış randevularda açıktır."}
 
 NOT_FOUND = "Randevu bulunamadı."
 
@@ -129,9 +138,7 @@ def _rejection(
     current = appointment.status
     problem = _role_problem(action, current, role)
     if problem is None and current not in VALID_FROM[action]:
-        problem = _error(
-            status.HTTP_409_CONFLICT, "Randevu bu işlem için uygun durumda değil."
-        )
+        problem = _error(status.HTTP_409_CONFLICT, STATE_ERRORS.get(action, WRONG_STATE))
     return problem or _time_problem(
         action,
         current,
@@ -141,21 +148,54 @@ def _rejection(
     )
 
 
-def allowed_actions(appointment: Appointment, role: str, now: datetime) -> list[str]:
-    # "message" değeri, mesaj uç noktaları (§19) develop'a girdiğinde eklenecek;
-    # o zamana kadar listelenirse frontend'in "Mesaj" butonu 404'e gider (Berat, #34).
+def allowed_actions(
+    appointment: Appointment, role: str, now: datetime, blocked: bool = False
+) -> list[str]:
+    """`blocked`: taraflardan biri diğerini engellemiş mi. Engel varken onay ve mesaj
+    gönderme gizlenir; uç noktalar da aynı durumda 403 döner (ensure_not_blocked)."""
     return [
         action
-        for action in TRANSITION_ACTIONS
-        if _rejection(action, appointment, role, now) is None
+        for action in LISTED_ACTIONS
+        if not (blocked and action in BLOCKABLE_ACTIONS)
+        and _rejection(action, appointment, role, now) is None
     ]
+
+
+def counterpart_id(appointment: Appointment, user_id: int) -> int:
+    """Randevunun karşı tarafı (kullanıcının taraf olduğu varsayılır)."""
+    mentor_id = appointment.slot.mentor_user_id
+    return appointment.mentee_user_id if user_id == mentor_id else mentor_id
+
+
+def _blocked_counterparts(db: Session, user_id: int, appointments: list[Appointment]) -> set[int]:
+    """Listedeki randevuların karşı taraflarından, kullanıcıyla arasında (iki yönden biri)
+    engel olanlar. Tek sorgu: listede randevu başına ayrı sorgu (N+1) atılmaz."""
+    others = {counterpart_id(item, user_id) for item in appointments}
+    if not others:
+        return set()
+    rows = db.execute(
+        select(UserBlock.blocker_user_id, UserBlock.blocked_user_id).where(
+            or_(
+                and_(UserBlock.blocker_user_id == user_id, UserBlock.blocked_user_id.in_(others)),
+                and_(UserBlock.blocked_user_id == user_id, UserBlock.blocker_user_id.in_(others)),
+            )
+        )
+    ).all()
+    return {blocked if blocker == user_id else blocker for blocker, blocked in rows}
+
+
+def _is_blocked_with_counterpart(db: Session, appointment: Appointment, user_id: int) -> bool:
+    return is_blocked_between(db, user_id, counterpart_id(appointment, user_id))
 
 
 # --- Yanıt ---------------------------------------------------------------------
 
 
 def to_response(
-    appointment: Appointment, user_id: int, now: datetime | None = None
+    appointment: Appointment,
+    user_id: int,
+    now: datetime | None = None,
+    blocked: bool = False,
 ) -> AppointmentResponse:
     now = now or utcnow()
     role = _role(appointment, user_id)
@@ -177,7 +217,7 @@ def to_response(
             id=appointment.mentee.id, full_name=appointment.mentee.full_name
         ),
         my_role=role,
-        allowed_actions=allowed_actions(appointment, role, now),
+        allowed_actions=allowed_actions(appointment, role, now, blocked),
         created_at=as_utc(appointment.created_at),
         updated_at=as_utc(appointment.updated_at),
         responded_at=as_utc(appointment.responded_at),
@@ -367,7 +407,9 @@ def get_appointment(
     appointment = _load(db, appointment_id)
     if appointment is None or _role(appointment, user.id) is None:
         raise _error(status.HTTP_404_NOT_FOUND, NOT_FOUND)
-    return to_response(appointment, user.id)
+    return to_response(
+        appointment, user.id, blocked=_is_blocked_with_counterpart(db, appointment, user.id)
+    )
 
 
 def parse_statuses(raw: str | None) -> list[str]:
@@ -443,9 +485,15 @@ def list_appointments(
     )
     rows = db.scalars(statement).all()
     now = utcnow()
+    blocked = _blocked_counterparts(db, user.id, rows[:limit])
+
+    def item_blocked(item: Appointment) -> bool:
+        return counterpart_id(item, user.id) in blocked
 
     return AppointmentListResponse(
-        items=[to_response(item, user.id, now) for item in rows[:limit]],
+        items=[
+            to_response(item, user.id, now, item_blocked(item)) for item in rows[:limit]
+        ],
         limit=limit,
         offset=offset,
         has_more=len(rows) > limit,
@@ -561,7 +609,10 @@ def transition(
     )
     db.commit()
 
-    return to_response(_load(db, appointment.id), user.id)
+    refreshed = _load(db, appointment.id)
+    return to_response(
+        refreshed, user.id, blocked=_is_blocked_with_counterpart(db, refreshed, user.id)
+    )
 
 
 # --- Boş slotlar ----------------------------------------------------------------
