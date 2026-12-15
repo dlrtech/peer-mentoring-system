@@ -93,13 +93,14 @@ Testlerde çıkan `httpx` uyarısı (StarletteDeprecationWarning) FastAPI test a
 | Mentör arama | `GET /mentors/search?course_name=...` (isteğe bağlı `available_from` / `available_to` saat filtresi) | §13, §17 |
 | Uygunluk takvimi | `GET/POST /availability-slots`, `PATCH /availability-slots/{id}`, `PATCH /availability-slots/{id}/deactivate` | §20 |
 | Randevular | `GET /mentors/{mentor_id}/available-slots`, `POST/GET /appointments`, `GET /appointments/{id}`, `PATCH /appointments/{id}/approve\|reject\|cancel\|complete` | §18 |
+| Randevu mesajları (Faz 5) | `GET /appointments/{appointment_id}/messages`, `POST /appointments/{appointment_id}/messages` | §19 |
 | Bildirimler | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/{id}/read`, `PATCH /notifications/read-all` | §16 |
 | Engelleme | `POST /blocks`, `GET /blocks`, `DELETE /blocks/{user_id}` | §21 |
 | Şikâyet | `POST /appointments/{appointment_id}/complaints`, `GET /complaints` | §22 |
 | Admin (Faz 5) | `GET /admin/complaints`, `POST /admin/complaints/{id}/decision`, `GET /admin/stats` | §24 |
 | Sağlık kontrolü | `GET /health` | — |
 
-Randevu mesajlaşması (§19) için veri modeli hazırdır; uç noktalar ve ekran sonraki adımdır. Engelleme ve şikâyet API'si ve Randevularım'daki "Şikâyet et / Engelle" menüsü hazırdır. Admin şikâyet kararı ve istatistikleri için API hazırdır (§24); admin ekranı henüz yoktur.
+Randevu mesajlaşması (§19) yalnızca onaylı randevuda açıktır: tamamlanan veya iptal edilen randevunun mesajları salt okunurdur, engelleme yeni mesajı durdurur (403), her mesajda karşı tarafa `new_message` bildirimi gider. Engelleme ve şikâyet API'si ve Randevularım'daki "Şikâyet et / Engelle" menüsü hazırdır. Admin şikâyet kararı ve istatistikleri için API hazırdır (§24); admin ekranı henüz yoktur.
 
 **Hesap kapatma ve veri saklama (QR-09):** Hesap kapanınca kullanıcı satırı silinmez, ad ve e-posta anonimleştirilir. Mesajlar ve şikâyetler şikâyet delili ile karşı tarafın geçmişi için saklanır. Hesap bilgileri (ad, e-posta) anonimleştirilir, ancak kullanıcının kendi yazdığı metinler (mesaj, şikâyet açıklaması, randevu notu) ve eski bildirim metinleri kişisel bilgi içerebilir; bu nedenle bu kayıtların kişiyi tanımlamadığı veya KVKK ile tamamen uyumlu olduğu iddia edilmez. Saklama süresi ve silme politikası KVKK açısından ayrıca değerlendirilmelidir. Parola değişince önceki tüm oturumlar kapanır (token `iat` < `password_changed_at` → 401). Kabul edilen risk (yeniden kayıtta engellerin sıfırlanması) `docs/api-contract.md` §23'te yazılıdır.
 
@@ -108,10 +109,11 @@ Randevu mesajlaşması (§19) için veri modeli hazırdır; uç noktalar ve ekra
 | Ekran | Rota |
 |---|---|
 | Kayıt, giriş, e-posta doğrulama | `/register`, `/login`, `/verify-email` |
-| Mentor profilim: oluşturma, düzenleme, ders ekleme/çıkarma, harf notu | `/mentor/profile` |
-| Mentor arama ve randevu talebi | `/mentor/search`, `/mentors/{id}/randevu-talebi` |
+| Mentör profilim: oluşturma, düzenleme, ders ekleme/çıkarma, harf notu | `/mentor/profile` |
+| Mentör arama ve randevu talebi | `/mentor/search`, `/mentors/{id}/randevu-talebi` |
 | Randevularım (öğrenci) | `/randevularim` |
 | Mentör takvimi: gelen talepler ve uygun saatler | `/mentor/randevular` |
+| Randevu mesajları: Randevularım ve Mentör takvimi kartlarındaki "Mesajlar" bölümü; "Yeni mesaj" bildiriminden ilgili karta geçiş | `/randevular/{id}/mesajlar` (yönlendirme) |
 | Bildirimler ve menüdeki okunmamış sayacı | `/notifications` |
 | Hesabım: ad güncelleme, parola değiştirme, hesabı kapatma | `/hesabim` |
 
@@ -121,7 +123,7 @@ Ekranlar backend olmadan da denenebilir: `frontend/.env` içinde `VITE_USE_MOCK=
 
 - Doğrulama hatası (422) yanıtlarında gönderilen değer (ör. parola) geri döndürülmez.
 - Giriş ve kayıtta istek sınırı vardır (çok sayıda hatalı denemede 429 ve `Retry-After`).
-- Randevu, takvim ve bildirim uçları e-postası doğrulanmış kullanıcı ister (aksi 403). Kullanıcı kimliği her zaman token'dan alınır.
+- Randevu, mesaj, takvim ve bildirim uçları e-postası doğrulanmış kullanıcı ister (aksi 403). Kullanıcı kimliği her zaman token'dan alınır.
 
 Yeni kayıtlar doğrulanmamış (`is_verified=false`) açılır; kayıt sonrası doğrulama e-postası gönderilir (`POST /auth/verify-email`, `POST /auth/resend-verification`).
 
