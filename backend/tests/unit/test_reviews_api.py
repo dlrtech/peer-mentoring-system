@@ -411,3 +411,49 @@ def test_list_mentor_reviews_invalid_pagination_returns_422(client, scenario, qu
     mentor_id = scenario["mentor_profile_id"]
     res = client.get(f"/mentors/{mentor_id}/reviews?{query}")
     assert res.status_code == 422
+
+
+def _create_approved_ended_ago(session_factory, scenario, ended_ago: timedelta) -> int:
+    with session_factory() as db:
+        now = datetime.now(timezone.utc)
+        slot = MentorAvailabilitySlot(
+            mentor_user_id=scenario["ayse_id"],
+            starts_at=now - ended_ago - timedelta(hours=1),
+            ends_at=now - ended_ago,
+        )
+        db.add(slot)
+        db.flush()
+        appt = Appointment(
+            slot_id=slot.id,
+            course_id=db.query(Course).first().id,
+            mentee_user_id=scenario["mehmet_id"],
+            status="approved",
+        )
+        db.add(appt)
+        db.commit()
+        return appt.id
+
+
+def test_approved_appointment_23h59m_after_end_returns_409(client, session_factory, scenario):
+    appt_id = _create_approved_ended_ago(session_factory, scenario, timedelta(hours=23, minutes=59))
+    res = client.post(
+        f"/appointments/{appt_id}/reviews",
+        json={"rating": 4, "comment": "Henüz 24 saat dolmadı"},
+        headers=_headers(scenario["mehmet_id"]),
+    )
+    assert res.status_code == 409
+
+
+def test_approved_appointment_24h01m_after_end_returns_201_and_keeps_approved(client, session_factory, scenario):
+    appt_id = _create_approved_ended_ago(session_factory, scenario, timedelta(hours=24, minutes=1))
+    res = client.post(
+        f"/appointments/{appt_id}/reviews",
+        json={"rating": 5, "comment": "24 saat geçti, değerlendirme açık"},
+        headers=_headers(scenario["mehmet_id"]),
+    )
+    assert res.status_code == 201
+    assert res.json()["rating"] == 5
+
+    detail = client.get(f"/appointments/{appt_id}", headers=_headers(scenario["mehmet_id"])).json()
+    assert detail["status"] == "approved"
+    assert detail["my_rating"] == 5

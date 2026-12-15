@@ -1,11 +1,9 @@
 ﻿"""Randevu puanlama ve yorum servisi (Faz 5, docs/api-contract.md §25). Sorumlu: Hilal."""
 
-from datetime import datetime
-
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 
 from app.models.appointment import Appointment
 from app.models.appointment_review import AppointmentReview
@@ -18,78 +16,23 @@ from app.schemas.review import (
     ReviewCreate,
     ReviewResponse,
 )
-from app.services.appointment import NOT_FOUND, _lock_users, as_utc, utcnow
+from app.services.appointment import (
+    ALREADY_REVIEWED,
+    MENTEE_ONLY,
+    NOT_REVIEWABLE,
+    as_utc,
+    load_reviewable,
+)
 
-ONLY_MENTEE_CAN_REVIEW = "Bu işlemi yalnızca öğrenci yapabilir."
-REVIEW_WRONG_STATE = "Randevu değerlendirme için uygun durumda değil."
-ALREADY_REVIEWED = "Bu randevu zaten değerlendirilmiş."
+ONLY_MENTEE_CAN_REVIEW = MENTEE_ONLY
+REVIEW_WRONG_STATE = NOT_REVIEWABLE
 MENTOR_NOT_FOUND = "Mentör bulunamadı."
-
-
-def can_review_appointment(
-    appointment: Appointment, role: str, now: datetime
-) -> bool:
-    """Randevu değerlendirilebilir mi (§25).
-    Koşullar: öğrenci tarafı + henüz değerlendirilmemiş + (completed VEYA
-    (approved + bitiş saati geçmiş + mentör hesabı kapatılmış))."""
-    if role != "mentee":
-        return False
-    if appointment.review is not None:
-        return False
-    if appointment.status == "completed":
-        return True
-    if appointment.status == "approved":
-        ends_at = as_utc(appointment.slot.ends_at)
-        mentor = appointment.slot.mentor
-        if ends_at is not None and now >= ends_at and mentor is not None and mentor.deleted_at is not None:
-            return True
-    return False
 
 
 def create_review(
     db: Session, user: User, appointment_id: int, payload: ReviewCreate
 ) -> ReviewResponse:
-    parties = db.execute(
-        select(
-            Appointment.slot_id,
-            Appointment.mentee_user_id,
-            MentorAvailabilitySlot.mentor_user_id,
-        )
-        .join(Appointment.slot)
-        .where(Appointment.id == appointment_id)
-    ).first()
-    if parties is None or user.id not in (parties.mentee_user_id, parties.mentor_user_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND)
-
-    if parties.mentor_user_id == user.id:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, ONLY_MENTEE_CAN_REVIEW)
-
-    # Kilit sırası: slot -> users -> appointment (deadlock önlemi)
-    db.execute(
-        select(MentorAvailabilitySlot.id)
-        .where(MentorAvailabilitySlot.id == parties.slot_id)
-        .with_for_update()
-    )
-    _lock_users(db, parties.mentor_user_id, parties.mentee_user_id)
-
-    appointment = db.scalar(
-        select(Appointment)
-        .where(Appointment.id == appointment_id)
-        .options(
-            selectinload(Appointment.slot).selectinload(MentorAvailabilitySlot.mentor),
-            selectinload(Appointment.review),
-        )
-        .with_for_update(of=Appointment)
-        .execution_options(populate_existing=True)
-    )
-    if appointment is None or appointment.mentee_user_id != user.id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND)
-
-    if appointment.review is not None:
-        raise HTTPException(status.HTTP_409_CONFLICT, ALREADY_REVIEWED)
-
-    if not can_review_appointment(appointment, "mentee", utcnow()):
-        raise HTTPException(status.HTTP_409_CONFLICT, REVIEW_WRONG_STATE)
+    appointment = load_reviewable(db, user, appointment_id)
 
     review = AppointmentReview(
         appointment_id=appointment.id,
