@@ -582,6 +582,7 @@ Tüm uç noktalar `get_verified_user` ister: token yoksa veya geçersizse 401, h
   "mentee": { "id": 12, "full_name": "Mehmet Kaya" },
   "my_role": "mentee",
   "allowed_actions": ["cancel"],
+  "my_rating": null,
   "created_at": "2026-12-09T10:00:00Z",
   "updated_at": "2026-12-09T10:00:00Z",
   "responded_at": null,
@@ -593,7 +594,8 @@ Tüm uç noktalar `get_verified_user` ister: token yoksa veya geçersizse 401, h
 
 - `mentor.id` ve `mentee.id` kullanıcı kimliğidir (`users.id`). `mentor.mentor_id` ise mentörün profil kimliğidir (`mentor_profiles.id`); arama sonucundaki ve `GET /mentors/{mentor_id}/available-slots` yolundaki `mentor_id` ile aynıdır. "Bu mentörden yeni randevu al" bağlantısı için bu alan kullanılır.
 - `my_role`: İsteği yapan kullanıcının bu randevudaki rolü, `mentor` veya `mentee`.
-- `allowed_actions`: İsteği yapan kullanıcının o anda yapabileceği işlemler. Değerler: `approve`, `reject`, `cancel`, `complete`, `message`. `message`, kullanıcının bu randevuya yeni mesaj gönderebileceğini gösterir: yalnız `approved` randevuda ve taraflar arasında engel yokken döner (§19). Taraflardan biri diğerini engellediyse `approve` ve `message` listelenmez; uç noktalar da 403 döner (§21). Frontend butonları bu listeye göre gösterir; iş kurallarını ayrıca tekrarlamaz. Liste o anki zamana göre hesaplanır (ör. başlangıç saati geçince `cancel` listeden çıkar).
+- `allowed_actions`: İsteği yapan kullanıcının o anda yapabileceği işlemler. Değerler: `approve`, `reject`, `cancel`, `complete`, `message`, `review`. `review`, öğrencinin bu randevuyu değerlendirebileceğini gösterir (kural aşağıdaki "Değerlendirme kuralı" alt bölümünde). `message`, kullanıcının bu randevuya yeni mesaj gönderebileceğini gösterir: yalnız `approved` randevuda ve taraflar arasında engel yokken döner (§19). Taraflardan biri diğerini engellediyse `approve` ve `message` listelenmez; uç noktalar da 403 döner (§21). Frontend butonları bu listeye göre gösterir; iş kurallarını ayrıca tekrarlamaz. Liste o anki zamana göre hesaplanır (ör. başlangıç saati geçince `cancel` listeden çıkar).
+- `my_rating`: Öğrencinin bu randevuya verdiği puan (1-5). Henüz değerlendirilmemişse veya isteği yapan mentörse `null`. Randevu listesinde de döner; liste tek sorguyla yüklenir.
 
 ### Durumlar ve geçişler
 
@@ -764,6 +766,24 @@ Bu alt bölüm, puanlama ve yorum özelliğinin kalıcı veri modelini tanımlar
 - Öğrenci hesabı kapatıldığında, öğrencinin yazdığı değerlendirmelerin rating değerleri korunur; comment alanları aynı hesap kapatma transaction'ı içinde NULL yapılır.
 
 Not: Puan, benzersiz randevu ve yorum kısıtları veritabanında korunur. Randevunun değerlendirmeye uygun durumu, bitiş zamanı, mentör hesabının açık/kapalı olması ve değerlendirmeyi yapan kullanıcının randevunun öğrencisi olması servis/API katmanında denetlenir.
+
+### Değerlendirme kuralı (Faz 5, Yusuf)
+
+Kural randevu motorunda tek yerdedir (`services/appointment.py`): randevu nesnesindeki `allowed_actions` içinde `review` ve değerlendirme uç noktasının (Hilal) çağırdığı `load_reviewable(db, user, appointment_id)` aynı kuraldan okur. Frontend "Değerlendir" butonunu `allowed_actions.includes("review")` ile gösterir.
+
+`load_reviewable` randevuyu durum geçişleri ve hesap kapatmayla aynı kilit sırasında yükler (slot → kullanıcılar → randevu) ve kuralları kilitten sonraki güncel satırla denetler. Dönen randevu kilitli kalır; uç nokta değerlendirmeyi aynı transaction'da ekleyip commit eder ve UNIQUE ihlalini (`IntegrityError`) de 409'a çevirir.
+
+| Kod | Durum | `detail` |
+|---|---|---|
+| 401 | Öğrencinin hesabı kapatılmış (kilit beklenirken kapanmış dahil) | "Geçersiz veya eksik kimlik bilgisi." |
+| 403 | İsteği yapan randevunun mentörü | "Değerlendirmeyi yalnızca randevunun öğrencisi yapabilir." |
+| 404 | Randevu yok veya kullanıcı taraf değil (varlık sızdırılmaz) | "Randevu bulunamadı." |
+| 409 | `completed` değil (ve aşağıdaki istisna yok) | "Yalnızca tamamlanmış randevu değerlendirilebilir." |
+| 409 | Randevu zaten değerlendirilmiş | "Bu randevu zaten değerlendirildi." |
+
+İstisna: `approved` randevu, bitiş zamanı geçmişse **ve** mentör hesabını kapatmışsa değerlendirilebilir (tamamlamayı yalnız mentör yapabildiği için bu randevular aksi hâlde hiç değerlendirilemezdi). Kilit beklenirken mentör hesabını kapatırsa kural güncel durumla değerlendirilir.
+
+Eşzamanlılık (`tests/integration/test_review_rules_postgres.py`): aynı randevuya eşzamanlı ikinci değerlendirme UNIQUE kısıtına çarpmadan 409 "Bu randevu zaten değerlendirildi." alır; değerlendirmeyle yarışan öğrenci hesap kapatması 401 ile sonuçlanır ve kayıt oluşmaz.
 
 ## 19. Randevu Mesajları (Faz 5)
 

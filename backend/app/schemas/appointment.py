@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 AppointmentStatus = Literal["pending", "approved", "rejected", "cancelled", "completed"]
-AppointmentAction = Literal["approve", "reject", "cancel", "complete", "message"]
+AppointmentAction = Literal["approve", "reject", "cancel", "complete", "message", "review"]
 
 
 class AppointmentCreate(BaseModel):
@@ -60,6 +60,7 @@ class AppointmentResponse(BaseModel):
     mentee: UserSummary
     my_role: Literal["mentor", "mentee"]
     allowed_actions: list[AppointmentAction]
+    my_rating: int | None = None  # öğrencinin verdiği puan (1-5); yoksa veya mentörse null
     created_at: datetime
     updated_at: datetime
     responded_at: datetime | None
