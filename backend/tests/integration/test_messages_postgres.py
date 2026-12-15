@@ -8,7 +8,6 @@ kilitten önce" sorununun mesajlaşmadaki karşılığı).
 """
 
 import threading
-import time
 from datetime import datetime, timezone
 
 import pytest
@@ -20,7 +19,7 @@ from app.models import Appointment, AppointmentMessage, User, UserBlock
 from app.models.mentor_availability_slot import MentorAvailabilitySlot
 from app.schemas.message import MessageCreate
 from app.services.message import send_message
-from test_appointments_postgres import LOCK_SECONDS, World
+from test_appointments_postgres import World, wait_for_lock_wait
 
 
 @pytest.fixture
@@ -77,8 +76,7 @@ def send_while_change_in_flight(sender_id, appointment_id, change):
 
         thread = threading.Thread(target=worker)
         thread.start()
-        time.sleep(LOCK_SECONDS)
-        assert thread.is_alive(), "gönderme kilidi beklemeliydi"
+        wait_for_lock_wait(holder)  # gönderme kilidi bekliyor
         holder.commit()
         thread.join(timeout=30)
     finally:

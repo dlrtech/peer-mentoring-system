@@ -7,7 +7,6 @@ Senaryolar ve yardımcılar randevu motoru eşzamanlılık testlerinden alınır
 """
 
 import threading
-import time
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -17,7 +16,7 @@ from app.models import User, UserBlock
 from app.schemas.appointment import AppointmentCreate
 from app.services.appointment import create_appointment, transition
 from app.services.block import block_user
-from test_appointments_postgres import LOCK_SECONDS, world  # noqa: F401  (fixture)
+from test_appointments_postgres import wait_for_lock_wait, world  # noqa: F401  (fixture)
 
 
 def run_while_block_in_flight(blocker_id, blocked_id, action):
@@ -46,7 +45,7 @@ def run_while_block_in_flight(blocker_id, blocked_id, action):
 
     thread = threading.Thread(target=worker)
     thread.start()
-    time.sleep(LOCK_SECONDS)
+    wait_for_lock_wait(holder)
     holder.commit()  # engelleme kesinleşir, kilitler bırakılır
     holder.close()
     thread.join(timeout=30)
@@ -102,7 +101,8 @@ def test_block_waits_for_in_flight_request(world):
 
     thread = threading.Thread(target=worker)
     thread.start()
-    assert not done.wait(LOCK_SECONDS)  # kilit tutulurken engelleme tamamlanmıyor
+    wait_for_lock_wait(holder)
+    assert not done.is_set()  # kilit tutulurken engelleme tamamlanmıyor
     holder.rollback()
     holder.close()
     thread.join(timeout=30)

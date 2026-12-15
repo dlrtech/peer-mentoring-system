@@ -15,7 +15,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, or_, select, text
 
 import app.models  # noqa: F401  (tüm modellerin yüklenmesi için)
 from app.database import SessionLocal
@@ -197,6 +197,42 @@ def test_same_mentee_concurrent_requests_to_overlapping_slots_only_one_succeeds(
 
 LOCK_SECONDS = 3      # kilidin tutulduğu süre
 STARTS_IN_SECONDS = 2  # slot, kilit bırakılmadan önce başlar
+LOCK_WAIT_TIMEOUT = 10  # wait_for_lock_wait'in en fazla bekleyeceği süre
+
+
+def wait_for_lock_wait(holder, timeout=LOCK_WAIT_TIMEOUT):
+    """Başka bir bağlantı `holder`'ın tuttuğu bir kilidi gerçekten bekleyene kadar bekler;
+    beklemezse testi düşürür (Tuğba'nın #59 incelemesi). `sleep` + `thread.is_alive()` yalnızca
+    thread'in bitmediğini gösterir, kilitte beklediğini değil. PostgreSQL'e `holder`'ın
+    engellediği bir bağlantı (`pg_blocking_pids`) olup olmadığı sorulur."""
+    holder_pid = holder.scalar(text("SELECT pg_backend_pid()"))
+    probe = SessionLocal()  # holder'ın işlemi açık; soru ayrı bağlantıdan sorulur
+    try:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            blocked = probe.scalar(
+                text("SELECT count(*) FROM pg_stat_activity WHERE :pid = ANY(pg_blocking_pids(pid))"),
+                {"pid": holder_pid},
+            )
+            probe.rollback()  # pg_stat_activity işlem boyunca aynı anlık görüntüyü döner
+            if blocked:
+                return
+            time.sleep(0.05)
+    finally:
+        probe.close()
+    raise AssertionError(f"{timeout} sn içinde hiçbir bağlantı holder'ın (pid {holder_pid}) kilidini beklemedi")
+
+
+def test_wait_for_lock_wait_fails_when_nobody_waits():
+    """Yardımcının kendisi: kilidi bekleyen bağlantı yoksa sessizce geçmez, testi düşürür."""
+    holder = SessionLocal()
+    try:
+        holder.execute(select(func.now()))  # açık işlem, ama kimse beklemiyor
+        with pytest.raises(AssertionError, match="kilidini beklemedi"):
+            wait_for_lock_wait(holder, timeout=0.5)
+    finally:
+        holder.rollback()
+        holder.close()
 
 
 def run_while_user_locked(locked_user_id, action):
@@ -222,7 +258,8 @@ def run_while_user_locked(locked_user_id, action):
 
     thread = threading.Thread(target=worker)
     thread.start()
-    time.sleep(LOCK_SECONDS)
+    wait_for_lock_wait(holder)
+    time.sleep(LOCK_SECONDS)  # işlem kilitte beklerken slot başlar
     holder.rollback()  # kilidi bırak
     holder.close()
     thread.join(timeout=30)
