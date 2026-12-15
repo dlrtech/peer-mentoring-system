@@ -1,8 +1,8 @@
 # Akran Mentörlük Sistemi - Test Sonuçları Raporu
 
-**Son Güncelleme:** 9 Aralık 2026  
+**Son Güncelleme:** 15 Aralık 2026
 **Test Sorumlusu:** Hilal Zeynep Karaca (QA)  
-**Test Edilen Dal:** `feature/hilal-faz4-tests` (`develop` ile senkronize)
+**Test Edilen Dal ve Commit:** `feature/hilal-faz5-tests` (son 791/791 test koşumu `4696df1` üzerinde doğrulandı, PR #67)
 
 ---
 
@@ -95,3 +95,126 @@ PR #33, #35, #36 ve #37 (`GET /mentors/{mentor_id}/available-slots`, `POST /appo
 | `test_list_pagination_invalid_bounds_return_422` | `limit=0`, `limit=101`, `offset=-1` sınır değerlerinin `422` dönmesi | 3 | ✅ Passed |
 | `test_appointment_note_stores_xss_and_sqli_payloads_safely` | `request_note` alanındaki XSS (`<script>`) ve SQLi (`DROP TABLE`, `OR 1=1`) girdilerinin hata sızdırmadan düz metin olarak saklanması | 3 | ✅ Passed |
 | `test_full_notification_chain_actors_and_recipients` | `Talep -> Onay -> İptal` zincirinde bildirimlerin doğru alıcı ve aktör kimlikleriyle oluşması | 1 | ✅ Passed |
+
+
+---
+
+## Faz 4 Kapanış & Faz 5 Ara Regresyon Test Sonuçları (12 Aralık 2026)
+
+**Test Ortamı:** Yerel Geliştirme Ortamı (PostgreSQL 16 + FastAPI Backend + React/Vite Frontend + Playwright)
+**Kapsam:** Faz 4 sonrasındaki tüm modüller (PR #41–#49: Mentör Profil/Ders Ekranları, Bildirim Ekranları, Mentör Takvimi, Engelleme & Şikâyet UC-7, Rate Limit & Güvenlik Paketleri), bağımsız QA sınır/güvenlik testleri ve canlı arayüz regresyon kontrolleri.
+
+### 1. Güncel Otomatik Test Özeti (Tüm Katmanlar)
+
+| Test Katmanı | Araç | Kapsam | Toplam Test | Geçen | Kalan | Durum |
+|---|---|---|---:|---:|---:|---|
+| **Backend Birim & Entegrasyon** | `pytest` | Auth, Profil, Arama, Uygunluk, Randevu Motoru, Bildirimler, Rate-Limit, Engelleme/Şikâyet (UC-7) + Canlı PostgreSQL Eşzamanlılık/Kilit Testleri | **417** | **417** | 0 | ✅ **Geçti** |
+| **Frontend Bileşen & Servis** | `Vitest` | 21 test dosyası: Sayfalar, Kartlar, Formlar, API Servisleri, Saat Dilimi, Okunmamış Bildirim Sayacı ve Güvenlik Aksiyonları | **424** | **424** | 0 | ✅ **Geçti** |
+| **Uçtan Uca (E2E) Smoke** | `Playwright` | Ana Sayfa, `/health`, `/` (Chromium, Firefox, WebKit) | **9** | **9** | 0 | ✅ **Geçti** |
+| **Ara Regresyon Toplamı** | — | **Tüm Test Katmanları Birleşik** | **850** | **850** | **0** | ✅ **Başarılı** |
+
+### 2. Engelleme & Şikâyet (`UC-7`) Genişletilmiş QA Testleri (`pytest`)
+
+PR #43, #47 ve #48 ile sisteme eklenen engelleme (`POST/GET/DELETE /blocks`) ve Şikâyet (`POST /appointments/{id}/complaints`, `GET /complaints`) uç noktaları için yazılan bağımsız QA test sonuçlarıdır:
+
+- **Yeni Eklenen QA Test Dosyası:** `backend/tests/unit/test_blocks_complaints_qa_extended.py` (**7 senaryo**)
+- **Canlı Veritabanı Migration:** `alembic upgrade head` ile `498af8accd3a_add_user_blocks_and_complaints` sürümü PostgreSQL üzerinde doğrulandı.
+
+| Test Fonksiyonu | Doğrulanan QA Senaryosu ve Beklenen Davranış | Senaryo Sayısı | Sonuç |
+|---|---|---:|---|
+| `test_qa_unauthenticated_and_unverified_access_to_blocks_and_complaints` | Token olmadan (`401`) ve e-postasını doğrulamamış hesapla (`403`) engelleme/Şikâyet uç noktalarına erişimin engellenmesi | 1 | ✅ Passed |
+| `test_qa_complaint_description_exact_upper_boundary_2000_chars` | Şikâyet açıklaması için tam üst sınır olan `2000` karakterlik girdinin `201 Created` ile kabul edilmesi | 1 | ✅ Passed |
+| `test_qa_mutual_blocking_and_partial_unblock_still_blocks_appointments` | Karşılıklı engellemede taraflardan biri engeli kaldırsa dahi diğer tarafın engeli sürdüğü sürece yeni randevunun `403` ile engellenmesi | 1 | ✅ Passed |
+| `test_qa_complaint_does_not_implicitly_block_user` | Şikâyet oluşturmanın otomatik engelleme tetiklememesi ve randevu akışını kilitlememesi | 1 | ✅ Passed |
+| `test_qa_invalid_and_negative_ids_on_blocks_and_complaints` | `0` ve negatif ID sınırlarında sistemin hata vermeden `404`/`422` dönmesi | 1 | ✅ Passed |
+| `test_qa_empty_lists_for_clean_user` | Engeli veya Şikâyeti olmayan kullanıcıda `GET /blocks` ve `GET /complaints` yanıtlarının boş `items: []` dönmesi | 1 | ✅ Passed |
+| `test_qa_block_allowed_after_rejected_or_completed_appointment` | Reddedilmiş (`rejected`) randevu sonrasında da güvenlik engellemesinin çalışması | 1 | ✅ Passed |
+
+### 3. Canlı Arayüz & Regresyon Kontrol Listesi (12 Aralık 2026)
+
+| Kontrol Alanı | Doğrulanan Akış ve Beklenen Davranış | Durum |
+| :--- | :--- | :--- |
+| **Sıfırdan Kayıt & E-posta Doğrulama** | Yeni hesap kaydı (`qa.yeni.regresyon@istun.edu.tr`), sarı doğrulama uyarı bandı, tekrar gönderme rate-limit (`429 Too Many Requests`), doğrulama bağlantısı ile hesabın aktifleşmesi | ✅ **Geçti** |
+| **Mentör Profili & Harf Notları (`#41`)** | Doğrulanmış hesapla profil oluşturma/düzenleme, ders ekleme/çıkarma ve harf notu görünümü | ✅ **Geçti** |
+| **Mentör Takvimi & Slot Yönetimi (`#44`)** | Uygun saat (slot) ekleme/silme ve gelen randevu taleplerini yönetme ekranı | ✅ **Geçti** |
+| **Bildirimler & Okunmamış Sayacı (`#42`)** | Randevu talebi sonrası üst menü okunmamış bildirim sayacının artması ve okundu olarak güncellenmesi | ✅ **Geçti** |
+| **Şikâyet Et (`#48`, `UC-7`)** | Randevu kartı `"..."` menüsünden **Şikâyet Et** formunun açılması, doğrulama kuralları ve Şikâyet gönderimi | ✅ **Geçti** |
+| **Engelle & Gizle (`#43`, `#47`, `#48`)** | Randevu kartı `"..."` menüsünden **Engelle** işlemi sonrası mentörün arama sonuçlarından ve müsait saatlerden gizlenmesi | ✅ **Geçti** |
+
+
+---
+
+## Faz 5 Ara Regresyon ve Ön Doğrulama Raporu (13 Aralık 2026)
+
+PR #51 (Hesap Yönetimi - `UC-1`), PR #54 (Randevu Zaman Filtresi) ve Puanlama & Yorum (`§25`) şema doğrulamaları sonrası yerel PostgreSQL migration (`alembic upgrade head`) uygulanarak gerçekleştirilen otomatik ve manuel test sonuçlarıdır.
+
+### 1. Otomatik Test Koşusu Özeti (`pytest`)
+
+| Test Katmanı | Komut / Kapsam | Toplam Test | Geçen | Kalan | Durum |
+|---|---|---:|---:|---:|---|
+| **Backend Birim Testleri** | `pytest tests/unit` (Hesap Yönetimi `#51`, Tarih Filtresi `#54`, Review Şemaları `§25` dahil) | **445** | **445** | 0 | ✅ **Geçti** |
+| **PostgreSQL Entegrasyon Testleri** | `pytest tests/integration` (`alembic upgrade head` sonrası canlı veritabanı kilit ve kısıt testleri) | **67** | **67** | 0 | ✅ **Geçti** |
+| **Backend Toplam** | Tüm Backend Test Paketi | **512** | **512** | **0** | ✅ **Başarılı** |
+
+### 2. Manuel API & Swagger UI Doğrulaması (13 Aralık 2026)
+
+| Kontrol Alanı | Test Edilen Uç / Senaryo | Beklenen ve Gözlemlenen Sonuç | Durum |
+| :--- | :--- | :--- | :--- |
+| **Randevu Zaman Filtresi (`#54`)** | Swagger UI üzerinden `GET /appointments?role=all&limit=20&offset=0&starts_from=2026-12-13T18:09:00Z` | `200 OK` döndü; yalnızca belirtilen zaman damgasından sonraki gelecek randevular (`slot.starts_at > starts_from`) listelendi | ✅ **Geçti** |
+| **Veritabanı Şema Senkronizasyonu (`#51`)** | `alembic upgrade head` ve `python -m app.seed_demo_data` | Hesap kapatma (`deleted_at`) migration'ı sorunsuz uygulandı ve demo verileri yüklendi | ✅ **Geçti** |
+
+---
+
+## Faz 5 — Geçmiş Test Koşusu (512/512) · Randevu Mesajlaşması QA (#59) ve Puanlama & Yorum (§25) Test Sonuçları (15 Aralık 2026)
+
+PR #67 için `e313f59` üzerine uygulanan düzeltmelerle 15 Aralık 2026 tarihinde çalıştırıldı.
+Python 3.12 ve PostgreSQL 17.12 kullanıldı. Boş veritabanına migration zinciri uygulandı,
+dersler ve demo kullanıcıları yüklendi. Bu koşum yalnızca backend kapsamındadır.
+Final regresyonu tüm PR’lar birleştikten sonra aynı `develop` commit’i üzerinden raporlanacaktır.
+
+### 1. Otomatik Test Koşusu Özeti (`pytest`)
+
+| Test Katmanı | Komut / Kapsam | Toplam Test | Geçen | Kalan | Durum |
+|---|---|---:|---:|---:|---|
+| **Backend Birim Testleri** | `pytest tests/unit` (Hesap Yönetimi `#51`, Tarih Filtresi `#54`, Review Şemaları `§25` dahil) | **445** | **445** | 0 | ✅ **Geçti** |
+| **PostgreSQL Entegrasyon Testleri** | `pytest tests/integration` (`alembic upgrade head` sonrası canlı veritabanı kilit ve kısıt testleri) | **67** | **67** | 0 | ✅ **Geçti** |
+| **Backend Toplam** | Tüm Backend Test Paketi | **512** | **512** | **0** | ✅ **Başarılı** |
+
+### 2. Manuel API & Swagger UI Doğrulaması (13 Aralık 2026)
+
+| Kontrol Alanı | Test Edilen Uç / Senaryo | Beklenen ve Gözlemlenen Sonuç | Durum |
+| :--- | :--- | :--- | :--- |
+| **Randevu Zaman Filtresi (`#54`)** | Swagger UI üzerinden `GET /appointments?role=all&limit=20&offset=0&starts_from=2026-12-13T18:09:00Z` | `200 OK` döndü; yalnızca belirtilen zaman damgasından sonraki gelecek randevular (`slot.starts_at > starts_from`) listelendi | ✅ **Geçti** |
+| **Veritabanı Şema Senkronizasyonu (`#51`)** | `alembic upgrade head` ve `python -m app.seed_demo_data` | Hesap kapatma (`deleted_at`) migration'ı sorunsuz uygulandı ve demo verileri yüklendi | ✅ **Geçti** |
+
+---
+
+## Faz 5 — Randevu Mesajlaşması QA (#59) ve Puanlama & Yorum (§25) Test Sonuçları (15 Aralık 2026)
+
+**Güncel Koşum & Commit:** `feature/hilal-faz5-tests` (`4696df1` itibarıyla doğrulanan koşum) — **791/791** geçti (666 birim testi `48.03s` içinde 2 uyarı ile ve 125 PostgreSQL entegrasyon testi `24.86s` içinde olmak üzere toplam 791 test geçti; değerlendirme API testleri birim testlerine dahildir).
+
+**Test Ortamı:** Yerel Geliştirme Ortamı (PostgreSQL 17 + FastAPI Backend)  
+**Yürüten:** Hilal Zeynep Karaca (QA & Puanlama API Sorumlusu)  
+**Test Edilen Dal ve Commit:** `feature/hilal-faz5-tests` (son 791/791 test koşumu `4696df1` üzerinde doğrulandı, PR #67)
+
+### 1. Otomatik Test Koşusu Özeti (`pytest`)
+
+| Test Katmanı | Komut / Kapsam | Toplam Test | Geçen | Kalan | Durum |
+|---|---|---:|---:|---:|---|
+| **Backend Birim Testleri** | `python -m pytest tests/unit` (Mesajlaşma QA #59 + Puanlama API & Sınır Testleri §25 dahil) | **666** | **666** | 0 | ✅ **Geçti** |
+| **PostgreSQL Entegrasyon Testleri** | `python -m pytest tests/integration` (`alembic upgrade head` sonrası eşzamanlılık, tekil kısıt ve KVKK anonimleştirme testleri) | **125** | **125** | 0 | ✅ **Geçti** |
+| **Backend Toplam** | **Tüm Backend Test Paketi** | **791** | **791** | **0** | ✅ **Başarılı** |
+
+### 2. Eklenen Uygulama ve QA Test Dosyaları
+
+- **Puanlama API Uygulaması (§25):**
+  - `backend/app/schemas/review.py`, `backend/app/services/review.py`, `backend/app/routers/reviews.py`
+  - `POST /appointments/{appointment_id}/reviews` (`201 Created`) ve `GET /mentors/{mentor_id}/reviews` (`200 OK`, sayfalama + kimlik gizleme, üç değerlendirme eşiği ve ay içi metin sıralaması)
+  - `GET /appointments` ve `GET /appointments/{appointment_id}` yanıtlarına `my_rating` alanı ile `allowed_actions` listesine `"review"` aksiyonu entegrasyonu
+- **Puanlama API Birim & Sınır Testleri (`backend/tests/unit/test_reviews_api.py` — 37 test):**
+  - Başarı akışları (yorumlu/yorumsuz), mükerrer değerlendirme (`409`), yetki/rol kontrolleri (`401`, `403`, `404`), randevu durum makinesi (`completed` ve bitişten sonra mentör hesabı kapalı veya 24 saat geçmiş `approved`), sınır değerleri (`1..5` katı tam sayı, `bool` reddi, `1000` karakter yorum sınırı, boşluk kırpma), sayfalama (`limit`, `offset`, `has_more`) ve hesap kapatma sonrası yorum anonimleştirme (`comment: null`).
+- **Puanlama PostgreSQL Entegrasyon Testleri (`backend/tests/integration/test_reviews_postgres.py` — 2 test):**
+  - Eşzamanlı mükerrer puanlama yarışında (`Barrier` ile iki paralel oturum) PostgreSQL satır kilidi ve `UNIQUE` kısıtı sayesinde yalnızca bir isteğin `201`, diğerinin `409 Conflict` dönmesi.
+  - Öğrenci hesabı kapatıldığında (`close_account`) PostgreSQL üzerinde `comment` alanının `NULL` yapılması ve `rating` değerinin korunması.
+- **Randevu Mesajlaşması Bağımsız QA Testleri (`backend/tests/unit/test_messages_qa.py` — 9 test):**
+  - Boş mesaj dizisi, sayfalama sınırları (`limit=1`, `limit=100`), `reject` ve `complete` geçişlerinde mesajlaşmanın salt-okunur/kapalı kalması, önceki randevudan gelen engelin yeni randevuya etkisi, engel kaldırılınca mesajlaşmanın geri açılması ve kapanmış hesaplarda gönderim engeli/geçmiş koruması.
