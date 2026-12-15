@@ -75,11 +75,14 @@ Adım 5'te onaylanan randevu üzerinden yapılır.
 2. Ayşe → **Bildirimler** → "Deniz Kaya size mesaj gönderdi." → **Mesajı gör** → Mentör takvimi "Onaylanan" sekmesiyle açılır, o randevunun mesajları açık gelir.
 3. Ayşe yanıtı yazar ve **Ctrl + Enter** ile gönderir.
 4. Deniz → **Bildirimler** → "Ayşe Yılmaz size mesaj gönderdi." → **Mesajı gör** → Randevularım'da konuşma açık gelir.
+
+   Not: **Mesajı gör** bildirimi okundu saymaz. Aynı kişiye ikinci bir mesaj gösterilecekse önce bildirimde **Okundu işaretle**; yoksa yeni bildirim gelmez.
 5. Anlatılacak:
    - Mesajlaşma yalnızca onaylı randevuda açık. Gönderme izni backend'in `allowed_actions` listesindeki `message` ile gelir; ekran kuralı tekrarlamaz. Bekleyen talepte mesaj bölümü yoktur.
    - Tamamlanan veya iptal edilen randevuda eski mesajlar okunur, yenisi gönderilemez (409).
    - Taraflardan biri diğerini engellerse yeni mesaj reddedilir (403); eski mesajlar okunur.
-   - Her mesajda karşı tarafa bildirim, mesajla aynı transaction'da oluşur. Mesaj en fazla 2000 karakter.
+   - Karşı tarafa "Yeni mesaj" bildirimi, mesajla aynı transaction'da oluşur. Aynı randevuda okunmamış mesaj bildirimi varken yenisi üretilmez (20 mesaj 20 bildirim olmaz).
+   - Mesaj en fazla 2000 karakter; kullanıcı başına dakikada en fazla 20 mesaj (429).
    - Mesajlar silinmez: şikâyet açılırsa admin yalnızca o randevunun mesajlarını delil olarak okur (QR-09).
 
 ## 7. Uygunluk takvimi (UC-5) — 1,5 dk · Ayşe
