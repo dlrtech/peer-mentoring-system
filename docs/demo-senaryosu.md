@@ -1,6 +1,6 @@
 # Sunum (Demo) Senaryosu
 
-Yaklaşık süre: 12–14 dakika (uygulama) + kalite bölümü. Senaryo gerçek backend ve PostgreSQL üzerinde baştan sona denenmiştir: Faz 4 adımları tüm Faz 4 PR'ları birleştirilmiş hâliyle, 3–6. adımlar (mesajlaşma dahil) ise #59 ve #60 birleştikten sonra develop üzerinde (15 Aralık).
+Yaklaşık süre: 16–18 dakika (uygulama) + kalite bölümü. Senaryo gerçek backend ve PostgreSQL üzerinde baştan sona denenmiştir: Faz 4 adımları tüm Faz 4 PR'ları birleştirilmiş hâliyle, 3–6. adımlar (mesajlaşma dahil) ise #59 ve #60 birleştikten sonra develop üzerinde (15 Aralık). 10. adım (şikâyet ve admin kararı) admin ekranı dalında denendi (15 Aralık). 9. adım (değerlendirme ve puan) #71 birleştikten sonra develop ve admin ekranı üzerinde denendi (16 Aralık).
 
 ## 1. Hazırlık (sunumdan önce)
 
@@ -11,6 +11,7 @@ python -m alembic upgrade head
 python -m scripts.seed_courses
 python -m scripts.seed_demo_users
 python -m scripts.seed_demo_data
+python -m scripts.make_admin elif@ornek.edu.tr
 python -m uvicorn app.main:app
 ```
 
@@ -28,7 +29,7 @@ python -m uvicorn app.main:app
 **Kontrol listesi:**
 
 - [ ] http://localhost:8000/health → `{"status":"ok"}`
-- [ ] İki ayrı tarayıcı penceresi: biri normal (Ayşe, mentör), biri gizli pencere (Deniz, öğrenci). Aynı pencerede iki hesap açılamaz.
+- [ ] İki ayrı tarayıcı penceresi: biri normal (Ayşe, mentör), biri gizli pencere (Deniz, öğrenci). Oturum sekmeye özeldir (token bellekte); ayrı pencereler hesaplar ekranda karışmasın diye.
 - [ ] Backend terminali görünür (doğrulama bağlantısı için).
 - [ ] **Sayfayı yenileme (F5) yapma:** token yalnızca bellekte tutulur (ekip kararı), yenileyince oturum kapanır. Menüdeki bağlantıları kullan.
 
@@ -37,10 +38,12 @@ python -m uvicorn app.main:app
 | Hesap | Rol | Hazır veri |
 |---|---|---|
 | `dogrulanmis@ornek.edu.tr` (Ayşe Yılmaz) | Mentör | Profil; MAT101 (AA), BYM202 (BA), BYM201; 5 gün × 18:00 ve 19:00 |
-| `deniz@ornek.edu.tr` (Deniz Kaya) | Öğrenci | Profil yok (adım 8'de canlı oluşturulur) |
-| `zeynep@`, `can@`, `elif@ornek.edu.tr` | Mentör | Aramada sonuç çıksın diye profil, ders ve saatler |
+| `deniz@ornek.edu.tr` (Deniz Kaya) | Öğrenci | Profil yok (adım 8'de canlı oluşturulur). Geçmişte tamamlanmış iki randevu: Zeynep ile MAT101 (değerlendirmiş, 5) ve Ayşe ile MAT101 (değerlendirilmemiş, adım 9) |
+| `zeynep@`, `can@`, `elif@ornek.edu.tr` | Mentör | Aramada sonuç çıksın diye profil, ders ve saatler. Zeynep'in 3 değerlendirmesi var (5, 4, 5 → ortalama 4,5); ikisini Can ve Elif öğrenci olarak vermiştir |
 
-`seed_demo_data` tekrar çalıştırılabilir; var olan kayıtlara dokunmaz, eksik saatleri ekler. Prova sonrası temiz başlangıç için boş bir veritabanıyla yeniden kurmak en güvenlisi.
+`elif@ornek.edu.tr` ayrıca `make_admin` ile admin yapılır (adım 10). Admin, taraf olduğu şikâyete karar veremez; bu yüzden admin rolü Ayşe veya Deniz değil, üçüncü bir hesaptır.
+
+`seed_demo_data` tekrar çalıştırılabilir; var olan kayıtlara dokunmaz, eksik saatleri ekler. Geçmiş randevular aynı öğrenci, mentör ve ders için yalnızca bir kez eklenir. Deniz'in hesabı `seed_demo_users`'tan geldiği için sıra önemlidir. Prova sonrası temiz başlangıç için boş bir veritabanıyla yeniden kurmak en güvenlisi.
 
 ## 2. Kayıt ve e-posta doğrulama (UC-1) — 1,5 dk
 
@@ -98,7 +101,38 @@ Adım 5'te onaylanan randevu üzerinden yapılır.
 3. **Profili düzenle** → tanıtımı değiştir → **Kaydet**: yalnız değişen alan gönderilir.
 4. Anlatılacak: tek hesap hem mentör hem mentee (temel kural); not değiştirmek için ders çıkarılıp notuyla yeniden eklenir.
 
-## 9. Kalite bölümü
+## 9. Değerlendirme ve puan (Faz 5, UC-6) — 2 dk · Deniz
+
+Demo verisindeki geçmiş randevular üzerinden yapılır.
+
+1. Deniz → **Randevularım** → **Geçmiş** → Ayşe ile tamamlanmış MAT101 kartında **Değerlendir** → 4 yıldız ("Faydalı") → yorum "Limit sorularını birlikte çözdük, çok yardımcı oldu." → **Değerlendirmeyi gönder** → "Değerlendirmen gönderildi. Teşekkürler!" Kartta "Değerlendirdin: ★★★★☆ 4, Faydalı" görünür. Zeynep ile olan kartta zaten "Değerlendirdin: … 5, Çok faydalı" yazar.
+2. **Mentör ara** → `matematik` → Zeynep'in kartında ortalama **4,5** ve "(3 değerlendirme)". Ayşe'nin kartında "Henüz yeterli değerlendirme yok": tek değerlendirmesi var, ortalama 3 değerlendirmeden sonra gösterilir.
+3. **En az puan** → **4,5+** → yalnızca Zeynep kalır; altta "Yeterli değerlendirmesi (en az 3) olmayan mentörler puan filtresinde gösterilmez." **Tümü** ile iki mentör geri gelir.
+4. Zeynep'in kartında **Randevu talep et** → yan panelde puan özeti, altta **Öğrenci yorumları**: yalnızca yorum metni ve ay görünür; tekil puan ve öğrencinin adı görünmez. (Üçüncü değerlendirmede yorum yok; listede iki yorum var.)
+5. İstenirse 409 (1. adımla birlikte; demo verisinde değerlendirilmemiş tek randevu budur): 1. adımdan önce Deniz için ikinci bir pencerede de giriş yap ve aynı kartta formu aç. 1. adımdaki gönderimden sonra ikinci penceredeki formu gönder → sunucu 409 döner, kart kayıtlı puanla yenilenir ("Değerlendirdin: … 4, Faydalı") ve ekran okuyucuya "Bu randevu zaten değerlendirilmiş." duyurulur.
+6. Anlatılacak:
+   - Değerlendirmeyi yalnızca öğrenci yapar: tamamlanmış randevuda hemen, mentörün tamamlamadığı onaylı randevuda bitişten 24 saat sonra. Böylece mentör tamamlamayı geciktirerek değerlendirmeyi engelleyemez. Düğme backend'in `allowed_actions` listesindeki `review`a bağlıdır; ekran kuralı tekrarlamaz.
+   - Randevu başına tek değerlendirme vardır; gönderildikten sonra değiştirilemez ve silinemez. Eşzamanlı iki gönderimde ikincisi 409 alır (satır kilidi ve `UNIQUE` kısıtı).
+   - Gizlilik (#66): 3 değerlendirmeden önce ortalama gösterilmez. Ortalama 0,5 adımlarına yuvarlanır ve filtre bu yuvarlanmış değere uygulanır. Mentör kartına bir seans önce ve sonra bakarak son öğrencinin puanını hesaplamaya çalışabilir; yuvarlama bunun kesin sonuç verdiği durumları %2–14'e indirir (Mert'in ölçümü, `services/rating.py`). Yorum listesinde tekil puan ve öğrenci adı yoktur, tarih ay olarak gösterilir.
+
+## 10. Şikâyet ve admin kararı (Faz 5, UC-7) — 2 dk · Deniz ve Elif
+
+Adım 6'daki randevu ve mesajları üzerinden yapılır.
+
+1. Deniz → **Randevularım** → onaylı kartta **⋯** → **Şikâyet et** → neden "Hakaret / taciz", kısa açıklama → **Şikâyeti gönder** → "Şikâyetin alındı · SK-2026-0001."
+2. Ayşe'nin penceresinde yeni bir sekme aç, adres çubuğuna `http://localhost:5173/admin` yaz → giriş ekranı → `elif@ornek.edu.tr` → yönetim paneli açılır. (Oturum sekmeye özeldir; Ayşe'nin sekmesi etkilenmez.)
+3. **Genel durum**: kullanıcı, randevu ve şikâyet sayıları. **Açık (1)** sekmesinde şikâyet kartı: takip kodu, neden, şikâyet eden ve edilen, randevu numarası.
+4. **İncele ve karar ver** → randevunun mesajları, "Şikâyet eden / Şikâyet edilen" rozetleriyle, eskiden yeniye.
+5. Önce boş **Kararı kaydet** → "Bir karar seç." ve "Gerekçe en az 10 karakter olmalı." Sonra **Reddet**, gerekçe "Mesaj kayıtlarında hakaret yok; şikâyeti destekleyen kanıt bulunamadı." → **Kararı kaydet** → "SK-2026-0001 için karar kaydedildi: Reddedildi." Sayılar ve sekme sayaçları güncellenir.
+6. **Reddedilen (1)** → kartta karar, kararı veren (Elif Şahin), zaman ve gerekçe.
+7. İstenirse: Deniz'in sekmesinde `/admin` → yeniden giriş → "Bu işlem için yönetici yetkisi gerekir." (şikâyet verisi gelmez).
+8. Anlatılacak:
+   - Şikâyet otomatik ceza doğurmaz; admin mesajlara bakarak gerekçeli karar verir. Karar kesindir ve kimin, ne zaman, hangi gerekçeyle verdiği şikâyet kaydında saklanır (§24).
+   - Admin yalnızca şikâyet açılmış randevunun mesajlarını okuyabilir (QR-09); mesajlar düz metin gösterilir (QR-11).
+   - Yetki sunucuda `is_admin` ile denetlenir. Bu bilgi istemciye gönderilmez, bu yüzden menüde bağlantı yoktur; admin olmayan kullanıcı 403 alır.
+   - Admin taraf olduğu şikâyete karar veremez (403). İki admin aynı anda karar verirse ikincisi 409 alır (satır kilidi); ekranda kart listeden düşer.
+
+## 11. Kalite bölümü
 
 - Testleri canlı çalıştır: `cd backend && python -m pytest tests/unit -q` ve `cd frontend && npm test`.
 - Raporlar: `docs/quality/` (modül bazında McCabe, kapsam, beyaz/kara kutu, hata tohumlama), `docs/test-results.md`.
@@ -106,14 +140,15 @@ Adım 5'te onaylanan randevu üzerinden yapılır.
 
 ## Yedek plan
 
-- **Backend açılmazsa:** `frontend/.env` içine `VITE_USE_MOCK=true` yazıp `npm run dev`. Tüm ekranlar örnek veriyle çalışır; menüde "Örnek veri modu" etiketi görünür. Giriş: `dogrulanmis@ornek.edu.tr`, parola `OrnekParola123` (yalnızca örnek mod). Mesajlaşmayı Randevularım'daki onaylı karttan (Can Demir) göster; örnek bildirimlerdeki **Mesajı gör** bağlantısı her zaman var olan bir randevuya gitmez.
+- **Backend açılmazsa:** `frontend/.env` içine `VITE_USE_MOCK=true` yazıp `npm run dev`. Tüm ekranlar örnek veriyle çalışır; menüde "Örnek veri modu" etiketi görünür. Giriş: `dogrulanmis@ornek.edu.tr`, parola `OrnekParola123` (yalnızca örnek mod). Mesajlaşmayı Randevularım'daki onaylı karttan (Can Demir) göster; örnek bildirimlerdeki **Mesajı gör** bağlantısı her zaman var olan bir randevuya gitmez. Yönetim paneli örnek modda her hesapla açılır (`/admin`, 3 açık şikâyet).
 - **Oturum düştüyse:** yeniden giriş yap; veriler kaybolmaz.
 - **Saatler geçmişte kaldıysa** (sunum ertesi gün kayarsa): `python -m scripts.seed_demo_data` yeni günler için saat ekler.
 
 ## Bilinen sınırlamalar (sorulursa)
 
 - Mesajlar anlık değil: karşı tarafın yeni mesajı, mesaj bölümü yeniden açılınca ya da bildirimden gelince görünür.
-- Engelleme ve şikâyet (§21–22): öğrenci tarafında Randevularım'daki **⋯** menüsünden yapılır. Admin şikâyet kararı için ekran yok; `/docs` (Swagger) üzerinden gösterilebilir.
+- Engelleme ve şikâyet (§21–22): öğrenci tarafında Randevularım'daki **⋯** menüsünden yapılır.
+- Yönetim paneline menüden bağlantı yok (`is_admin` istemciye gönderilmez); adres çubuğuna `/admin` yazılır. Karar taraflara bildirim olarak gitmez.
 - Başka bir mentörün ayrı profil sayfası yok; bilgiler arama kartından taşınır.
 - Bildirimler anlık değil (WebSocket yok); sayaç en geç 1 dakikada güncellenir.
 - Sayfa yenilenince oturum kapanır (token bilinçli olarak tarayıcıda saklanmaz).

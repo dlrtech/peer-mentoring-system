@@ -102,7 +102,7 @@ Böylece aynı mentör aynı dersi birden fazla kez ekleyemez.
 Mentör profilleri ve dersler arasında mentor_courses tablosu
 aracılığıyla çoka çok ilişki kurulur.
 
-Faz 4 ve Faz 5 tablolarının ilişkileri Bölüm 13-18'de verilmiştir.
+Faz 4 ve Faz 5 tablolarının ilişkileri Bölüm 13-19'da verilmiştir.
 
 ## 5. Migration ve Seed Yönetimi
 
@@ -112,7 +112,7 @@ Başlangıç migration sürümü: 64c9b382985b
 
 Ders kodu başlangıç migration'ına dahil edilmiştir.
 
-Migration zinciri tek head olmalıdır. Güncel sıra Bölüm 19'dadır.
+Migration zinciri tek head olmalıdır. Güncel sıra Bölüm 20'dedir.
 
 Ders kataloğu scripts.seed_courses modülü ile yüklenmektedir.
 Seed işlemi tekrar çalıştırıldığında aynı ders koduna sahip
@@ -254,6 +254,7 @@ Bu sonuçlar PR #11 öncesindeki backend sürümüne aittir. Tüm ekip modüller
 | notifications | Uygulama içi bildirimler | 16 |
 | user_blocks | Kullanıcı engelleme | 17 |
 | complaints | Randevuya bağlı şikâyet | 17 |
+| appointment_reviews | Randevu değerlendirmesi (puan ve yorum) | 19 |
 
 İlişkiler:
 
@@ -262,6 +263,7 @@ Bu sonuçlar PR #11 öncesindeki backend sürümüne aittir. Tüm ekip modüller
 - users - appointments: 1 - N (`mentee_user_id`, RESTRICT)
 - courses - appointments: 1 - N (`course_id`, RESTRICT)
 - appointments - appointment_messages: 1 - N (RESTRICT)
+- appointments - appointment_reviews: 1 - 0..1 (`appointment_id` UNIQUE, RESTRICT)
 - appointments - notifications: 1 - N (`appointment_id`, SET NULL)
 - users - user_blocks: engelleyen ve engellenen (CASCADE)
 - appointments - complaints: 1 - N; şikâyet eden ve şikâyet edilen users'a RESTRICT ile bağlıdır
@@ -342,13 +344,16 @@ Aynı mentörün aktif slotları çakışamaz: PostgreSQL'de `tstzrange(starts_a
 `appointment_id` (FK, RESTRICT), `sender_user_id` (FK users, RESTRICT), `body` (Text,
 boş olamaz: `length(trim(body)) > 0`), `created_at`, `read_at`.
 
-Mesajlaşma servisi ve API uçları henüz uygulanmamıştır; `develop`'ta yalnızca veri modeli vardır
-(README'de "sonraki adım"). Aşağıdaki kurallar **planlanan/kararlaştırılan** kurallardır, mevcut
-uygulama davranışı değildir:
+Uçlar: `GET` ve `POST /appointments/{appointment_id}/messages` (bkz. `api-contract.md` §19).
 
-- Mesaj yalnızca `pending` ve `approved` randevuda yazılabilir; `rejected`, `cancelled` ve
-  `completed` durumunda salt okunur olacaktır.
-- Taraf ve engelleme kontrolü her mesaj isteğinde yapılacaktır.
+- Mesaj yalnızca `approved` randevuda yazılabilir; diğer durumlarda gönderim 409 alır.
+- Okuma her durumda açıktır, yalnızca randevunun taraflarına; diğer kullanıcılar 404 alır.
+- Gönderimde engel varsa 403 döner. Eski mesajlar engelden sonra da okunabilir.
+- Gönderim, durum geçişleriyle aynı kilit sırasını izler (slot, kullanıcılar, randevu); iptal,
+  engelleme veya hesap kapatmayla yarışta kontroller kilitten sonraki güncel satırla yapılır.
+- Karşı tarafa `new_message` bildirimi gider; aynı randevuda okunmamış mesaj bildirimi varken
+  yenisi üretilmez.
+- Kullanıcı başına dakikada en fazla 20 mesaj gönderilebilir (429).
 
 ### notifications
 
@@ -366,8 +371,7 @@ bulunur (`ix_notifications_recipient_created`, kısmi `ix_notifications_unread`)
 
 `blocker_user_id` ve `blocked_user_id` (ikisi de users, CASCADE). Çift benzersizdir
 (`uq_user_blocks_pair`) ve kimse kendini engelleyemez (CHECK). Engel, randevu talebinde ve
-onayında kilitlerden sonra kontrol edilir; mesajlaşmada her istekte kontrol edilmesi planlanan
-kuraldır (mesajlaşma uçları henüz yok, bkz. Bölüm 16). Mevcut randevular engelleme ile otomatik
+onayında kilitlerden sonra, mesajlaşmada her gönderimde kontrol edilir (Bölüm 16). Mevcut randevular engelleme ile otomatik
 iptal edilmez.
 
 ### complaints
@@ -428,7 +432,37 @@ Açık token'lar `get_current_user` içinde `deleted_at` kontrolüyle 401 alır.
   değişikliği yapan oturum da). `iat` saniye çözünürlüklü olduğu için en fazla 1 saniyelik
   pencere kalır; daha sıkı iptal gerekirse token'a sürüm sayacı eklenmelidir.
 
-## 19. Migration Zinciri (Faz 5 başlangıcı)
+## 19. Puanlama ve Yorum (Faz 5)
+
+Uçlar: `POST /appointments/{appointment_id}/reviews`, `GET /mentors/{mentor_id}/reviews`
+(bkz. `api-contract.md` §25).
+
+### appointment_reviews
+
+| Alan | Veri tipi | Kısıt |
+|---|---|---|
+| id | Integer | Primary Key |
+| appointment_id | Integer | FK appointments, RESTRICT, UNIQUE, NOT NULL |
+| rating | Integer | NOT NULL, 1-5 (CHECK) |
+| comment | Text | Nullable; doluysa kırpılmış, boş değil, en fazla 1000 karakter (CHECK) |
+| created_at | DateTime (tz) | NOT NULL |
+
+Mentör ve öğrenci kimliği ayrıca saklanmaz; randevu ve slot üzerinden bulunur.
+
+### Kararlar
+
+- **Kim, ne zaman:** yalnızca randevunun öğrencisi değerlendirir. Randevu `completed` olmalı ya da
+  `approved` kalıp bitmiş olmalı; ikinci durumda mentör hesabını kapatmış veya bitişin üzerinden
+  24 saat geçmiş olmalıdır. Kural randevu motorundadır (`load_reviewable`), `allowed_actions`
+  içindeki `review` da oradan gelir.
+- **Tek değerlendirme:** randevu başına bir kayıt; düzenlenemez ve silinemez (ikinci deneme 409).
+- **Ortalama:** mentörün en az 3 değerlendirmesi varsa arama sonucunda 0,5 adımına yuvarlanmış
+  ortalama gösterilir; `min_rating` filtresi bu yuvarlanmış değere uygulanır.
+- **Gizlilik:** yorum listesi tekil puan ve öğrenci kimliği döndürmez, tarih yalnızca ay
+  (`YYYY-MM`, UTC) olarak verilir ve 3'ten az değerlendirmede liste boştur.
+- **Hesap kapatma:** öğrencinin puanı ortalamada kalır, yorum metni `null` yapılır.
+
+## 20. Migration Zinciri (Faz 5)
 
 | Sürüm | Açıklama |
 |---|---|
@@ -442,7 +476,5 @@ Açık token'lar `get_current_user` içinde `deleted_at` kontrolüyle 401 alır.
 | 498af8accd3a | Engelleme ve şikâyet |
 | b7e2c4a91d3f | users.deleted_at (PR #51) |
 | e4a8d2c61f07 | Şikâyet kararı alanları (PR #52) |
-| c3d9f1a7b5e2 | users.password_changed_at (head, token iptali) |
-
-Puanlama ve yorum
-modeli de eklendiğinde bu tablo ve Bölüm 13 güncellenir.
+| c3d9f1a7b5e2 | users.password_changed_at (token iptali) |
+| 699662f57299 | Randevu değerlendirmeleri (`appointment_reviews`, head, PR #58) |

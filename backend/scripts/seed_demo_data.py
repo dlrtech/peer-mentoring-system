@@ -1,4 +1,5 @@
-"""Sunum (demo) verisi: mentör profilleri, dersler ve önümüzdeki günler için uygun saatler.
+"""Sunum (demo) verisi: mentör profilleri, dersler, önümüzdeki günler için uygun saatler ve
+geçmiş, tamamlanmış randevuların değerlendirmeleri.
 
 Kullanım (backend/ klasöründe, migration ve diğer seed komutlarından sonra):
 
@@ -13,6 +14,11 @@ Kullanım (backend/ klasöründe, migration ve diğer seed komutlarından sonra)
 - Tekrar çalıştırılabilir: var olan hesap ve profile dokunulmaz; yalnızca eksik olanlar eklenir.
   Uygun saatler, aynı mentörün aktif bir saatiyle çakışmıyorsa eklenir.
 - Saatler Türkiye saatine göre yarından başlayarak oluşturulur.
+- Puanlama demosu (Faz 5): Zeynep Arslan'ın geçmişte tamamlanmış üç randevusu ve
+  değerlendirmeleri eklenir (5, 4, 5 → gösterilen ortalama 4,5). Deniz Kaya'nın Ayşe Yılmaz ile
+  tamamlanmış ama değerlendirilmemiş bir randevusu eklenir; sunumda "Değerlendir" canlı
+  gösterilir. Deniz seed_demo_users ile oluşturulur, bu yüzden o betik önce çalıştırılmalıdır.
+  Aynı öğrenci, mentör ve ders için tamamlanmış randevu varsa yenisi eklenmez.
 """
 
 import os
@@ -24,6 +30,8 @@ from sqlalchemy import select
 
 from app.database import SessionLocal
 from app.models import Course, User
+from app.models.appointment import Appointment
+from app.models.appointment_review import AppointmentReview
 from app.models.mentor import MentorProfile
 from app.models.mentor_availability_slot import MentorAvailabilitySlot
 from app.models.mentor_course import MentorCourse
@@ -67,6 +75,49 @@ DEMO_MENTORS = [
         "bio": "Fizik I-II ve lineer cebirde konu anlatımı yapabilirim.",
         "courses": [("FIZ101", "AA"), ("FIZ102", "BA"), ("MAT201", "CB")],
         "hours": [13],
+    },
+]
+
+
+# Geçmiş, tamamlanmış randevular (Türkiye saatiyle bugünden days_ago gün önce, hour:00–hour+1:00).
+# rating None ise randevu değerlendirilmemiş kalır. Değerlendirme yapan hesaplar seed_demo_users
+# (Deniz) ve yukarıdaki demo mentörlerdir; aynı hesap hem mentör hem öğrenci olabilir.
+PAST_SESSIONS = [
+    {
+        "mentor": "zeynep@ornek.edu.tr",
+        "mentee": "deniz@ornek.edu.tr",
+        "course": "MAT101",
+        "days_ago": 7,
+        "hour": 10,
+        "rating": 5,
+        "comment": "Türev sorularını adım adım çözdük, çok faydalı oldu.",
+    },
+    {
+        "mentor": "zeynep@ornek.edu.tr",
+        "mentee": "can@ornek.edu.tr",
+        "course": "MAT205",
+        "days_ago": 6,
+        "hour": 14,
+        "rating": 4,
+        "comment": "Çizge konusunu iyi anlattı; süre biraz kısa geldi.",
+    },
+    {
+        "mentor": "zeynep@ornek.edu.tr",
+        "mentee": "elif@ornek.edu.tr",
+        "course": "MAT102",
+        "days_ago": 5,
+        "hour": 10,
+        "rating": 5,
+        "comment": None,
+    },
+    {
+        "mentor": "dogrulanmis@ornek.edu.tr",
+        "mentee": "deniz@ornek.edu.tr",
+        "course": "MAT101",
+        "days_ago": 3,
+        "hour": 18,
+        "rating": None,
+        "comment": None,
     },
 ]
 
@@ -135,14 +186,81 @@ def ensure_slots(db, user, hours, now, counts):
         counts["slots"] += 1
 
 
+def required(db, model, condition, message):
+    row = db.scalar(select(model).where(condition))
+    if row is None:
+        raise RuntimeError(message)
+    return row
+
+
+def has_completed_session(db, mentor, mentee, course):
+    return db.scalar(
+        select(Appointment.id)
+        .join(MentorAvailabilitySlot, MentorAvailabilitySlot.id == Appointment.slot_id)
+        .where(
+            MentorAvailabilitySlot.mentor_user_id == mentor.id,
+            Appointment.mentee_user_id == mentee.id,
+            Appointment.course_id == course.id,
+            Appointment.status == "completed",
+        )
+    ) is not None
+
+
+def ensure_past_session(db, session, now, counts):
+    """Tamamlanmış bir geçmiş randevu (ve varsa değerlendirmesi) ekler. Saat, uygulamadaki gibi
+    mentörün bir uygunluk aralığına bağlanır; aralık yalnızca bu randevu için oluşturulur."""
+    mentor = required(db, User, User.email == session["mentor"], f"Mentör bulunamadı: {session['mentor']}")
+    mentee = required(
+        db,
+        User,
+        User.email == session["mentee"],
+        f"Öğrenci bulunamadı: {session['mentee']}. Önce 'python -m scripts.seed_demo_users' çalıştırın.",
+    )
+    course = required(db, Course, Course.code == session["course"], f"Ders bulunamadı: {session['course']}.")
+    if has_completed_session(db, mentor, mentee, course):
+        return
+    day = now.astimezone(TURKEY).date() - timedelta(days=session["days_ago"])
+    starts = datetime.combine(day, time(session["hour"]), tzinfo=TURKEY)
+    ends = starts + timedelta(hours=1)
+    slot = MentorAvailabilitySlot(mentor_user_id=mentor.id, starts_at=starts, ends_at=ends, is_active=True)
+    db.add(slot)
+    db.flush()
+    appointment = Appointment(
+        slot_id=slot.id,
+        mentee_user_id=mentee.id,
+        course_id=course.id,
+        status="completed",
+        created_at=starts - timedelta(days=2),
+        updated_at=ends + timedelta(hours=1),
+        responded_at=starts - timedelta(days=1),
+        completed_at=ends + timedelta(hours=1),
+        completed_by_user_id=mentor.id,
+    )
+    db.add(appointment)
+    db.flush()
+    counts["past_appointments"] += 1
+    if session["rating"] is not None:
+        db.add(
+            AppointmentReview(
+                appointment_id=appointment.id,
+                rating=session["rating"],
+                comment=session["comment"],
+                created_at=ends + timedelta(hours=3),
+            )
+        )
+        counts["reviews"] += 1
+
+
 def seed_demo_data(db, password, now=None):
     """Demo verisini ekler; eklenen kayıt sayılarını döndürür. Commit çağırana aittir."""
     now = now or datetime.now(TURKEY)
-    counts = {"users": 0, "profiles": 0, "slots": 0}
+    counts = {"users": 0, "profiles": 0, "slots": 0, "past_appointments": 0, "reviews": 0}
     for mentor in DEMO_MENTORS:
         user = get_or_create_user(db, mentor, password, counts)
         ensure_profile(db, user, mentor, counts)
         ensure_slots(db, user, mentor["hours"], now, counts)
+    for session in PAST_SESSIONS:
+        ensure_past_session(db, session, now, counts)
     db.flush()
     return counts
 
@@ -161,6 +279,7 @@ def main():
     print(f"{counts['users']} demo mentör hesabı eklendi.")
     print(f"{counts['profiles']} mentör profili eklendi.")
     print(f"{counts['slots']} uygun saat eklendi.")
+    print(f"{counts['past_appointments']} geçmiş randevu ve {counts['reviews']} değerlendirme eklendi.")
 
 
 if __name__ == "__main__":
