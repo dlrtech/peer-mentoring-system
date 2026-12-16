@@ -7,24 +7,10 @@ import { useEffect, useState } from 'react'
 import { appointmentErrorMessage } from '../../services/appointmentApi.js'
 import { REVIEWS_PAGE_SIZE, listMentorReviews } from '../../services/reviewApi.js'
 import { formatRating, hasRating, noRatingText } from '../../services/reviewRules.js'
+import { formatReviewMonth } from '../../utils/reviewMonth.js'
 import { Star } from './Stars.jsx'
 
 const REVIEWS_HEADING_ID = 'ogrenci-yorumlari'
-
-const reviewMonth = new Intl.DateTimeFormat('tr-TR', {
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-})
-
-// "2026-12" → "Aralık 2026". Eski biçimde tam zaman damgası gelirse de ay olarak gösterilir.
-export function formatReviewMonth(value) {
-  const match = /^(\d{4})-(\d{2})$/.exec(value ?? '')
-  const date = match
-    ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, 1))
-    : new Date(value)
-  return Number.isNaN(date.getTime()) ? '' : reviewMonth.format(date)
-}
 
 // Talep sayfasının yan kartında: büyük ortalama ve yorumlara giden bağlantı.
 export function RatingSummary({ mentor }) {
