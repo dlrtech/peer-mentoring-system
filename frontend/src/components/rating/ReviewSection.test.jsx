@@ -146,7 +146,9 @@ describe('form', () => {
     await openForm(user)
     await user.click(screen.getByRole('radio', { name: '3 yıldız: İdare eder' }))
     await submit(user)
-    await vi.waitFor(() => expect(onReviewed).toHaveBeenCalledWith(fresh))
+    await vi.waitFor(() =>
+      expect(onReviewed).toHaveBeenCalledWith(fresh, { alreadyReviewed: true }),
+    )
     expect(appointmentApi.getAppointment).toHaveBeenCalledWith(97)
     expect(screen.queryByRole('button', { name: 'Değerlendirmeyi gönder' })).not.toBeInTheDocument()
   })

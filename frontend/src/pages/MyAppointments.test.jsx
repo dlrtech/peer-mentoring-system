@@ -14,6 +14,8 @@ vi.mock('../services/appointmentApi.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listAppointments: vi.fn(),
   cancelAppointment: vi.fn(),
+  createReview: vi.fn(),
+  getAppointment: vi.fn(),
 }))
 
 // "⋯" menüsü (Şikâyet et / Engelle) servisi de sahte; ayrıntılı testleri SafetyActions.test.jsx'te.
@@ -210,6 +212,39 @@ describe('filtre ve sayfalama', () => {
       expect.any(Object),
     )
     expect(screen.queryByRole('button', { name: 'Daha fazla göster' })).not.toBeInTheDocument()
+  })
+})
+
+describe('değerlendirme duyurusu', () => {
+  const COMPLETED = appointment(18, 'completed', { allowed_actions: ['review'], my_rating: null })
+
+  async function submitReview(user) {
+    appointmentApi.listAppointments.mockResolvedValue(page([COMPLETED]))
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Değerlendir' }))
+    await user.click(screen.getByRole('radio', { name: '4 yıldız: Faydalı' }))
+    await user.click(screen.getByRole('button', { name: 'Değerlendirmeyi gönder' }))
+  }
+
+  it('başarıda "Değerlendirmen gönderildi" duyurulur', async () => {
+    appointmentApi.createReview.mockResolvedValue({ id: 1, rating: 4 })
+    await submitReview(userEvent.setup())
+    expect(await screen.findByText('Değerlendirmen gönderildi. Teşekkürler!')).toBeInTheDocument()
+  })
+
+  it('409 sonrası kart yenilenir, ama "gönderildi" denmez: "zaten değerlendirilmiş" duyurulur', async () => {
+    appointmentApi.createReview.mockRejectedValue(
+      new ApiError(409, 'Bu randevu zaten değerlendirildi.'),
+    )
+    appointmentApi.getAppointment.mockResolvedValue({
+      ...COMPLETED,
+      my_rating: 5,
+      allowed_actions: [],
+    })
+    await submitReview(userEvent.setup())
+    expect(await screen.findByText('Bu randevu zaten değerlendirilmiş.')).toBeInTheDocument()
+    expect(screen.queryByText('Değerlendirmen gönderildi. Teşekkürler!')).not.toBeInTheDocument()
+    expect(screen.getByText('Değerlendirdin:')).toBeInTheDocument()
   })
 })
 

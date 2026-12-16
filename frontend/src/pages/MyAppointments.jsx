@@ -202,9 +202,14 @@ export default function MyAppointments() {
     setAnnouncement('Randevu iptal edildi.')
   }
 
-  function handleReviewed(updated) {
+  // alreadyReviewed: 409 sonrası kart yenilendi; kullanıcının puanı bu istekle kaydedilmedi.
+  function handleReviewed(updated, { alreadyReviewed = false } = {}) {
     list.replaceItem(updated)
-    setAnnouncement('Değerlendirmen gönderildi. Teşekkürler!')
+    setAnnouncement(
+      alreadyReviewed
+        ? 'Bu randevu zaten değerlendirilmiş.'
+        : 'Değerlendirmen gönderildi. Teşekkürler!',
+    )
   }
 
   // "⋯" menüsü (Şikâyet et / Engelle): sonuçlar ekran okuyucuya da duyurulur.

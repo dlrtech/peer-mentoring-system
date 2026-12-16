@@ -56,7 +56,8 @@ export default function ReviewSection({ appointment, onReviewed }) {
         onCancel={() => setOpen(false)}
         onAlreadyReviewed={(fresh) => {
           setOpen(false)
-          onReviewed(fresh)
+          // İkinci argüman: puan bu istekle kaydedilmedi, zaten vardı (duyuru metni buna bağlı).
+          onReviewed(fresh, { alreadyReviewed: true })
         }}
         onReviewed={(review) => {
           setOpen(false)
