@@ -1,6 +1,6 @@
 # Kalite Raporları: McCabe Karmaşıklığı (Genel Özet)
 
-Sorumlu: Mert Mak · Faz 4, Sistematik Test ve Kalite Güvencesi (iii. modül bazında McCabe karmaşıklığı) · Faz 5'te admin (#52), hesap yönetimi (#51), arayüz yenilemesi (#50) ve token iptali (#56), şikâyet mesajlarına admin erişimi (#61), puanlama veri modeli (#58), mesajlaşma (#59, #60) ve puanlama API'si (#65, #66, #67) ile güncellendi
+Sorumlu: Mert Mak · Faz 4, Sistematik Test ve Kalite Güvencesi (iii. modül bazında McCabe karmaşıklığı) · Faz 5'te admin (#52), hesap yönetimi (#51), arayüz yenilemesi (#50) ve token iptali (#56), şikâyet mesajlarına admin erişimi (#61), puanlama veri modeli (#58), mesajlaşma (#59, #60), puanlama API'si (#65, #66, #67), puanlama arayüzü (#71, #75) ve yönetim paneli (#73, #74) ile güncellendi
 
 Bu dosya projenin tamamı için ölçülen çevrimsel karmaşıklığın özetidir. Modüllerin ayrıntılı raporları (temel yol analizi, kara/beyaz kutu testleri, MI) aynı klasördedir:
 
@@ -13,33 +13,34 @@ Bu dosya projenin tamamı için ölçülen çevrimsel karmaşıklığın özetid
 | Mentör takvimi ve gelen talepler (frontend) | [mentor-calendar.md](mentor-calendar.md) (#44) | Miraç |
 | Bildirim ekranları (frontend) | [notification-screens.md](notification-screens.md) (#42) | Miraç |
 | Admin denetimi: şikâyet kararı, istatistikler (UC-7) | Bu dosya, §3 (#52) | Mert |
+| Yönetim paneli (frontend, UC-7) | [admin-panel.md](admin-panel.md) | Miraç |
 | Hesap yönetimi: ad, parola, hesap kapatma (Faz 5) | Bu dosya, §3 (#51) | Dilara |
 | Token iptali: parola değişince eski oturumlar (Faz 5) | Bu dosya, §3 ve §4 (#56) | Mert |
 | Randevu mesajlaşması (Faz 5) | Bu dosya, §3 ve §4 (#59, #60) | Yusuf, Berat |
-| Puanlama: kural, puanlı arama, değerlendirme uçları (UC-6) | Bu dosya, §3 (#65, #67); arama için [search-module.md](search-module.md) (#66) | Yusuf, Hilal |
+| Puanlama: kural, puanlı arama, değerlendirme uçları ve arayüzü (UC-6) | Bu dosya, §3 ve §4 (#65, #67, #71, #75); arama için [search-module.md](search-module.md) (#66) | Yusuf, Hilal, Berat |
 
 ## 1. Yöntem
 
-- **Ölçüt:** McCabe çevrimsel karmaşıklığı (CC) = karar noktası sayısı + 1. Değer, bir fonksiyonu tam dal kapsamıyla test etmek için gereken en az bağımsız yol sayısıdır (McCabe, 1976).
+- **Ölçüt:** McCabe çevrimsel karmaşıklığı (CC) = karar noktası sayısı + 1. Değer, fonksiyonun kontrol akış grafındaki doğrusal bağımsız yol sayısıdır; temel yol testi (basis path testing) bu yolların her biri için bir test senaryosu ister (McCabe, 1976).
 - **Backend:** radon 6.0.1 (`radon cc`). `if`, `elif`, döngüler, `except`, `and`/`or` ve comprehension koşulları sayılır.
 - **Frontend:** ESLint 9 `complexity` kuralı. Radon'un saydıklarına ek olarak `?:`, `??`, optional chaining (`?.`), varsayılan parametre değerleri ve JSX içindeki koşullu render (`{x && <A/>}`) de sayılır. Bu yüzden frontend değerleri backend ile birebir karşılaştırılamaz; aynı mantık JS'de genelde birkaç puan yüksek çıkar.
 - **Derece ölçeği (radon):** A 1–5 · B 6–10 · C 11–20 · D 21–30 · E 31–40 · F 41+. Frontend için de aynı ölçek kullanıldı.
 - **Kalite kapısı (ekip önerisi):** yeni fonksiyonlarda CC ≤ 10. Aşan fonksiyon PR incelemesinde bölünme gerekçesiyle tartışılır.
-- **Ölçülen sürüm:** backend `develop` @ `f1e002e` (9 Aralık 2026; takvim #33, randevu motoru #35, bildirim API'si #36, saat filtresi #37, hız sınırı #18, güvenlik testleri #23, engelleme ve şikâyet #43 ve #47 dahil). Backend `73d8b25`'e kadar değişmediği için değerleri aynıdır. Frontend `develop` @ `73d8b25` (mentor ekranları #29, profil düzenleme #41, bildirim ekranları #42, mentör takvimi #44, randevu talebi #39, Şikâyet et / Engelle #48 dahil). Backend 14 Aralık 2026'da `feature/mert-admin` @ `874924e` üzerinde yeniden ölçüldü: `develop` @ `17c61e6` (hesap yönetimi #51, tarih filtreleri #54 ve #55 dahil) + admin modülü (#52). Önceki ölçüm (backend ve frontend): 14 Aralık 2026, `develop` @ `b267890` (admin #52 ve arayüz yenilemesi #50 dahil) + token iptali (#56). Önceki backend ölçümü: 15 Aralık 2026, `develop` @ `e8b1a8c` (puanlama veri modeli #58 dahil) + şikâyet mesajları uç noktası (#61); frontend aynı gün `e8b1a8c` üzerinde ölçüldü. **Güncel ölçüm (backend ve frontend):** 15 Aralık 2026, `develop` @ `27602b9` (mesajlaşma #59 ve #60, arama düzeltmesi #62, puanlama kuralı #65, puanlı arama #66, değerlendirme uçları #67 dahil). Ölçüm #67 merge edilmeden önce `d4f486c` + #67 @ `4696df1` üzerinde yapıldı; sonraki commit'ler yalnızca bir test docstring'ini ve `docs/test-results.md`'yi değiştirdiği için değerler aynıdır. #67 yalnızca backend'i değiştirdiği için frontend değerleri `d4f486c` ile aynıdır. Frontend'de #51'in hesap ekranı (`Account.jsx`) ve #50'nin yeni ekranları ilk kez ölçüldü. İlk ölçüm `2556cdd` üzerindeydi; değişim §4'te.
+- **Ölçülen sürüm:** backend `develop` @ `f1e002e` (9 Aralık 2026; takvim #33, randevu motoru #35, bildirim API'si #36, saat filtresi #37, hız sınırı #18, güvenlik testleri #23, engelleme ve şikâyet #43 ve #47 dahil). Backend `73d8b25`'e kadar değişmediği için değerleri aynıdır. Frontend `develop` @ `73d8b25` (mentor ekranları #29, profil düzenleme #41, bildirim ekranları #42, mentör takvimi #44, randevu talebi #39, Şikâyet et / Engelle #48 dahil). Backend 14 Aralık 2026'da `feature/mert-admin` @ `874924e` üzerinde yeniden ölçüldü: `develop` @ `17c61e6` (hesap yönetimi #51, tarih filtreleri #54 ve #55 dahil) + admin modülü (#52). Önceki ölçüm (backend ve frontend): 14 Aralık 2026, `develop` @ `b267890` (admin #52 ve arayüz yenilemesi #50 dahil) + token iptali (#56). Önceki backend ölçümü: 15 Aralık 2026, `develop` @ `e8b1a8c` (puanlama veri modeli #58 dahil) + şikâyet mesajları uç noktası (#61); frontend aynı gün `e8b1a8c` üzerinde ölçüldü. Önceki ölçüm (backend ve frontend): 15 Aralık 2026, `develop` @ `27602b9` (mesajlaşma #59 ve #60, arama düzeltmesi #62, puanlama kuralı #65, puanlı arama #66, değerlendirme uçları #67 dahil). **Güncel ölçülen kod tabanı (backend ve frontend):** 16 Aralık 2026, `develop` @ `c15a531` (puanlama arayüzü #71, yorumlarda UTC ay gruplaması #75, #76 ve #77 dahil) + yönetim paneli (#73 @ `3ad8033`) + gelen taleplerde sekme yarışı düzeltmesi (#74 @ `5ef8bc0`). #73 ve #74 ölçüm sırasında onaylıydı ama henüz merge edilmemişti; ikisi de yalnızca frontend'i değiştirir. Frontend'de #51'in hesap ekranı (`Account.jsx`) ve #50'nin yeni ekranları ilk kez ölçüldü. İlk ölçüm `2556cdd` üzerindeydi; değişim §4'te.
 
 ## 2. Genel sonuç
 
 | | Backend (`backend/app`) | Frontend (`frontend/src`) |
 |---|---|---|
-| Ölçülen fonksiyon/metot | 187 (sınıflarla 256 blok) | 767 |
-| Ortalama CC | **2,41 (A)** | **2,01 (A)** |
-| A (1–5) | 175 | 726 |
-| B (6–10) | 12 | 38 |
+| Ölçülen fonksiyon/metot | 188 (sınıflarla 257 blok) | 959 |
+| Ortalama CC | **2,40 (A)** | **2,03 (A)** |
+| A (1–5) | 176 | 905 |
+| B (6–10) | 12 | 51 |
 | C (11–20) | **0** | **3** |
 | D ve üzeri | 0 | 0 |
 | En yüksek | 9, `services/availability_slot.py: update_slot` ve `services/account.py: close_account` | 14, `pages/Login.jsx: Login` |
 
-Ortalamalar yalnızca fonksiyon ve metotlar üzerinden hesaplandı. Radon'un `--total-average` çıktısı sınıfları da saydığı için daha düşüktür (backend: 256 blok, **2,13**). Test dosyaları ölçüme dahil değildir.
+Ortalamalar yalnızca fonksiyon ve metotlar üzerinden hesaplandı. Radon'un `--total-average` çıktısı sınıfları da saydığı için daha düşüktür (backend: 257 blok, **2,13**). Test dosyaları (`*.test.*` ve `src/test/` altındaki test kurulumu) ölçüme dahil değildir; `src/test/setup.js` (1 fonksiyon, CC 1) sayılırsa frontend toplamı 1 artar, ortalama değişmez.
 
 ## 3. Backend: modül bazında
 
@@ -53,7 +54,7 @@ Yalnızca fonksiyon ve metotlar sayıldı. Pydantic ve SQLAlchemy sınıfların�
 | `services/email_verification.py` | Dilara | 7 | 2,57 | 5 | `seconds_until_resend`, `verify_token` |
 | `services/notification.py` | Yusuf | 7 | 1,86 | 3 | `mark_read` |
 | `services/message.py` | Yusuf | 4 | 1,75 | 3 | `send_message` |
-| `services/review.py` | Hilal | 2 | 3,50 | 5 | `list_mentor_reviews` |
+| `services/review.py` | Hilal | 3 | 3,00 | 5 | `list_mentor_reviews` |
 | `services/rating.py` | Yusuf | 2 | 1,50 | 2 | `as_rating` |
 | `services/block.py` | Mert | 9 | 1,89 | 4 | `other_party` |
 | `services/complaint.py` | Mert | 3 | 1,67 | 2 | `create_complaint`, `list_my_complaints` |
@@ -109,16 +110,19 @@ Mesajlaşma ve puanlama API'si (#59, #65, #66, #67) 22 fonksiyon ekledi; toplam 
 
 Ölçüm sonrası `d4f486c` + #67 @ `4696df1` üzerinde 791 test (666 birim + 125 PostgreSQL entegrasyon) geçti.
 
+Yorum listesinde ay gruplamasını UTC'ye bağlayan düzeltme (#75, Hilal) 1 fonksiyon ekledi: `_utc_year_month` (2: PostgreSQL'de `to_char(timezone('UTC', …))`, SQLite'ta `strftime`). `list_mentor_reviews` 5'te kaldı. Toplam 187'den 188'e çıktı, ortalama 2,41'den 2,40'a indi. Ölçüm sonrası güncel kod tabanında (`c15a531` + #73 + #74) 792 backend testi (666 birim + 126 PostgreSQL entegrasyon) ve 635 frontend testi geçti.
+
 ## 4. Frontend: dosya bazında
 
 | Dosya | Sorumlu | Fonk. | Ort. CC | Maks. CC | En karmaşık |
 |---|---|---|---|---|---|
 | `pages/Login.jsx` | Berat | 7 | 4,71 | **14 (C)** | `Login` bileşeni |
 | `components/appointment/MessageThread.jsx` | Berat | 25 | 2,56 | **12 (C)** | `ThreadBody` |
-| `services/appointmentApi.js` | Berat | 43 | 2,23 | **11 (C)** | `listQuery` |
+| `services/appointmentApi.js` | Berat | 50 | 2,26 | **11 (C)** | `listQuery` |
 | `components/appointment/AppointmentCard.jsx` | Berat | 7 | 4,00 | 10 | `AppointmentCard` |
 | `pages/Notifications.jsx` | Miraç | 33 | 2,00 | 10 | `NotificationList` |
 | `services/messageApi.js` | Berat | 17 | 2,94 | 10 | `messageErrorMessage` |
+| `components/rating/MentorReviews.jsx` | Berat | 20 | 1,75 | 10 | `ReviewList` |
 | `components/VerificationNotice.jsx` | Berat | 13 | 2,38 | 9 | `VerificationNotice` |
 | `pages/Register.jsx` | Berat | 9 | 3,78 | 9 | `validate` |
 | `services/api.js` | Berat | 19 | 3,37 | 8 | `toFieldErrors` |
@@ -128,18 +132,27 @@ Mesajlaşma ve puanlama API'si (#59, #65, #66, #67) 22 fonksiyon ekledi; toplam 
 | `components/mentor/RequestCard.jsx` | Miraç | 9 | 2,33 | 8 | `RequestCard` |
 | `pages/AppointmentMessages.jsx` | Berat | 5 | 3,00 | 7 | `AppointmentMessages` |
 | `pages/AppointmentRequest.jsx` | Berat | 40 | 2,00 | 7 | `handleSubmit`, `SelectStep` |
-| `pages/MentorSearch.jsx` | Miraç | 36 | 1,89 | 7 | `classifyError`, `shortcutNames` |
-| `pages/MyAppointments.jsx` | Berat | 34 | 1,50 | 7 | `AppointmentList` |
-| `services/mentorApi.js` | Miraç | 30 | 1,63 | 7 | `addCourse` |
+| `pages/MentorSearch.jsx` | Miraç | 44 | 1,98 | 7 | `classifyError`, `shortcutNames`, `run` |
+| `pages/MyAppointments.jsx` | Berat | 35 | 1,57 | 7 | `AppointmentList` |
+| `services/mentorApi.js` | Miraç | 30 | 1,83 | 7 | `addCourse` |
 | `services/mentorAppointmentApi.js` | Miraç | 38 | 1,66 | 7 | `mockAllowedActions` |
 | `services/notificationApi.js` | Miraç | 22 | 1,73 | 7 | `checkRange` |
 | `services/notificationFormat.js` | Miraç | 4 | 3,75 | 7 | `relativeTime` |
+| `components/rating/ReviewForm.jsx` | Berat | 11 | 2,73 | 7 | `refreshIfAlreadyReviewed` |
+| `services/reviewRules.js` | Berat | 7 | 3,43 | 7 | `canReview` |
 | `components/MentorCourses.jsx` | Miraç | 21 | 1,95 | 6 | `AddCourseForm` |
 | `components/appointment/SlotPicker.jsx` | Berat | 15 | 1,67 | 6 | `SlotPicker` |
 | `components/home/summary.js` | Berat | 6 | 2,67 | 6 | `collectPages` |
-| `components/mentor/IncomingRequests.jsx` | Miraç | 25 | 1,84 | 6 | `RequestList` |
+| `components/mentor/IncomingRequests.jsx` | Miraç | 28 | 1,93 | 6 | `RequestList` |
+| `components/admin/ComplaintQueue.jsx` | Miraç | 36 | 1,75 | 6 | `ComplaintList` |
+| `components/admin/ComplaintDetail.jsx` | Miraç | 25 | 2,16 | 6 | `DecisionForm` içindeki `handleSubmit` |
+| `services/adminApi.js` | Miraç | 36 | 1,89 | 6 | `adminErrorMessage` |
+| `pages/AdminPanel.jsx` | Miraç | 19 | 1,47 | 6 | `PanelBody` |
+| `components/rating/ReviewSection.jsx` | Berat | 7 | 2,29 | 6 | `ReviewSection` |
+| `services/reviewApi.js` | Berat | 6 | 2,50 | 6 | `listMentorReviews` |
 | `pages/VerifyEmail.jsx` | Berat | 20 | 1,95 | 6 | doğrulama isteğinin `.catch` geri çağrısı |
 | `utils/initials.js` | Berat | 3 | 3,00 | 6 | `initials` |
+| `utils/reviewMonth.js` | Berat | 1 | 5,00 | 5 | `formatReviewMonth` |
 | `components/MentorCard.jsx` | Miraç | 6 | 2,00 | 5 | `MentorCard` |
 | `components/ProfileForm.jsx` | Miraç | 10 | 2,60 | 5 | `ProfileForm`, `TextField` |
 | `components/mentor/SlotManager.jsx` | Miraç | 20 | 1,75 | 5 | form alanlarını çizen `FIELDS.map` geri çağrısı |
@@ -151,17 +164,20 @@ Mesajlaşma ve puanlama API'si (#59, #65, #66, #67) 22 fonksiyon ekledi; toplam 
 | `services/safetyApi.js` | Berat | 30 | 1,40 | 4 | `validateComplaint` |
 | `components/Navbar.jsx` | Berat, Miraç | 21 | 1,67 | 3 | `Navbar`, `UserMenu` |
 | `components/appointment/RequestSummary.jsx` | Berat | 1 | 3,00 | 3 | — |
+| `components/rating/Stars.jsx` | Berat | 3 | 1,67 | 3 | `Stars` |
 | `notifications/UnreadCountContext.jsx` | Miraç | 12 | 1,92 | 3 | `fetchUnreadCount` |
 | `utils/dateTime.js` | Berat | 7 | 1,29 | 3 | `groupSlotsByDay` |
 | `App.jsx` | Berat | 3 | 1,33 | 2 | — |
 | `auth/AuthContext.jsx` | Berat | 9 | 1,11 | 2 | — |
 | `components/PeerVenn.jsx` | Berat | 1 | 2,00 | 2 | — |
+| `components/rating/MentorRating.jsx` | Berat | 1 | 2,00 | 2 | — |
 | `components/appointment/StatusBadge.jsx` | Berat | 1 | 2,00 | 2 | — |
 | `components/appointment/useSafetyRecords.js` | Berat | 17 | 1,06 | 2 | — |
 | `pages/Home.jsx` | Berat | 1 | 2,00 | 2 | — |
 | `services/turkeyTime.js` | Miraç | 7 | 1,29 | 2 | — |
 | `components/auth/AuthLayout.jsx` | Berat | 2 | 1,00 | 1 | — |
 | `components/home/Landing.jsx` | Berat | 3 | 1,00 | 1 | — |
+| `components/admin/formatWhen.js` | Miraç | 1 | 1,00 | 1 | — |
 | `services/accountApi.js` | Dilara | 3 | 1,00 | 1 | — |
 
 Faz 4 ekranları (#39, #41, #42, #44, #48) ve #29'daki bölme ile ölçülen fonksiyon sayısı 166'dan 624'e çıktı, ortalama 2,44'ten 1,95'e düştü. Yeni ekranların hiçbiri kalite kapısını aşmadı; en yüksek değer 9 (`NotificationList`), randevu ve güvenlik ekranlarında 8 (`AppointmentCard`). `pages/MentorProfile.jsx` #41'de `ProfileForm`, `MentorCourses` ve `mentorProfileRules` dosyalarına bölündü: dosyanın en yüksek değeri 9'dan 5'e indi.
@@ -173,6 +189,12 @@ Arayüz yenilemesi (#50), hesap ekranı (#51) ve token iptali (#56) ile fonksiyo
 - **`MessageThread.jsx: ThreadBody` (12, #60):** Mesaj listesinin ekranı. 12'nin 11 karar noktası da ekranda neyin gösterileceğine dair koşullardır (JSX'te koşullu render ve üçlü ifadeler): yükleme hatası, yükleniyor, boş liste veya mesajlar, "Daha fazla" düğmesi ve hatası, boş liste metni, mesaj yazma alanı veya salt okunur notu. Asıl mantık ayrı fonksiyonlardadır ve ayrı ölçülür: sayfalı yükleme `loadMore` (5), gönderim `MessageForm` (5), hata metni `messageErrorMessage`. Değer `Login` ile aynı nedenden yüksektir; kalite kapısını aştığı için not edildi. İstenirse "Daha fazla" bölümü ayrı bir bileşene alınarak kapının altına indirilebilir.
 
 #60 aynı nedenle iki fonksiyonu kapının sınırına getirdi: `AppointmentCard` (8 → 10: mesaj bölümünün koşullu gösterimi ve bildirimden gelindiğinde bölümün açık başlaması, `?.` ile) ve `messageErrorMessage` (10; gerçek karar üç `if`, kalanı `?.`, `&&` ve `??`). `RequestCard` 6'dan 8'e çıktı.
+
+Puanlama arayüzü (#71, Berat; #75–#77 düzeltmeleri), yönetim paneli (#73, Miraç) ve gelen taleplerdeki sekme yarışı düzeltmesi (#74) ile fonksiyon sayısı 767'den 959'a çıktı, ortalama 2,01'den 2,03'e yükseldi. Yeni C yok:
+
+- **Puanlama arayüzü:** yeni dosyalarda en yüksek değer `MentorReviews.jsx: ReviewList` (10, kapının sınırında). 10'un tamamı yorum listesinin ekranında neyin gösterileceğine dair koşullardır (hata, yükleniyor, boş liste metni, sayfa hatası, "Daha fazla" düğmesi ve yükleniyor yazısı); sayfalı yükleme ayrı bir hook'tadır. Değerlendirme kuralı `reviewRules.js: canReview` (7) ekranın ve formun aynı kuralı okumasını sağlar. `appointmentApi.js` örnek veri modundaki değerlendirme kuralıyla (`mockReviewProblem`, 7) 43'ten 50 fonksiyona, `MentorSearch.jsx` puan filtresiyle 36'dan 44 fonksiyona çıktı; en yüksek değerleri değişmedi.
+- **Yönetim paneli:** 5 dosya, 117 fonksiyon, ortalama 1,83, en yüksek 6 (`PanelBody`, `ComplaintList`, `handleSubmit`, `adminErrorMessage`). Değerler [admin-panel.md](admin-panel.md) ile aynıdır.
+- **#74:** `IncomingRequests.jsx` 25'ten 28 fonksiyona çıktı (iptal ve geç yanıt kontrolleri); en yüksek değer 6'da kaldı.
 
 Miraç'ın notlarındaki değerler oxlint ile ölçüldü ([mentor-calendar.md](mentor-calendar.md), [notification-screens.md](notification-screens.md)). oxlint varsayılan parametre değerlerini saymadığı için birkaç fonksiyonda 1 puan fark olabilir (`turkeyTime.js`: oxlint 1, ESLint 9 ile 2). Notlardaki diğer dosyaların en yüksek değerleri bu ölçümle aynıdır.
 
@@ -190,13 +212,13 @@ Frontend'de üç C var: `Login`, #50 ile gelen `listQuery` ve #60 ile gelen `Thr
 
 ## 5. Yorum
 
-- **Backend'de C yok; 187 fonksiyonun 12'si B, en yüksek 9.** Randevu motoru, takvim, bildirim, hız sınırı, engelleme ve şikâyet modülleri eklendikten sonra fonksiyon sayısı üç katından fazla arttı (49 → 187), ortalama ise 2,14 ile 2,42 arasında kaldı (şimdi 2,41). Bunun nedeni katmanlı yapıdır (modüler monolit, bkz. `docs/architecture.md`). Router'lar ince tutulmuş, iş kuralları `services/`, kimlik ve yetki kontrolü `security/` altında. Örneğin `routers/mentors.py` içindeki bütün fonksiyonlar 1'dir; kararlar `services/mentor.py` içinde verilir.
+- **Backend'de C yok; 188 fonksiyonun 12'si B, en yüksek 9.** Randevu motoru, takvim, bildirim, hız sınırı, engelleme ve şikâyet modülleri eklendikten sonra fonksiyon sayısı üç katından fazla arttı (49 → 188), ortalama ise 2,14 ile 2,42 arasında kaldı (şimdi 2,40). Bunun nedeni katmanlı yapıdır (modüler monolit, bkz. `docs/architecture.md`). Router'lar ince tutulmuş, iş kuralları `services/`, kimlik ve yetki kontrolü `security/` altında. Örneğin `routers/mentors.py` içindeki bütün fonksiyonlar 1'dir; kararlar `services/mentor.py` içinde verilir.
 - **Karmaşıklığın toplandığı yerler doğru yerlerdir:** `update_profile` (profil var mı; her alan gönderilmiş ve gerçekten değişmiş mi; değişiklik yoksa gereksiz commit yapılmaz), `add_course` (profil var mı, ders var mı, ders zaten eklenmiş mi), `verify_token` (bilinmeyen, kullanılmış, süresi dolmuş token) `get_current_user` (token yok, geçersiz, kullanıcı DB'de yok, hesap kapatılmış, token parola değişiminden eski) ve `close_account` (yukarıda). Bunlar iş kuralının ve güvenlik kontrolünün kendisidir. Bölmek okunabilirliği artırmadan yalnızca dolaylılık ekler.
 - **Düşük CC her zaman düşük risk demek değildir:** Arama modülünde kuralların çoğu SQL `WHERE` koşullarındadır ve radon bunları saymaz (bkz. [search-module.md](search-module.md)). Engelleme modülü de böyledir: ortalaması 1,89 olsa da kuralları veritabanı kısıtlarında (tekil çift, kendini engelleme yasağı), `NOT EXISTS` alt sorgusunda ve satır kilitlerindedir. Bu yüzden testler CC'ye göre değil iş kurallarına göre de yazıldı. Engelleme ve şikâyet için 23 birim ve 3 PostgreSQL eşzamanlılık testi var. Engelleme kontrolleri ve arama/boş saat filtreleri tek tek kaldırıldığında ilgili test düştü (mutasyon kontrolü). Tek istisna `_lock_pair`: kaldırıldığında test düşmedi, çünkü yabancı anahtar ekleme zaten satır kilidi alıyor. Fonksiyon kilit sırasını randevu motoruyla aynı tutup kilitlenmeyi (deadlock) önlemek için bırakıldı. Admin modülünde de aynı kontrol yapıldı: yetki, taraf, karar kesinliği, 404, durum filtresi ve istatistiklerdeki sıfır doldurma tek tek kaldırıldığında birim testleri düştü. Şikâyet satırı kilidi (`FOR UPDATE`) kaldırıldığında birim testleri düşmedi, çünkü SQLite kilidi sınamıyor. Bunun için eklenen PostgreSQL testi kilitsiz sürümde ikinci adminin ilk kararı ezdiğini yakaladı.
 - **Frontend'deki C değerleri:** `apiRequest` bütün HTTP isteklerinin geçtiği tek noktaydı (token, ağ hatası, iptal, 401). #25'te bölünüp testle korundu. `MentorSearch.handleSubmit` doğrulama, istek iptali ve üç hata durumunu tek fonksiyonda topluyordu. #29'da doğrulama ayrıldı ve değer 2'ye indi. `Login` bileşeninin değeri ise büyük ölçüde JSX'teki koşullu render ve `location.state?.from ?? '/'` gibi ifadelerden geliyor. Bu, ESLint ölçümünün React bileşenlerindeki bilinen yan etkisi; okunabilirlik açısından bölünmesi zorunlu değil. Yine de yeni bir koşul eklendiğinde (#56) değeri artırmak yerine yardımcıya ayrıldı. `listQuery` için de durum benzer: değeri varsayılan parametrelerden geliyor. `ThreadBody` (#60) yine JSX koşullu render'ından yüksek; mantığı ayrı fonksiyonlarda.
-- **Test için anlamı:** CC, dal kapsamı için gereken en az senaryo sayısını verir. Örneğin `get_current_user` için en az 6 yol test edilmeli: geçerli token, token yok, bozuk veya süresi dolmuş token, DB'de olmayan kullanıcı, kapatılmış hesap, parola değişiminden önce verilmiş token. Bu yolların hepsi `test_auth_api.py`, `test_security_attacks.py` (#23) ve `test_account_api.py` (`test_delete_account_anonymizes_and_ends_session` #51, `test_password_change_revokes_older_tokens` #56) içinde var. Parola kontrolü kaldırıldığında #56'nın testi düştü (mutasyon kontrolü).
+- **Test için anlamı:** CC, temel yol testi için gereken doğrusal bağımsız yol sayısını verir; her bağımsız yol için bir senaryo yazılır. Örneğin `get_current_user` için 6 temel yol var: geçerli token, token yok, bozuk veya süresi dolmuş token, DB'de olmayan kullanıcı, kapatılmış hesap, parola değişiminden önce verilmiş token. Bu yolların hepsi `test_auth_api.py`, `test_security_attacks.py` (#23) ve `test_account_api.py` (`test_delete_account_anonymizes_and_ends_session` #51, `test_password_change_revokes_older_tokens` #56) içinde var. Parola kontrolü kaldırıldığında #56'nın testi düştü (mutasyon kontrolü).
 - **Kalite kapısı işe yaradı:** Randevu motorunun ilk sürümü üç fonksiyonda kapıyı aştı (14, 14, 11). Kapı bu fonksiyonları PR aşamasında görünür kıldı ve merge'den önce bölündüler. Aynı ölçümün eşzamanlılık riskini göstermediği de not edildi: o risk PostgreSQL testleri ve mutasyon kontrolüyle ölçüldü ([appointment-module.md](appointment-module.md) §5).
-- **Sınırlılıklar:** CC yalnızca dallanmayı ölçer. Fonksiyon uzunluğunu, iç içe geçme derinliğini, kilitleri ve SQL sorgularının karmaşıklığını ölçmez. Engelleme ve şikâyet modülleri, admin modülü (#52), hesap yönetimi (#51), arayüz yenilemesi (#50), token iptali (#56) ve Faz 4 ekranlarının tamamı (#39, #41, #42, #44, #48) ölçüme eklendi. Puanlama veri modeli (#58), mesajlaşma (#59, #60) ve puanlama API'si (#65, #66, #67) ölçüldü. Puanlama arayüzü (UC-6, Berat) ve admin arayüzü (UC-7, Miraç) develop'a girince yeniden ölçülmelidir.
+- **Sınırlılıklar:** CC yalnızca dallanmayı ölçer. Fonksiyon uzunluğunu, iç içe geçme derinliğini, kilitleri ve SQL sorgularının karmaşıklığını ölçmez. Engelleme ve şikâyet modülleri, admin modülü (#52), hesap yönetimi (#51), arayüz yenilemesi (#50), token iptali (#56) ve Faz 4 ekranlarının tamamı (#39, #41, #42, #44, #48) ölçüme eklendi. Puanlama veri modeli (#58), mesajlaşma (#59, #60), puanlama API'si (#65, #66, #67), puanlama arayüzü (#71) ve yönetim paneli (#73) ölçüldü.
 
 ## 6. Yeniden üretme
 
@@ -216,6 +238,8 @@ python -m radon cc app -nc -s                  # yalnızca C ve üzeri (çıktı
 npx --yes eslint@9 -c ../docs/quality/eslint-complexity.config.mjs src                                    # her fonksiyonun değeri
 npx --yes eslint@9 -c ../docs/quality/eslint-complexity.config.mjs --rule '{"complexity": ["warn", 10]}' src  # yalnızca CC > 10
 ```
+
+Bu komutlar test dosyalarını da sayar. §2 ve §4'teki değerler `*.test.*` dosyaları ve `src/test/` hariç tutularak hesaplandı.
 
 ## Kaynaklar
 
