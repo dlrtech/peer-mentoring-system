@@ -2498,6 +2498,290 @@ a.btn-primary:hover {
   max-width: 52ch;
 }
 
+/* --- Puanlama ve yorum (Faz 5, Berat) --- */
+
+/* Yıldız: dolu safran, boş yalnızca çizgi. Açık temada safran #fff üzerinde 3:1'in altında
+   kaldığı için koyu kahve kontur verilir; puan her yerde metin olarak da yazılır. */
+.star {
+  flex: none;
+  fill: transparent;
+  stroke: var(--color-border-strong);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.star[data-filled] {
+  fill: var(--color-accent);
+  stroke: #8a5a00;
+}
+
+@media (prefers-color-scheme: dark) {
+  .star[data-filled] {
+    stroke: var(--color-accent);
+  }
+}
+
+.stars {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: -3px;
+}
+
+/* Arama kartı: "★ 4,5 (23 değerlendirme)" */
+.mentor-rating {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+}
+
+.mentor-rating-value {
+  font-weight: 700;
+}
+
+.mentor-rating-empty {
+  color: var(--color-text-muted);
+}
+
+/* Arama: "En az puan" seçenekleri */
+.rating-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.rating-filter-label {
+  font-weight: 600;
+  margin-right: var(--space-1);
+}
+
+/* Dar ekranda başlık kendi satırında; düğmeler alt satırda yan yana kalır, ikiye bölünmez. */
+@media (max-width: 479px) {
+  .rating-filter-label {
+    flex-basis: 100%;
+  }
+}
+
+.rating-filter .day-chip {
+  align-items: center;
+  min-width: 56px;
+}
+
+.rating-filter-note {
+  font-size: var(--text-sm);
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+}
+
+/* Randevularım kartı: değerlendirme formu ve verilmiş puan */
+.review-form {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.rating-input {
+  border: 0;
+  padding: 0;
+  margin: 0 0 var(--space-4);
+}
+
+.rating-input legend {
+  font-weight: 600;
+  margin-bottom: var(--space-2);
+}
+
+.rating-input-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.rating-input-stars {
+  display: flex;
+  gap: var(--space-1);
+}
+
+/* 44 px dokunma alanı; odak halkası seçili yıldızın etrafında görünür. */
+.rating-star {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.rating-star:has(input:focus-visible) {
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.rating-input-meaning {
+  margin: 0;
+  min-height: 1.5em;
+  font-weight: 600;
+}
+
+.review-form-hint {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+}
+
+.review-form-warning {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  font-size: var(--text-sm);
+}
+
+.review-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.given-rating {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.given-rating-label {
+  color: var(--color-text-muted);
+}
+
+/* Randevu talebi: yan kartta puan özeti, sol sütunda yorumlar.
+   Geniş ekranda yorumlar formun altında, dar ekranda yan kartın altında durur. */
+.booking-layout > .booking-main {
+  grid-area: main;
+}
+
+.booking-layout > .booking-aside {
+  grid-area: aside;
+}
+
+.booking-layout > .mentor-reviews {
+  grid-area: reviews;
+}
+
+/* Tek sütunda da genişlik sınırlı olsun: aksi hâlde örtük "auto" sütun içeriğin en geniş
+   hâline uyar ve dar ekranda yan panel ile yorumlar sayfayı yatay taşırır. */
+.booking-layout {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'main' 'aside' 'reviews';
+}
+
+@media (min-width: 640px) {
+  .booking-layout {
+    grid-template-areas:
+      'main aside'
+      'reviews aside';
+  }
+}
+
+.rating-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.rating-summary-empty {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.rating-summary-value {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2.75rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.rating-summary-scale {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-weight: 600;
+}
+
+.rating-summary a {
+  font-size: var(--text-sm);
+}
+
+.mentor-reviews-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.mentor-reviews-head h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.mentor-reviews-head h2:focus {
+  outline: none;
+}
+
+.mentor-reviews-head p {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.review-list {
+  list-style: none;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.review-item {
+  padding: var(--space-4) var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.review-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.review-item-date {
+  font-size: var(--text-sm);
+}
+
+.review-item-text {
+  margin: var(--space-2) 0 0;
+  max-width: 70ch;
+  overflow-wrap: anywhere;
+}
+
 /* --- Hesabım (Dilara'nın sayfası, Berat'ın tasarımı) --- */
 
 .account-page {
