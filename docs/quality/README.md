@@ -13,6 +13,7 @@ Bu dosya projenin tamamı için ölçülen çevrimsel karmaşıklığın özetid
 | Mentör takvimi ve gelen talepler (frontend) | [mentor-calendar.md](mentor-calendar.md) (#44) | Miraç |
 | Bildirim ekranları (frontend) | [notification-screens.md](notification-screens.md) (#42) | Miraç |
 | Admin denetimi: şikâyet kararı, istatistikler (UC-7) | Bu dosya, §3 (#52) | Mert |
+| Yönetim paneli (frontend, UC-7) | [admin-panel.md](admin-panel.md) | Miraç |
 | Hesap yönetimi: ad, parola, hesap kapatma (Faz 5) | Bu dosya, §3 (#51) | Dilara |
 | Token iptali: parola değişince eski oturumlar (Faz 5) | Bu dosya, §3 ve §4 (#56) | Mert |
 
