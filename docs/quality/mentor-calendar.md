@@ -11,7 +11,7 @@ Sorumlu: Miraç Arda Seçkin · Sözleşme: `docs/api-contract.md` §18 (randevu
 | `services/mentorAppointmentApi.js` | 5 uç (`GET/POST /availability-slots`, `.../deactivate`, `GET /appointments?role=mentor`, `PATCH /appointments/{id}/{işlem}`); örnek veri modu | 7 |
 | `services/slotRules.js` | Saat formu doğrulaması, durum etiketleri, işlem mesajları (saf fonksiyonlar) | 8 |
 | `services/turkeyTime.js` | Türkiye saatiyle gösterim, `+03:00` ile gönderim | 1 |
-| `components/mentor/IncomingRequests.jsx` | Sekmeler (Onay bekleyen / Onaylanan / Geçmiş), işlemler, sayfalama | 6 |
+| `components/mentor/IncomingRequests.jsx` | Sekmeler (Onay bekleyen / Onaylanan / Geçmiş), işlemler, sayfalama | 7 |
 | `components/mentor/RequestCard.jsx` | Talep kartı; reddet ve iptal için onay kutusu | 6 |
 | `components/mentor/SlotManager.jsx` | Uygun saat listesi, ekleme formu, kaldırma | 5 |
 | `pages/MentorAppointments.jsx` | Yükleme, profil yoksa yönlendirme | 4 |
