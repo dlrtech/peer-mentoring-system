@@ -175,8 +175,12 @@ def test_load_reviewable_rejects_closed_mentee_account(session_factory, world):
 
 
 def approved_ended(session_factory, world, ended_ago):
-    """`ended_ago` önce biten (60 dk'lık) onaylı randevu; mentör hesabı açık."""
-    slot_id = add_slot(session_factory, world["ayse"], NOW - ended_ago - timedelta(hours=1))
+    """`ended_ago` önce biten (60 dk'lık) onaylı randevu; mentör hesabı açık.
+
+    Şimdiki zaman burada alınır, modül yüklenirken alınan NOW değil: tam koşu bir dakikadan
+    uzun sürünce "24 saate 1 dakika kala" sınırı NOW ile aşılıyor ve test rastgele düşüyordu."""
+    now = datetime.now(timezone.utc)
+    slot_id = add_slot(session_factory, world["ayse"], now - ended_ago - timedelta(hours=1))
     return add_appointment(session_factory, slot_id, world["mehmet"], world["mat"], "approved")
 
 
