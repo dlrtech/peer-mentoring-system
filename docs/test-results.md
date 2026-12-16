@@ -252,7 +252,7 @@ Final regresyonu tüm PR’lar birleştikten sonra aynı `develop` commit’i ü
 
 Notlar:
 - `test_review_rules.py::test_approved_is_not_reviewable_before_24_hours` tam koşu bir dakikayı geçince rastgele düşüyordu (zaman modül yüklenirken alınıyordu). #81 ile düzeltildi; bu koşumda tam paket içinde geçti.
-- Yorum listesinin ay gruplaması ile ay etiketi farklı saat dilimine göre hesaplanıyordu; #75 ile UTC'ye bağlandı ve `Europe/Istanbul` oturumunda regresyon testi eklendi (entegrasyon 125 → 126; #73/#80 ile 130).
+- Yorum listesinin ay gruplaması ile ay etiketi farklı saat dilimine göre hesaplanıyordu; #75 ile UTC'ye bağlandı ve `Europe/Istanbul` oturumunda regresyon testi eklendi (entegrasyon 125 → 126; #79'un demo verisi testleriyle 130).
 
 ### 2. Uçtan uca API senaryoları (gerçek backend)
 
@@ -275,12 +275,12 @@ Yukarıdaki temiz ve seed'lenmiş veritabanında `uvicorn` ile ayağa kaldırıl
 
 **Yürüten:** Hilal Zeynep Karaca, 16 Aralık 2026. Kendi yerel ortamında (develop, gerçek backend + PostgreSQL) `docs/demo-senaryosu.md` adımları tarayıcıda izlendi: kayıt ve e-posta doğrulama, mentör arama ve puan filtresi, randevu talebi ve onay, mesajlaşma, değerlendirme (Deniz → Ayşe), 3 değerlendirme eşiğiyle ortalama ve yorum listesi, şikâyet ve engelleme, admin kararı.
 
-**Sonuç:** Aşağıdaki iki gözlem dışında adımlar beklendiği gibi çalıştı. M1 gerçek hataydı ve düzeltildi; M2 tasarım gereği beklenen davranış.
+**Sonuç:** Aşağıdaki iki gözlem dışında adımlar beklendiği gibi çalıştı. M1 gerçek hataydı ve düzeltildi; M2'nin kök nedeni doğrulanmadı ve takipte.
 
 | # | Ekran | Gözlem | Değerlendirme | Durum |
 |---|---|---|---|---|
 | M1 | Randevu talebi → mentör kartındaki "N değerlendirme" bağlantısı | Bağlantıya tıklanınca sayfa "Mentör bilgisi bulunamadı" ekranına düşüyor (`/mentors/<id>/randevu-talebi#ogrenci-yorumlari`). | **Gerçek hata, her seferinde tekrarlanıyor.** Bağlantı düz `<a href="#…">`; tarayıcı yeni bir geçmiş kaydı açıyor, React Router mentör bilgisini taşıyan rota durumunu kaybediyor (`MentorReviews.jsx`, `RatingSummary`). Veri kaybı yok, "Mentör ara" ile dönülüyor; demoda görünür. Düzeltme: #82 (bağlantı adresi değiştirmeden başlığa kaydırma + odak, yeni test). | ✅ Düzeltildi (#82), tarayıcıda tekrar denendi |
-| M2 | Engelleme → Mentör ara | Engelleme sonrası mentör aramada görünmeye devam ediyor; talep gönderilince 403 "Bu kullanıcıyla yeni randevu veya mesaj oluşturulamaz." | **Tasarım kararı, hata değil** (api-contract §18, §21; Mert'in incelemesi): arama yalnızca **aramayı yapanın engellediği** mentörü gizler. Mentör öğrenciyi engellediyse mentör görünmeye devam eder ve talep 403 alır; böylece kimin engellediği aramadan anlaşılmaz. Talebin engellenmesi doğru çalışıyor. Öğrencinin engellediği mentörün aramadan çıktığı temiz veritabanında API ile ve uçtan uca senaryoda (§2) doğrulandı. Gözlemin yapıldığı yerel veritabanında kimin kimi engellediği şu sorguyla görülebilir: `SELECT b.email AS engelleyen, m.email AS engellenen FROM user_blocks ub JOIN users b ON b.id = ub.blocker_user_id JOIN users m ON m.id = ub.blocked_user_id;` | ✅ Beklenen davranış |
+| M2 | Engelleme → Mentör ara | Engelleme sonrası mentör aramada görünmeye devam ediyor; talep gönderilince 403 "Bu kullanıcıyla yeni randevu veya mesaj oluşturulamaz." | **Kök neden doğrulanmadı.** Sözleşmeye göre (api-contract §18, §21) arama yalnızca **aramayı yapanın engellediği** mentörü gizler. Mentör öğrenciyi engellediyse mentör görünmeye devam eder ve talep 403 alır. Gözlem ise öğrencinin **kendi engellediği** mentörün de görünmesini içeriyor; bu, sözleşmeye göre olmaması gereken bir durum. Temiz veritabanında API ile ve uçtan uca senaryoda (§2) öğrencinin engellediği mentör aramadan çıktı, yani gözlem tekrarlanmadı. Gözlemin yapıldığı yerel veritabanında kimin kimi engellediği sorguyla doğrulanmadığı için "mentör öğrenciyi engellemişti" açıklaması bir ihtimal olarak kalıyor. Doğrulamak için yerel veritabanında: `SELECT b.email AS engelleyen, m.email AS engellenen FROM user_blocks ub JOIN users b ON b.id = ub.blocker_user_id JOIN users m ON m.id = ub.blocked_user_id;` Talebin 403 ile engellenmesi her durumda doğru çalıştı. | ⚠️ Tekrarlanmadı, takipte |
 
 ### 4. Final sırasında bulunan ve düzeltilen hatalar
 
@@ -335,4 +335,4 @@ Yukarıdaki temiz ve seed'lenmiş veritabanında `uvicorn` ile ayağa kaldırıl
 
 ### 7. Sonuç
 
-`e7cad20` (develop, `main`'e gidecek sürüm) itibarıyla: tüm otomatik paketler (**1438/1438**) ve **103/103** uçtan uca API senaryosu geçti; migration zinciri boş veritabanında sorunsuz kuruldu. Performans ölçümünde (QR-05) tek kullanıcıda bütün uç noktaların p95 değeri 100 ms'nin altında kaldı. QR-05 için sayısal bir hedef tanımlı olmadığından sonuç ölçüm verisi olarak raporlandı. Manuel testte bulunan arayüz hatası (M1) #82 ile düzeltildi ve tarayıcıda tekrar denenerek doğrulandı. M2 (engelleme sonrası aramada görünme) tasarım gereği beklenen davranış; talep doğru biçimde engelleniyor. **Final regresyonda açık hata yok.**
+`e7cad20` (develop, `main`'e gidecek sürüm) itibarıyla: tüm otomatik paketler (**1438/1438**) ve **103/103** uçtan uca API senaryosu geçti; migration zinciri boş veritabanında sorunsuz kuruldu. Performans ölçümünde (QR-05) tek kullanıcıda bütün uç noktaların p95 değeri 100 ms'nin altında kaldı. QR-05 için sayısal bir hedef tanımlı olmadığından sonuç ölçüm verisi olarak raporlandı. Manuel testte bulunan arayüz hatası (M1) #82 ile düzeltildi ve tarayıcıda tekrar denenerek doğrulandı. M2 (engelleme sonrası aramada görünme) temiz veritabanında ve uçtan uca senaryoda tekrarlanmadı; kök nedeni doğrulanmadığı için takipte. Talep her durumda doğru biçimde engelleniyor. **Final regresyonda doğrulanmış açık hata yok; M2 takipte.**
