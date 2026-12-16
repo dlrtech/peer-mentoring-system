@@ -80,7 +80,7 @@ Testlerde çıkan `httpx` uyarısı (StarletteDeprecationWarning) FastAPI test a
 > `.env` dosyaları ve gerçek parolalar GitHub'a yüklenmez; yalnızca `.env.example` paylaşılır.
 > Her geliştirici kendi yerel PostgreSQL veritabanını kullanır.
 
-## Proje durumu (Faz 4)
+## Proje durumu (Faz 5)
 
 ### Backend API'leri
 
@@ -90,10 +90,11 @@ Testlerde çıkan `httpx` uyarısı (StarletteDeprecationWarning) FastAPI test a
 | Hesap yönetimi (Faz 5) | `PATCH /auth/me`, `POST /auth/change-password`, `POST /auth/delete-account` | §23 |
 | Ders kataloğu | `GET /courses` | §3 |
 | Mentör profili ve dersler | `GET/POST/PATCH /mentors/profile`, `POST /mentors/courses` (isteğe bağlı harf notu), `DELETE /mentors/courses/{course_id}` | §10–12 |
-| Mentör arama | `GET /mentors/search?course_name=...` (isteğe bağlı `available_from` / `available_to` saat filtresi) | §13, §17 |
+| Mentör arama | `GET /mentors/search?course_name=...` (isteğe bağlı `available_from` / `available_to` saat ve `min_rating` puan filtresi) | §13, §17 |
 | Uygunluk takvimi | `GET/POST /availability-slots`, `PATCH /availability-slots/{id}`, `PATCH /availability-slots/{id}/deactivate` | §20 |
 | Randevular | `GET /mentors/{mentor_id}/available-slots`, `POST/GET /appointments`, `GET /appointments/{id}`, `PATCH /appointments/{id}/approve\|reject\|cancel\|complete` | §18 |
 | Randevu mesajları (Faz 5) | `GET /appointments/{appointment_id}/messages`, `POST /appointments/{appointment_id}/messages` | §19 |
+| Puanlama ve yorum (Faz 5) | `POST /appointments/{appointment_id}/reviews`, `GET /mentors/{mentor_id}/reviews` | §25 |
 | Bildirimler | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/{id}/read`, `PATCH /notifications/read-all` | §16 |
 | Engelleme | `POST /blocks`, `GET /blocks`, `DELETE /blocks/{user_id}` | §21 |
 | Şikâyet | `POST /appointments/{appointment_id}/complaints`, `GET /complaints` | §22 |

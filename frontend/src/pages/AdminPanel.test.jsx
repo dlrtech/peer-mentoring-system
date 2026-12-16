@@ -440,8 +440,9 @@ describe('gerekçeli karar', () => {
     expect(screen.getByRole('heading', { name: 'Genel durum' })).toBeInTheDocument()
   })
 
-  it('karar sürerken sekme değişirse yeni sekmenin listesine dokunulmaz', async () => {
-    const user = userEvent.setup()
+  // Karar isteği sürerken başka sekmeye geçilir (Tuğba, #73). O sekmenin listesi tabList ile gelir;
+  // karar isteği testin istediği anda sonuçlanır.
+  async function decideWhileSwitching(user, { tab = 'Haklı bulunan (1)', tabList }) {
     renderPage()
     const card = await openComplaint(user)
     await user.click(await within(card).findByRole('radio', { name: /Haklı bul/ }))
@@ -451,7 +452,13 @@ describe('gerekçeli karar', () => {
     decideComplaint.mockReturnValueOnce(decision.promise)
     await user.click(within(card).getByRole('button', { name: 'Kararı kaydet' }))
 
-    const resolved = complaint(1, {
+    listComplaints.mockReturnValueOnce(tabList)
+    await user.click(screen.getByRole('button', { name: tab }))
+    return decision
+  }
+
+  const resolvedOne = () =>
+    complaint(1, {
       status: 'resolved',
       decision: {
         decided_by: ADMIN,
@@ -459,15 +466,68 @@ describe('gerekçeli karar', () => {
         decided_at: '2026-12-15T12:00:00Z',
       },
     })
-    listComplaints.mockResolvedValueOnce(page([resolved]))
-    await user.click(screen.getByRole('button', { name: 'Haklı bulunan (1)' }))
+
+  const savedNotice = 'SK-2026-0001 için karar kaydedildi: Haklı bulundu.'
+
+  it('karar sürerken sekme değişir, liste şikâyeti zaten içeriyorsa dokunulmaz', async () => {
+    const user = userEvent.setup()
+    const decision = await decideWhileSwitching(user, {
+      tabList: Promise.resolve(page([resolvedOne()])),
+    })
     await screen.findByText(/^Karar: Haklı bulundu/)
 
-    await act(async () => decision.resolve(resolved))
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'SK-2026-0001 için karar kaydedildi: Haklı bulundu.',
-    )
+    await act(async () => decision.resolve(resolvedOne()))
+    expect(await screen.findByRole('status')).toHaveTextContent(savedNotice)
     expect(screen.getByRole('listitem', { name: 'Şikâyet SK-2026-0001' })).toBeInTheDocument()
+    expect(listComplaints).toHaveBeenCalledTimes(2)
+  })
+
+  it('karar kaydedilmeden gelen sekme listesinde şikâyet yoksa ilk sayfa yeniden yüklenir', async () => {
+    const user = userEvent.setup()
+    const decision = await decideWhileSwitching(user, { tabList: Promise.resolve(page([])) })
+    await screen.findByText('Haklı bulunan şikâyet yok.')
+
+    listComplaints.mockResolvedValueOnce(page([resolvedOne()]))
+    await act(async () => decision.resolve(resolvedOne()))
+    expect(
+      await screen.findByRole('listitem', { name: 'Şikâyet SK-2026-0001' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(savedNotice)
+    expect(listComplaints).toHaveBeenCalledTimes(3)
+    expect(listComplaints).toHaveBeenLastCalledWith(
+      { status: 'resolved', limit: 20, offset: 0 },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    )
+  })
+
+  it('sekme listesi henüz gelmeden karar kaydedilirse geç gelen eski liste yok sayılır', async () => {
+    const user = userEvent.setup()
+    const stale = deferred()
+    const decision = await decideWhileSwitching(user, { tabList: stale.promise })
+
+    listComplaints.mockResolvedValueOnce(page([resolvedOne()]))
+    await act(async () => decision.resolve(resolvedOne()))
+    expect(
+      await screen.findByRole('listitem', { name: 'Şikâyet SK-2026-0001' }),
+    ).toBeInTheDocument()
+
+    await act(async () => stale.resolve(page([])))
+    expect(screen.getByRole('listitem', { name: 'Şikâyet SK-2026-0001' })).toBeInTheDocument()
+    expect(screen.queryByText('Haklı bulunan şikâyet yok.')).not.toBeInTheDocument()
+  })
+
+  it('karar sürerken sonuca uymayan sekmeye geçilirse liste yeniden yüklenmez', async () => {
+    const user = userEvent.setup()
+    const decision = await decideWhileSwitching(user, {
+      tab: 'Reddedilen (0)',
+      tabList: Promise.resolve(page([])),
+    })
+    await screen.findByText('Reddedilen şikâyet yok.')
+
+    await act(async () => decision.resolve(resolvedOne()))
+    expect(await screen.findByRole('status')).toHaveTextContent(savedNotice)
+    expect(screen.getByText('Reddedilen şikâyet yok.')).toBeInTheDocument()
+    expect(listComplaints).toHaveBeenCalledTimes(2)
   })
 
   it('taraf olunan şikâyet (403): formda sunucunun metni, kart yerinde kalır', async () => {

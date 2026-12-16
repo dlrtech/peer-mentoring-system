@@ -37,9 +37,9 @@ Sorumlu: Miraç Arda Seçkin · Sözleşme: `docs/api-contract.md` §24 · Backe
 
 | Ölçüt | Sonuç |
 |---|---|
-| McCabe (ESLint 9 `complexity`, README §1'deki yöntem) | 117 fonksiyon, ortalama 1,83, en yüksek 6 (dört fonksiyon). Kapı ≤ 10 |
-| Kapsam (yeni dosyalar) | Satır %99,6, fonksiyon %100, dal %89,0. Kalan dallar: iptal edilen istek, `?? 0` yedekleri, örnek mod varsayılanları |
-| Testler | `adminApi.test.js` 13, `AdminPanel.test.jsx` 18 (31 yeni test); frontend toplamı 554/554 |
+| McCabe (ESLint 9 `complexity`, README §1'deki yöntem) | 120 fonksiyon, ortalama 1,83, en yüksek 6 (dört fonksiyon). Kapı ≤ 10 |
+| Kapsam (yeni dosyalar) | Satır %99,6, fonksiyon %100, dal %90,1. Kalan dallar: iptal edilen istek, `?? 0` yedekleri, örnek mod varsayılanları |
+| Testler | `adminApi.test.js` 13, `AdminPanel.test.jsx` 21 (34 yeni test); frontend toplamı 557/557 |
 | Lint / Prettier / build | Temiz |
 
 **Kara kutu.** Gerekçe sınırları test edildi: kırpılınca 9 ve 10 karakter, 2000 ve 2001 karakter. Hata sınıfları da sınandı:
@@ -70,6 +70,7 @@ Sorumlu: Miraç Arda Seçkin · Sözleşme: `docs/api-contract.md` §24 · Backe
 5. Alt sınır 10 yerine 9 yapıldı.
 6. Düzeltilen alanın hatası temizlenmedi.
 7. Sekme değişince süren "Daha fazla göster" isteği iptal edilmedi ve karar sonrası kart her sekmede listeden çıkarıldı (üç test düştü).
+8. Karar sürerken sonucun sekmesine geçildiğinde, şikâyet o sekmenin listesinde yokken liste yeniden yüklenmedi (iki test düştü; sonuca uymayan sekme ve şikâyeti zaten içeren liste testleri, gereksiz yeniden yüklemeyi sınar).
 
 ## Uçtan uca deneme (15 Aralık, gerçek backend ve PostgreSQL, Playwright)
 

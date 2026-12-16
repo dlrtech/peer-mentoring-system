@@ -1,5 +1,6 @@
 // Mentöre gelen randevu talepleri (sorumlu: Miraç). Sözleşme: docs/api-contract.md §18.
 // Sekmeler: Onay bekleyen / Onaylanan / Geçmiş. İşlem sonrası kart, sekmeye artık uymuyorsa listeden çıkar.
+// Sekme değişince süren "Daha fazla göster" isteği iptal edilir; işlem yanıtı o an açık sekmeye göre uygulanır.
 
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
@@ -120,33 +121,53 @@ export default function IncomingRequests() {
   const [loadingMore, setLoadingMore] = useState(false)
   const [notice, setNotice] = useState(null)
   const headingRef = useRef(null)
+  const moreRef = useRef(null) // süren "Daha fazla göster" isteğinin AbortController'ı
+  const filterRef = useRef(filter) // işlem yanıtı geldiğinde açık olan sekme
+
+  useEffect(() => () => moreRef.current?.abort(), [])
 
   const showLoading = () => setState((current) => ({ ...current, status: 'loading' }))
 
+  function cancelMore() {
+    moreRef.current?.abort()
+    moreRef.current = null
+    setLoadingMore(false)
+  }
+
   function chooseFilter(key) {
     if (key === filter) return
+    cancelMore()
+    filterRef.current = key
     setNotice(null)
     showLoading()
     setFilter(key)
   }
 
   function reload() {
+    cancelMore()
     showLoading()
     setAttempt((value) => value + 1)
   }
 
   async function handleAction(appointment, action) {
+    const startFilter = filterRef.current
     setBusy({ id: appointment.id, action })
     setNotice(null)
     try {
       const updated = await actOnRequest(appointment.id, action)
-      const keep = REQUEST_FILTERS[filter].statuses.includes(updated.status)
-      setState((current) => ({
-        ...current,
-        items: keep
-          ? current.items.map((item) => (item.id === updated.id ? updated : item))
-          : current.items.filter((item) => item.id !== updated.id),
-      }))
+      const keep = REQUEST_FILTERS[filterRef.current].statuses.includes(updated.status)
+      if (keep && filterRef.current !== startFilter) {
+        // Sekme işlem sürerken değişti: açık listenin isteği işlemden önce sonuçlanmış olabilir,
+        // kart listede olmayabilir. Liste yeniden yüklenir (süren ilk istek de iptal edilir).
+        reload()
+      } else {
+        setState((current) => ({
+          ...current,
+          items: keep
+            ? current.items.map((item) => (item.id === updated.id ? updated : item))
+            : current.items.filter((item) => item.id !== updated.id),
+        }))
+      }
       setNotice({ type: 'success', text: actionDoneMessage(action, updated) })
       headingRef.current?.focus()
     } catch (error) {
@@ -159,10 +180,16 @@ export default function IncomingRequests() {
   }
 
   async function handleLoadMore() {
+    const controller = new AbortController()
+    moreRef.current = controller
     setLoadingMore(true)
     try {
       const { statuses } = REQUEST_FILTERS[filter]
-      const next = await listRequests({ statuses, limit: PAGE_SIZE, offset: state.items.length })
+      const next = await listRequests(
+        { statuses, limit: PAGE_SIZE, offset: state.items.length },
+        { signal: controller.signal },
+      )
+      if (controller.signal.aborted) return
       setState((current) => ({
         ...current,
         items: [
@@ -172,9 +199,13 @@ export default function IncomingRequests() {
         hasMore: next.has_more,
       }))
     } catch (error) {
+      if (controller.signal.aborted) return
       setNotice({ type: 'error', text: `Daha fazla talep yüklenemedi: ${detailMessage(error)}` })
     } finally {
-      setLoadingMore(false)
+      if (moreRef.current === controller) {
+        moreRef.current = null
+        setLoadingMore(false)
+      }
     }
   }
 

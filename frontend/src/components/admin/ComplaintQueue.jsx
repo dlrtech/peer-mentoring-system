@@ -194,11 +194,16 @@ export default function ComplaintQueue({ counts, onChanged }) {
   const [notice, setNotice] = useState(null)
   const headingRef = useRef(null)
   // Sekme değişince süren istekler eski sekmeye aittir (Tuğba, #73 incelemesi): "Daha fazla
-  // göster" isteği iptal edilir, karar yanıtı da yalnız "Açık" listesi görünüyorsa listeye dokunur.
+  // göster" isteği iptal edilir, karar yanıtı da yalnız "Açık" listesi görünüyorsa listeden çıkarır.
   const moreRef = useRef(null)
   const filterRef = useRef(filter)
+  // Son çizilen liste: karar yanıtı geldiğinde yeni sekmede şikâyetin görünüp görünmediğine bakılır.
+  const stateRef = useRef(state)
 
   useEffect(() => () => moreRef.current?.abort(), [])
+  useEffect(() => {
+    stateRef.current = state
+  })
 
   const showLoading = () => setState((current) => ({ ...current, status: 'loading' }))
 
@@ -238,14 +243,27 @@ export default function ComplaintQueue({ counts, onChanged }) {
     onChanged?.()
   }
 
+  // Karar sürerken sonucun sekmesine geçildiyse (Tuğba, #73): o sekmenin listesi karar kaydedilmeden
+  // önce gelmiş olabilir. Şikâyet listede yoksa (ya da liste henüz gelmediyse) ilk sayfa yeniden
+  // yüklenir; süren istek de iptal edilir. Liste şikâyeti zaten içeriyorsa dokunulmaz.
+  function missingFromTab(updated) {
+    if (filterRef.current !== updated.status) return false
+    const current = stateRef.current
+    return current.status !== 'ready' || !current.items.some((item) => item.id === updated.id)
+  }
+
+  function decided(updated) {
+    if (missingFromTab(updated)) reload()
+    finish(updated.id, {
+      type: 'success',
+      text: `${complaintCode(updated)} için karar kaydedildi: ${complaintStatusLabel(updated.status)}.`,
+    })
+  }
+
   const handlers = {
     onRetry: reload,
     onToggle: (id) => setOpenId((current) => (current === id ? null : id)),
-    onDecided: (updated) =>
-      finish(updated.id, {
-        type: 'success',
-        text: `${complaintCode(updated)} için karar kaydedildi: ${complaintStatusLabel(updated.status)}.`,
-      }),
+    onDecided: decided,
     // 404 / 409: şikâyet silinmiş ya da başka bir admin karar vermiş.
     onGone: (complaint, message) =>
       finish(complaint.id, { type: 'error', text: `${complaintCode(complaint)}: ${message}` }),
