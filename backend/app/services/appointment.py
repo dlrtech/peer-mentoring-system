@@ -5,7 +5,7 @@ Durum geçişleri, çakışma kontrolü, eşzamanlılık kilitleri ve bildirim o
 allowed_actions listesi hem de PATCH uç noktaları onu kullanır.
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy import and_, exists, or_, select
@@ -17,6 +17,7 @@ from app.models.mentor import MentorProfile
 from app.models.mentor_availability_slot import MentorAvailabilitySlot
 from app.models.mentor_course import MentorCourse
 from app.models.user import User
+from app.models.user_block import UserBlock
 from app.schemas.appointment import (
     AppointmentCreate,
     AppointmentListResponse,
@@ -26,7 +27,7 @@ from app.schemas.appointment import (
     SlotSummary,
     UserSummary,
 )
-from app.services.block import blocked_by_viewer, ensure_not_blocked
+from app.services.block import blocked_by_viewer, ensure_not_blocked, is_blocked_between
 from app.services.notification import add_notification
 
 ACTIVE_STATUSES = ("pending", "approved")
@@ -34,12 +35,34 @@ ACTIVE_STATUSES = ("pending", "approved")
 SLOT_TAKEN_STATUSES = ("pending", "approved", "completed")
 ALL_STATUSES = ("pending", "approved", "rejected", "cancelled", "completed")
 TRANSITION_ACTIONS = ("approve", "reject", "cancel", "complete")
+# allowed_actions'ta listelenen işlemler: durum geçişleri, mesaj gönderme (§19) ve
+# değerlendirme (Faz 5). Değerlendirme kaydını Hilal'in uç noktası yazar; kuralı burada
+# tek yerde durur: hem allowed_actions hem load_reviewable() _rejection() üzerinden okur.
+LISTED_ACTIONS = TRANSITION_ACTIONS + ("message", "review")
+# Taraflar arasında engel varken yapılamayan işlemler (#43: onay yeni bir taahhüttür).
+BLOCKABLE_ACTIONS = ("approve", "message")
 MENTOR_ONLY_ACTIONS = ("approve", "reject", "complete")
+MENTEE_ONLY_ACTIONS = ("review",)
 VALID_FROM = {
     "approve": ("pending",),
     "reject": ("pending",),
     "cancel": ("pending", "approved"),
     "complete": ("approved",),
+    # Faz 5 kararı: mesajlaşma yalnız onaylı randevuda açık; kapanmışta eski mesajlar okunur.
+    "message": ("approved",),
+    # `approved` yalnız istisna içindir (bkz. _review_problem).
+    "review": ("completed", "approved"),
+}
+WRONG_STATE = "Randevu bu işlem için uygun durumda değil."
+NOT_REVIEWABLE = "Randevu henüz değerlendirmeye açık değil."
+# Mentör onaylı randevuyu "tamamlandı" yapmazsa öğrenci bu süreden sonra mentörü beklemeden
+# değerlendirebilir (Mert'in #65 incelemesi; Hilal ve Tuğba onayladı). Durum değişmez.
+REVIEW_GRACE_PERIOD = timedelta(hours=24)
+ALREADY_REVIEWED = "Bu randevu zaten değerlendirildi."
+MENTEE_ONLY = "Değerlendirmeyi yalnızca randevunun öğrencisi yapabilir."
+STATE_ERRORS = {
+    "message": "Mesajlaşma yalnızca onaylanmış randevularda açıktır.",
+    "review": NOT_REVIEWABLE,
 }
 
 NOT_FOUND = "Randevu bulunamadı."
@@ -72,6 +95,7 @@ def _with_relations(statement):
         .selectinload(User.mentor_profile),
         selectinload(Appointment.mentee),
         selectinload(Appointment.course),
+        selectinload(Appointment.review),  # "review" ve my_rating için; listede N+1 olmaz
     )
 
 
@@ -96,6 +120,8 @@ def _role_problem(action: str, current: str, role: str) -> HTTPException | None:
     """Rol kuralları: kim hangi işlemi yapabilir (403)."""
     if action in MENTOR_ONLY_ACTIONS and role != "mentor":
         return _error(status.HTTP_403_FORBIDDEN, "Bu işlemi yalnızca mentör yapabilir.")
+    if action in MENTEE_ONLY_ACTIONS and role != "mentee":
+        return _error(status.HTTP_403_FORBIDDEN, MENTEE_ONLY)
     if action == "cancel" and current == "pending" and role == "mentor":
         return _error(
             status.HTTP_403_FORBIDDEN,
@@ -121,6 +147,27 @@ def _time_problem(
     return None
 
 
+def _approved_open_for_review(slot: MentorAvailabilitySlot, now: datetime) -> bool:
+    """Tamamlanmamış onaylı randevu ne zaman değerlendirilebilir: randevu bittiyse ve ya
+    mentör hesabını kapatmışsa (Berat'ın #51 notu) ya da bitişin üzerinden
+    REVIEW_GRACE_PERIOD geçmişse (Mert'in #65 notu). Tamamlamayı yalnız mentör yapabildiği
+    için aksi hâlde mentör değerlendirmeyi süresiz engelleyebilirdi."""
+    ends_at = as_utc(slot.ends_at)
+    if now < ends_at:
+        return False
+    return slot.mentor.deleted_at is not None or now >= ends_at + REVIEW_GRACE_PERIOD
+
+
+def _review_problem(appointment: Appointment, now: datetime) -> HTTPException | None:
+    """Değerlendirmeye özgü kurallar (409): randevu başına tek değerlendirme; `approved`
+    randevu yalnız _approved_open_for_review() koşulunda."""
+    if appointment.review is not None:
+        return _error(status.HTTP_409_CONFLICT, ALREADY_REVIEWED)
+    if appointment.status == "approved" and not _approved_open_for_review(appointment.slot, now):
+        return _error(status.HTTP_409_CONFLICT, NOT_REVIEWABLE)
+    return None
+
+
 def _rejection(
     action: str, appointment: Appointment, role: str, now: datetime
 ) -> HTTPException | None:
@@ -129,9 +176,9 @@ def _rejection(
     current = appointment.status
     problem = _role_problem(action, current, role)
     if problem is None and current not in VALID_FROM[action]:
-        problem = _error(
-            status.HTTP_409_CONFLICT, "Randevu bu işlem için uygun durumda değil."
-        )
+        problem = _error(status.HTTP_409_CONFLICT, STATE_ERRORS.get(action, WRONG_STATE))
+    if problem is None and action == "review":
+        problem = _review_problem(appointment, now)
     return problem or _time_problem(
         action,
         current,
@@ -141,21 +188,61 @@ def _rejection(
     )
 
 
-def allowed_actions(appointment: Appointment, role: str, now: datetime) -> list[str]:
-    # "message" değeri, mesaj uç noktaları (§19) develop'a girdiğinde eklenecek;
-    # o zamana kadar listelenirse frontend'in "Mesaj" butonu 404'e gider (Berat, #34).
+def allowed_actions(
+    appointment: Appointment, role: str, now: datetime, blocked: bool = False
+) -> list[str]:
+    """`blocked`: taraflardan biri diğerini engellemiş mi. Engel varken onay ve mesaj
+    gönderme gizlenir; uç noktalar da aynı durumda 403 döner (ensure_not_blocked)."""
     return [
         action
-        for action in TRANSITION_ACTIONS
-        if _rejection(action, appointment, role, now) is None
+        for action in LISTED_ACTIONS
+        if not (blocked and action in BLOCKABLE_ACTIONS)
+        and _rejection(action, appointment, role, now) is None
     ]
+
+
+def counterpart_id(appointment: Appointment, user_id: int) -> int:
+    """Randevunun karşı tarafı (kullanıcının taraf olduğu varsayılır)."""
+    mentor_id = appointment.slot.mentor_user_id
+    return appointment.mentee_user_id if user_id == mentor_id else mentor_id
+
+
+def _blocked_counterparts(db: Session, user_id: int, appointments: list[Appointment]) -> set[int]:
+    """Listedeki randevuların karşı taraflarından, kullanıcıyla arasında (iki yönden biri)
+    engel olanlar. Tek sorgu: listede randevu başına ayrı sorgu (N+1) atılmaz."""
+    others = {counterpart_id(item, user_id) for item in appointments}
+    if not others:
+        return set()
+    rows = db.execute(
+        select(UserBlock.blocker_user_id, UserBlock.blocked_user_id).where(
+            or_(
+                and_(UserBlock.blocker_user_id == user_id, UserBlock.blocked_user_id.in_(others)),
+                and_(UserBlock.blocked_user_id == user_id, UserBlock.blocker_user_id.in_(others)),
+            )
+        )
+    ).all()
+    return {blocked if blocker == user_id else blocker for blocker, blocked in rows}
+
+
+def _is_blocked_with_counterpart(db: Session, appointment: Appointment, user_id: int) -> bool:
+    return is_blocked_between(db, user_id, counterpart_id(appointment, user_id))
 
 
 # --- Yanıt ---------------------------------------------------------------------
 
 
+def _my_rating(appointment: Appointment, role: str) -> int | None:
+    """Öğrencinin bu randevuya verdiği puan; mentör veya değerlendirilmemiş randevu için None."""
+    if role != "mentee" or appointment.review is None:
+        return None
+    return appointment.review.rating
+
+
 def to_response(
-    appointment: Appointment, user_id: int, now: datetime | None = None
+    appointment: Appointment,
+    user_id: int,
+    now: datetime | None = None,
+    blocked: bool = False,
 ) -> AppointmentResponse:
     now = now or utcnow()
     role = _role(appointment, user_id)
@@ -177,7 +264,8 @@ def to_response(
             id=appointment.mentee.id, full_name=appointment.mentee.full_name
         ),
         my_role=role,
-        allowed_actions=allowed_actions(appointment, role, now),
+        allowed_actions=allowed_actions(appointment, role, now, blocked),
+        my_rating=_my_rating(appointment, role),
         created_at=as_utc(appointment.created_at),
         updated_at=as_utc(appointment.updated_at),
         responded_at=as_utc(appointment.responded_at),
@@ -195,6 +283,17 @@ def _lock_users(db: Session, *user_ids: int) -> None:
     SQLite FOR UPDATE desteklemez; orada bu sorgular kilitsiz çalışır."""
     for user_id in sorted(set(user_ids)):
         db.execute(select(User.id).where(User.id == user_id).with_for_update())
+
+
+def _ensure_requester_active(db: Session, user: User) -> None:
+    """Kullanıcı kilidi alındıktan sonra çağrılır: hesap bu sırada kapatılmış veya
+    doğrulaması kaldırılmışsa randevu açılmaz. Kapatma kilidi bırakınca bekleyen talep
+    devam eder ve kapanmış hesap adına yeni randevu oluştururdu."""
+    db.refresh(user)
+    if user.deleted_at is not None:
+        raise _error(status.HTTP_401_UNAUTHORIZED, "Geçersiz veya eksik kimlik bilgisi.")
+    if not user.is_verified:
+        raise _error(status.HTTP_403_FORBIDDEN, "E-posta adresi doğrulanmamış.")
 
 
 def _has_conflict(
@@ -311,6 +410,9 @@ def create_appointment(
     _ensure_course_taught(db, profile, data.course_id)
 
     _lock_users(db, user.id, slot.mentor_user_id)
+    # Kilit beklenirken talep eden hesap kapatılmış olabilir (Tuğba'nın #51 incelemesi);
+    # `user` nesnesi kilitten önce okunduğu için güncel hali DB'den yenilenir.
+    _ensure_requester_active(db, user)
     # Kilit beklenirken slot başlamış veya taraflardan biri engellemiş olabilir: kilitten sonra kontrol edilir.
     _ensure_not_started(slot, utcnow())
     ensure_not_blocked(db, user.id, slot.mentor_user_id)
@@ -353,7 +455,9 @@ def get_appointment(
     appointment = _load(db, appointment_id)
     if appointment is None or _role(appointment, user.id) is None:
         raise _error(status.HTTP_404_NOT_FOUND, NOT_FOUND)
-    return to_response(appointment, user.id)
+    return to_response(
+        appointment, user.id, blocked=_is_blocked_with_counterpart(db, appointment, user.id)
+    )
 
 
 def parse_statuses(raw: str | None) -> list[str]:
@@ -369,6 +473,30 @@ def parse_statuses(raw: str | None) -> list[str]:
     return statuses
 
 
+def parse_instant(value: datetime | None) -> datetime | None:
+    """Liste filtrelerindeki tarihler (`starts_from`, `ends_after`) saat dilimli olmalıdır
+    (17. bölümdeki tarih kuralıyla aynı)."""
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        raise _error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Tarihler saat dilimi bilgisi içermelidir.",
+        )
+    return as_utc(value)
+
+
+def _time_filters(starts_from: datetime | None, ends_after: datetime | None) -> list:
+    """Ana sayfa özeti gibi ekranlar için (#50): `starts_from` başlamamış randevuları,
+    `ends_after` henüz bitmemiş (devam eden dahil) randevuları seçer."""
+    conditions = []
+    if starts_from is not None:
+        conditions.append(MentorAvailabilitySlot.starts_at >= starts_from)
+    if ends_after is not None:
+        conditions.append(MentorAvailabilitySlot.ends_at > ends_after)
+    return conditions
+
+
 def list_appointments(
     db: Session,
     user: User,
@@ -376,6 +504,8 @@ def list_appointments(
     statuses: list[str],
     limit: int,
     offset: int,
+    starts_from: datetime | None = None,
+    ends_after: datetime | None = None,
 ) -> AppointmentListResponse:
     statement = select(Appointment).join(Appointment.slot)
 
@@ -393,6 +523,7 @@ def list_appointments(
 
     if statuses:
         statement = statement.where(Appointment.status.in_(statuses))
+    statement = statement.where(*_time_filters(starts_from, ends_after))
 
     statement = (
         _with_relations(statement)
@@ -402,9 +533,15 @@ def list_appointments(
     )
     rows = db.scalars(statement).all()
     now = utcnow()
+    blocked = _blocked_counterparts(db, user.id, rows[:limit])
+
+    def item_blocked(item: Appointment) -> bool:
+        return counterpart_id(item, user.id) in blocked
 
     return AppointmentListResponse(
-        items=[to_response(item, user.id, now) for item in rows[:limit]],
+        items=[
+            to_response(item, user.id, now, item_blocked(item)) for item in rows[:limit]
+        ],
         limit=limit,
         offset=offset,
         has_more=len(rows) > limit,
@@ -430,11 +567,38 @@ TRANSITION_EFFECTS = {
 def _load_as_party(
     db: Session, user: User, appointment_id: int
 ) -> tuple[Appointment, str]:
-    """Randevuyu kilitleyerek yükler. Yoksa ya da kullanıcı taraf değilse 404."""
+    """Randevuyu kilitleyerek yükler. Yoksa ya da kullanıcı taraf değilse 404.
+
+    Kilit sırası her yerde aynıdır: slot, sonra iki kullanıcı (kimlik sırasıyla), sonra randevu
+    (create_appointment ve close_account ile aynı). Randevu satırını önce kilitleyen bir geçiş,
+    kullanıcı satırını önce kilitleyen hesap kapatma ile PostgreSQL'de kilitlenir (deadlock).
+    Tuğba'nın #51 incelemesi. Randevunun slotu ve öğrencisi değişmez; bu yüzden taraflar
+    kilitsiz okunabilir, rol ve durum kilitlerden sonra yeniden okunan satırdan belirlenir."""
+    parties = db.execute(
+        select(
+            Appointment.slot_id,
+            Appointment.mentee_user_id,
+            MentorAvailabilitySlot.mentor_user_id,
+        )
+        .join(Appointment.slot)
+        .where(Appointment.id == appointment_id)
+    ).first()
+    if parties is None or user.id not in (parties.mentee_user_id, parties.mentor_user_id):
+        raise _error(status.HTTP_404_NOT_FOUND, NOT_FOUND)
+
+    db.execute(
+        select(MentorAvailabilitySlot.id)
+        .where(MentorAvailabilitySlot.id == parties.slot_id)
+        .with_for_update()
+    )
+    _lock_users(db, parties.mentor_user_id, parties.mentee_user_id)
+
     appointment = db.scalar(
         _with_relations(
             select(Appointment).where(Appointment.id == appointment_id)
-        ).with_for_update(of=Appointment)
+        )
+        .with_for_update(of=Appointment)
+        .execution_options(populate_existing=True)
     )
     role = _role(appointment, user.id) if appointment is not None else None
     if role is None:
@@ -442,11 +606,34 @@ def _load_as_party(
     return appointment, role
 
 
+def load_reviewable(db: Session, user: User, appointment_id: int) -> Appointment:
+    """Değerlendirme uç noktasının (Hilal, POST /appointments/{id}/reviews) ortak kuralı.
+
+    Randevuyu durum geçişleri ve hesap kapatmayla aynı kilit sırasında yükler (slot →
+    kullanıcılar → randevu); kurallar kilitten sonraki güncel satırla denetlenir:
+    404 randevu yok veya taraf değil, 401 öğrencinin hesabı kilit beklenirken kapatıldı,
+    403 öğrenci değil, 409 değerlendirilemez durum veya zaten değerlendirilmiş.
+    Dönen randevu kilitli kalır; çağıran değerlendirmeyi aynı transaction'da ekleyip commit
+    eder. Eşzamanlı iki istek randevu satırında sıraya girer, ikincisi ALREADY_REVIEWED alır;
+    UNIQUE kısıtı (`uq_appointment_reviews_appointment`) son savunmadır, çağıran
+    IntegrityError'ı da 409'a çevirmelidir. Hesap kapatma öğrencinin yorumlarını kendi
+    transaction'ında sildiği için hesap kilitten sonra yeniden kontrol edilir; aksi hâlde
+    kapatmayla yarışan bir yorum silinmeden kalırdı (#58 koordinasyon notu). Mentör satırı
+    da `_load_as_party`'deki `populate_existing` ile kilitten sonra yeniden okunur; kilit
+    beklenirken mentör hesabını kapatırsa istisna güncel durumla değerlendirilir."""
+    appointment, role = _load_as_party(db, user, appointment_id)
+    _ensure_requester_active(db, user)
+    problem = _rejection("review", appointment, role, utcnow())
+    if problem is not None:
+        raise problem
+    return appointment
+
+
 def _recheck_approval(db: Session, appointment: Appointment, role: str) -> datetime:
-    """Onayda iki tarafın kullanıcı satırları kilitlenir; kilit beklenirken randevu
-    başlamış olabileceği için kurallar güncel saatle, çakışmalar da yeniden kontrol edilir."""
+    """Kullanıcı kilitleri `_load_as_party`'de alınır; burada çakışma ve engel yeniden
+    kontrol edilir. Kilit beklenirken randevu başlamış olabileceği için kurallar güncel
+    saatle değerlendirilir."""
     slot = appointment.slot
-    _lock_users(db, slot.mentor_user_id, appointment.mentee_user_id)
     now = utcnow()
     problem = _rejection("approve", appointment, role, now)
     if problem is not None:
@@ -493,7 +680,10 @@ def transition(
     )
     db.commit()
 
-    return to_response(_load(db, appointment.id), user.id)
+    refreshed = _load(db, appointment.id)
+    return to_response(
+        refreshed, user.id, blocked=_is_blocked_with_counterpart(db, refreshed, user.id)
+    )
 
 
 # --- Boş slotlar ----------------------------------------------------------------

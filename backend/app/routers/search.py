@@ -8,6 +8,9 @@ GET /mentors/search?course_name=Matematik[&available_from=...&available_to=...]
 - Sonuç yoksa [] döner.
 - Saat filtresi (Faz 4, §17): available_from + available_to verilirse yalnız aralıkta
   talep edilebilir slotu olan mentörler döner.
+- Puan (Faz 5, §13.1): her sonuçta average_rating (0,5 adımları; 3'ten az değerlendirmede
+  null) ve review_count; min_rating verilirse yalnız gösterilen ortalaması en az bu değer
+  olan mentörler döner (gizlilik gerekçesi: services/rating.py).
 """
 
 from datetime import datetime
@@ -27,6 +30,7 @@ from app.schemas.search import MentorSearchResult, SearchCourse
 from app.security.dependencies import get_verified_user
 from app.services.appointment import free_slot_conditions, validate_time_range
 from app.services.block import blocked_by_viewer
+from app.services.rating import as_rating, rating_stats
 
 router = APIRouter(prefix="/mentors", tags=["Search"])
 
@@ -60,6 +64,7 @@ def search_mentors(
     course_name: Annotated[str, Query(min_length=1, max_length=100)],
     available_from: datetime | None = Query(default=None),
     available_to: datetime | None = Query(default=None),
+    min_rating: float | None = Query(default=None, ge=1, le=5),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_verified_user),
 ):
@@ -76,9 +81,12 @@ def search_mentors(
     pattern = f"%{_escape_like(_fold_i(query_text).lower())}%"
 
     # .any() alt sorgu (EXISTS) üretir; JOIN'den farklı olarak aynı mentoru tekrar döndürmez.
+    # Puan istatistikleri mentör başına tek satırlık alt sorgudan LEFT JOIN ile gelir.
+    stats = rating_stats()
     statement = (
-        select(MentorProfile)
+        select(MentorProfile, stats.c.average_rating, stats.c.review_count)
         .join(MentorProfile.user)
+        .outerjoin(stats, stats.c.mentor_user_id == MentorProfile.user_id)
         .where(
             User.is_verified.is_(True),
             MentorProfile.user_id != current_user.id,
@@ -107,7 +115,11 @@ def search_mentors(
             .exists()
         )
 
-    profiles = db.scalars(statement).all()
+    if min_rating is not None:
+        # Yanıttaki yuvarlanmış değere uygulanır; ortalaması NULL olan (eşik altı) mentör elenir.
+        statement = statement.where(stats.c.average_rating >= min_rating)
+
+    rows = db.execute(statement).all()
 
     return [
         MentorSearchResult(
@@ -119,6 +131,8 @@ def search_mentors(
                 SearchCourse.model_validate(item.course)
                 for item in sorted(profile.mentor_courses, key=lambda item: item.course.code)
             ],
+            average_rating=as_rating(average),
+            review_count=count or 0,
         )
-        for profile in profiles
+        for profile, average, count in rows
     ]

@@ -5,13 +5,17 @@
 // klavye ve ekran okuyucuyla daha tutarlı, testte de denenebilir).
 
 import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import {
   appointmentErrorMessage,
   cancelAppointment,
   visibleActions,
 } from '../../services/appointmentApi.js'
 import { courseLabel } from '../../services/mentorApi.js'
-import { formatDay, formatTimeRange } from '../../utils/dateTime.js'
+import { canViewMessages } from '../../services/messageApi.js'
+import { formatDateParts, formatDay, formatTimeRange } from '../../utils/dateTime.js'
+import ReviewSection from '../rating/ReviewSection.jsx'
+import MessageThread from './MessageThread.jsx'
 import SafetyActions from './SafetyActions.jsx'
 import StatusBadge from './StatusBadge.jsx'
 
@@ -91,31 +95,46 @@ function CancelControls({ appointment, onCancelled }) {
 }
 
 // safety: "⋯" menüsünün durumu ve geri çağrıları (SafetyActions); verilmezse menü gösterilmez.
+// onReviewed: değerlendirme gönderilince güncel randevuyla çağrılır (Faz 5 puanlama).
 export default function AppointmentCard({
   appointment,
   highlighted = false,
   onCancelled,
+  onReviewed,
   safety = null,
 }) {
   const { slot, course, mentor, request_note: note } = appointment
   const canCancel = visibleActions(appointment).includes('cancel')
   const cancelledBy = cancelledByText(appointment)
+  const date = formatDateParts(slot.starts_at)
+  const openMessages = useLocation().state?.openMessagesFor === appointment.id
 
   return (
     <article className="card appointment-card" data-highlighted={highlighted || undefined}>
-      <div className="appointment-card-header">
-        <h3 className="appointment-card-title">
-          {formatDay(slot.starts_at)} · {formatTimeRange(slot.starts_at, slot.ends_at)}
-        </h3>
-        <StatusBadge status={appointment.status} />
-      </div>
-      <p>
-        {courseLabel(course)} · {mentor.full_name}
+      <p className="date-leaf" data-status={appointment.status} aria-hidden="true">
+        <span className="date-leaf-month">{date.month}</span>
+        <span className="date-leaf-day">{date.day}</span>
+        <span className="date-leaf-weekday">{date.weekday}</span>
       </p>
-      {note && <p className="text-muted appointment-note">Notun: {note}</p>}
-      {cancelledBy && <p className="text-muted">{cancelledBy}</p>}
-      {canCancel && <CancelControls appointment={appointment} onCancelled={onCancelled} />}
-      {safety && <SafetyActions appointment={appointment} {...safety} />}
+      <div className="appointment-card-body">
+        <div className="appointment-card-header">
+          <h3 className="appointment-card-title">
+            {formatDay(slot.starts_at)} · {formatTimeRange(slot.starts_at, slot.ends_at)}
+          </h3>
+          <StatusBadge status={appointment.status} />
+        </div>
+        <p>
+          {courseLabel(course)} · {mentor.full_name}
+        </p>
+        {note && <p className="text-muted appointment-note">Notun: {note}</p>}
+        {cancelledBy && <p className="text-muted">{cancelledBy}</p>}
+        {canViewMessages(appointment) && (
+          <MessageThread appointment={appointment} defaultOpen={openMessages} />
+        )}
+        {canCancel && <CancelControls appointment={appointment} onCancelled={onCancelled} />}
+        <ReviewSection appointment={appointment} onReviewed={onReviewed} />
+        {safety && <SafetyActions appointment={appointment} {...safety} />}
+      </div>
     </article>
   )
 }

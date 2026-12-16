@@ -7,15 +7,23 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../services/api.js'
 import * as appointmentApi from '../services/appointmentApi.js'
+import * as messageApi from '../services/messageApi.js'
 import MyAppointments from './MyAppointments.jsx'
 
 vi.mock('../services/appointmentApi.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listAppointments: vi.fn(),
   cancelAppointment: vi.fn(),
+  createReview: vi.fn(),
+  getAppointment: vi.fn(),
 }))
 
 // "⋯" menüsü (Şikâyet et / Engelle) servisi de sahte; ayrıntılı testleri SafetyActions.test.jsx'te.
+vi.mock('../services/messageApi.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  listAllMessages: vi.fn(),
+}))
+
 vi.mock('../services/safetyApi.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listBlocks: vi.fn().mockResolvedValue({ items: [] }),
@@ -41,9 +49,10 @@ function appointment(id, status, overrides = {}) {
   }
 }
 
+// Faz 5 kuralı: backend "message" iznini yalnız onaylı randevuda verir.
 const PENDING = appointment(15, 'pending', {
   request_note: 'Türev',
-  allowed_actions: ['cancel', 'message'],
+  allowed_actions: ['cancel'],
 })
 const APPROVED = appointment(16, 'approved', { allowed_actions: ['cancel', 'message'] })
 const REJECTED = appointment(17, 'rejected')
@@ -91,7 +100,7 @@ describe('liste', () => {
     expect(badge.querySelector('[aria-hidden="true"]')).toHaveTextContent('✓')
   })
 
-  it('iptal düğmesini yalnızca allowed_actions izin verirse gösterir; mesaj düğmesi yok', async () => {
+  it('iptal düğmesini yalnızca allowed_actions izin verirse gösterir; mesajlar yalnız onaylıda', async () => {
     renderPage()
     await screen.findAllByRole('article')
     expect(within(cards()[0]).getByRole('button', { name: 'Talebi iptal et' })).toBeInTheDocument()
@@ -99,7 +108,20 @@ describe('liste', () => {
       within(cards()[1]).getByRole('button', { name: 'Randevuyu iptal et' }),
     ).toBeInTheDocument()
     expect(within(cards()[2]).queryByRole('button', { name: /iptal/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /mesaj/i })).not.toBeInTheDocument()
+    expect(within(cards()[0]).queryByRole('button', { name: 'Mesajlar' })).not.toBeInTheDocument()
+    expect(within(cards()[1]).getByRole('button', { name: 'Mesajlar' })).toBeInTheDocument()
+    expect(within(cards()[2]).queryByRole('button', { name: 'Mesajlar' })).not.toBeInTheDocument()
+  })
+
+  it('"Yeni mesaj" bildiriminden gelindiyse o randevunun mesajları açık gelir', async () => {
+    messageApi.listAllMessages.mockResolvedValue({ items: [], hasMore: false })
+    renderPage({ openMessagesFor: APPROVED.id })
+    await screen.findAllByRole('article')
+    expect(within(cards()[1]).getByRole('button', { name: 'Mesajları gizle' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    expect(within(cards()[1]).getByRole('button', { name: 'Mesajları gizle' })).toHaveFocus()
   })
 
   it('iptal edilen randevuda kimin iptal ettiğini yazar', async () => {
@@ -193,6 +215,39 @@ describe('filtre ve sayfalama', () => {
   })
 })
 
+describe('değerlendirme duyurusu', () => {
+  const COMPLETED = appointment(18, 'completed', { allowed_actions: ['review'], my_rating: null })
+
+  async function submitReview(user) {
+    appointmentApi.listAppointments.mockResolvedValue(page([COMPLETED]))
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Değerlendir' }))
+    await user.click(screen.getByRole('radio', { name: '4 yıldız: Faydalı' }))
+    await user.click(screen.getByRole('button', { name: 'Değerlendirmeyi gönder' }))
+  }
+
+  it('başarıda "Değerlendirmen gönderildi" duyurulur', async () => {
+    appointmentApi.createReview.mockResolvedValue({ id: 1, rating: 4 })
+    await submitReview(userEvent.setup())
+    expect(await screen.findByText('Değerlendirmen gönderildi. Teşekkürler!')).toBeInTheDocument()
+  })
+
+  it('409 sonrası kart yenilenir, ama "gönderildi" denmez: "zaten değerlendirilmiş" duyurulur', async () => {
+    appointmentApi.createReview.mockRejectedValue(
+      new ApiError(409, 'Bu randevu zaten değerlendirildi.'),
+    )
+    appointmentApi.getAppointment.mockResolvedValue({
+      ...COMPLETED,
+      my_rating: 5,
+      allowed_actions: [],
+    })
+    await submitReview(userEvent.setup())
+    expect(await screen.findByText('Bu randevu zaten değerlendirilmiş.')).toBeInTheDocument()
+    expect(screen.queryByText('Değerlendirmen gönderildi. Teşekkürler!')).not.toBeInTheDocument()
+    expect(screen.getByText('Değerlendirdin:')).toBeInTheDocument()
+  })
+})
+
 describe('iptal', () => {
   it('önce onay sorar ve odağı "Vazgeç"e taşır; "Vazgeç" istek göndermez, odak geri döner', async () => {
     const user = userEvent.setup()
@@ -261,5 +316,17 @@ describe('talep sonrası (T10)', () => {
     renderPage()
     await screen.findAllByRole('article')
     expect(screen.queryByText(/Talebin gönderildi/)).not.toBeInTheDocument()
+  })
+})
+
+describe('takvim yaprağı', () => {
+  it('kartta Türkiye saatine göre gün ve ayı gösterir, ekran okuyucudan gizler', async () => {
+    appointmentApi.listAppointments.mockResolvedValue(page([APPROVED]))
+    renderPage()
+    const [card] = await screen.findAllByRole('article')
+    const leaf = card.querySelector('.date-leaf')
+    expect(leaf).toHaveAttribute('aria-hidden', 'true')
+    expect(leaf).toHaveAttribute('data-status', 'approved')
+    expect(leaf).toHaveTextContent('Oca10Paz')
   })
 })

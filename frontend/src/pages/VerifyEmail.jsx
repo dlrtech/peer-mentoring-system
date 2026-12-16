@@ -9,6 +9,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext.jsx'
+import AuthLayout from '../components/auth/AuthLayout.jsx'
 import { ApiError } from '../services/api.js'
 import { verifyEmail } from '../services/authApi.js'
 
@@ -58,6 +59,13 @@ function useEmailVerification(token) {
   return { status, errorMessage, retry }
 }
 
+// Sol paneldeki maddeler (görünüm: Berat): doğrulamadan sonra neler açılır.
+const VERIFY_POINTS = [
+  'Doğrulanan hesapla mentör arayabilir ve randevu talep edebilirsin.',
+  'Ders vermek istersen mentör profilini aynı hesaptan açarsın.',
+  'Bağlantı tek kullanımlık; süresi dolarsa yenisini isteyebilirsin.',
+]
+
 // Giriş yapmışsa ana sayfaya, yapmamışsa giriş sayfasına yönlendiren buton.
 function NextStepLink({ isAuthenticated }) {
   return (
@@ -79,7 +87,7 @@ function SuccessResult({ isAuthenticated }) {
   return (
     <>
       <div className="alert alert-success" role="status">
-        <strong>Hesabın doğrulandı.</strong> Artık mentor profili oluşturabilir ve mentor
+        <strong>Hesabın doğrulandı.</strong> Artık mentör profili oluşturabilir ve mentör
         arayabilirsin.
       </div>
       <NextStepLink isAuthenticated={isAuthenticated} />
@@ -161,11 +169,11 @@ export default function VerifyEmail() {
   }
 
   return (
-    <main className="container container-narrow">
-      <section className="card" aria-labelledby="verify-title">
+    <AuthLayout title="Neredeyse tamam." points={VERIFY_POINTS}>
+      <section className="card auth-card" aria-labelledby="verify-title">
         <h1 id="verify-title">E-posta doğrulama</h1>
         {results[status]}
       </section>
-    </main>
+    </AuthLayout>
   )
 }

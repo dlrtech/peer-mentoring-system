@@ -2,6 +2,8 @@ import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router
 import { useAuth } from './auth/AuthContext.jsx'
 import Navbar from './components/Navbar.jsx'
 import { UnreadCountProvider } from './notifications/UnreadCountContext.jsx'
+import Account from './pages/Account.jsx'
+import AdminPanel from './pages/AdminPanel.jsx'
 import AppointmentRequest from './pages/AppointmentRequest.jsx'
 import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
@@ -10,6 +12,7 @@ import MentorProfile from './pages/MentorProfile.jsx'
 import MentorSearch from './pages/MentorSearch.jsx'
 import Notifications from './pages/Notifications.jsx'
 import MyAppointments from './pages/MyAppointments.jsx'
+import AppointmentMessages from './pages/AppointmentMessages.jsx'
 import Register from './pages/Register.jsx'
 import VerifyEmail from './pages/VerifyEmail.jsx'
 
@@ -26,10 +29,19 @@ function RequireAuth() {
 
 function NotFound() {
   return (
-    <main className="container">
+    <main className="container not-found">
       <h1>Sayfa bulunamadı</h1>
-      <p className="text-muted">Aradığın sayfa yok veya taşınmış olabilir.</p>
-      <Link to="/">Ana sayfaya dön</Link>
+      <p className="text-muted">
+        Aradığın sayfa yok veya taşınmış olabilir. Adresi kontrol et ya da aşağıdan devam et.
+      </p>
+      <div className="actions">
+        <Link to="/" className="btn btn-primary">
+          Ana sayfaya dön
+        </Link>
+        <Link to="/mentor/search" className="btn btn-secondary">
+          Mentör ara
+        </Link>
+      </div>
     </main>
   )
 }
@@ -56,6 +68,11 @@ export default function App() {
             {/* UC-4 randevu talebi (Berat) */}
             <Route path="/mentors/:mentorId/randevu-talebi" element={<AppointmentRequest />} />
             <Route path="/randevularim" element={<MyAppointments />} />
+            <Route path="/randevular/:appointmentId/mesajlar" element={<AppointmentMessages />} />
+            {/* Hesap yönetimi (Dilara, Faz 5) */}
+            <Route path="/hesabim" element={<Account />} />
+            {/* Yönetim paneli (Miraç, Faz 5); yetkiyi sunucu denetler, menüde bağlantı yok */}
+            <Route path="/admin" element={<AdminPanel />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

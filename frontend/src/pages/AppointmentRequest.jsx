@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import RequestSummary from '../components/appointment/RequestSummary.jsx'
 import SlotPicker from '../components/appointment/SlotPicker.jsx'
+import MentorReviews, { RatingSummary } from '../components/rating/MentorReviews.jsx'
 import {
   appointmentErrorMessage,
   createAppointment,
@@ -20,6 +21,7 @@ import {
   REQUEST_NOTE_MAX_LENGTH,
 } from '../services/appointmentApi.js'
 import { courseLabel } from '../services/mentorApi.js'
+import { avatarTone, initials } from '../utils/initials.js'
 
 const ACTIVE_STATUSES = ['pending', 'approved']
 
@@ -96,10 +98,59 @@ function focusFirstError(errors) {
 function MentorAside({ mentor, showHint }) {
   return (
     <aside className="card booking-aside" aria-label="Mentör">
-      <h2 className="booking-aside-name">{mentor.full_name}</h2>
-      {mentor.department && <p className="text-muted">{mentor.department}</p>}
-      {showHint && <p className="text-muted">Mentör talebini onayladığında bildirim alırsın.</p>}
+      <div className="booking-aside-head">
+        <span
+          className={`avatar avatar-large avatar-${avatarTone(mentor.mentor_id)}`}
+          aria-hidden="true"
+        >
+          {initials(mentor.full_name)}
+        </span>
+        <div>
+          <h2 className="booking-aside-name">{mentor.full_name}</h2>
+          {mentor.department && <p className="booking-aside-department">{mentor.department}</p>}
+        </div>
+      </div>
+      <RatingSummary mentor={mentor} />
+      {showHint && (
+        <p className="text-muted booking-aside-hint">
+          Mentör talebini onayladığında bildirim alırsın.
+        </p>
+      )}
     </aside>
+  )
+}
+
+// Talebin yolu: bu sayfadaki iki adım ve sonrasında mentörün onayı.
+// Görsel bir özet; ekran okuyucu adımı odaklanan başlıktan duyar.
+const FLOW_STEPS = [
+  { key: 'select', label: 'Ders ve saat seç' },
+  { key: 'review', label: 'Kontrol et ve gönder' },
+  { key: 'approval', label: 'Mentör onaylar' },
+]
+
+function BookingSteps({ step }) {
+  const current = FLOW_STEPS.findIndex((item) => item.key === step)
+  return (
+    <ol className="booking-steps" aria-label="Talep adımları">
+      {FLOW_STEPS.map((item, index) => {
+        let state = 'upcoming'
+        if (index < current) state = 'done'
+        else if (index === current) state = 'current'
+        return (
+          <li
+            key={item.key}
+            className="booking-step"
+            data-state={state}
+            aria-current={state === 'current' ? 'step' : undefined}
+          >
+            <span className="booking-step-marker" aria-hidden="true">
+              {state === 'done' ? '✓' : index + 1}
+            </span>
+            <span className="booking-step-label">{item.label}</span>
+          </li>
+        )
+      })}
+    </ol>
   )
 }
 
@@ -301,38 +352,42 @@ function RequestFlow({ mentor }) {
   }
 
   return (
-    <div className="booking-layout">
-      <section>
-        <h2 ref={headingRef} tabIndex={-1} className="booking-step-title">
-          {STEP_TITLES[step]}
-        </h2>
-        {step === 'select' && (
-          <SelectStep
-            mentor={mentor}
-            data={data}
-            form={form}
-            setForm={setForm}
-            notice={notice}
-            onNext={() => {
-              setNotice('')
-              setStep('review')
-            }}
-          />
-        )}
-        {step === 'review' && (
-          <ReviewStep
-            mentor={mentor}
-            course={course}
-            slot={slot}
-            form={form}
-            onEdit={() => setStep('select')}
-            onCreated={handleCreated}
-            onConflict={handleConflict}
-          />
-        )}
-      </section>
-      <MentorAside mentor={mentor} showHint={step === 'select'} />
-    </div>
+    <>
+      <BookingSteps step={step} />
+      <div className="booking-layout">
+        <section className="card booking-main">
+          <h2 ref={headingRef} tabIndex={-1} className="booking-step-title">
+            {STEP_TITLES[step]}
+          </h2>
+          {step === 'select' && (
+            <SelectStep
+              mentor={mentor}
+              data={data}
+              form={form}
+              setForm={setForm}
+              notice={notice}
+              onNext={() => {
+                setNotice('')
+                setStep('review')
+              }}
+            />
+          )}
+          {step === 'review' && (
+            <ReviewStep
+              mentor={mentor}
+              course={course}
+              slot={slot}
+              form={form}
+              onEdit={() => setStep('select')}
+              onCreated={handleCreated}
+              onConflict={handleConflict}
+            />
+          )}
+        </section>
+        <MentorAside mentor={mentor} showHint={step === 'select'} />
+        <MentorReviews mentor={mentor} />
+      </div>
+    </>
   )
 }
 

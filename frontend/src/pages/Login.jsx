@@ -4,13 +4,29 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext.jsx'
+import AuthLayout from '../components/auth/AuthLayout.jsx'
+
+const LOGIN_POINTS = [
+  'Sıradaki randevun ana sayfanda seni bekliyor.',
+  'Mentör talebini yanıtladığında bildirimlerde görürsün.',
+  'Ders vermek istersen profilin ve takvimin aynı hesapta.',
+]
+
+// Başka bir sayfa buraya state ile yönlendirdiyse gösterilecek bilgi (Login'in CC'si artmasın diye ayrı).
+function loginNotice(state) {
+  if (state?.passwordChanged) {
+    return 'Parolan değiştirildi. Güvenlik için tüm oturumların kapatıldı; yeni parolanla giriş yap.'
+  }
+  if (state?.sessionExpired) return 'Oturumunun süresi doldu. Devam etmek için tekrar giriş yap.'
+  return null
+}
 
 export default function Login() {
   const { login, isAuthenticated } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const redirectTo = location.state?.from ?? '/'
-  const sessionExpired = Boolean(location.state?.sessionExpired)
+  const notice = loginNotice(location.state)
 
   const [form, setForm] = useState({ email: '', password: '' })
   const [errors, setErrors] = useState({})
@@ -51,13 +67,13 @@ export default function Login() {
   }
 
   return (
-    <main className="container container-narrow">
-      <section className="card">
+    <AuthLayout title="Tekrar hoş geldin." points={LOGIN_POINTS}>
+      <section className="card auth-card">
         <h1>Giriş yap</h1>
 
-        {sessionExpired && !submitError && (
+        {notice && !submitError && (
           <div className="alert alert-info" role="status">
-            Oturumunun süresi doldu. Devam etmek için tekrar giriş yap.
+            {notice}
           </div>
         )}
 
@@ -113,6 +129,6 @@ export default function Login() {
           Hesabın yok mu? <Link to="/register">Kayıt ol</Link>
         </p>
       </section>
-    </main>
+    </AuthLayout>
   )
 }

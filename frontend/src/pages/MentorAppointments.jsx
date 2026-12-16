@@ -37,10 +37,10 @@ function LoadError({ error, onRetry }) {
   if (error.status === 404) {
     return (
       <section className="card">
-        <h2>Önce mentor profili oluştur</h2>
-        <p>Uygun saat ekleyebilmek ve randevu talebi alabilmek için bir mentor profilin olmalı.</p>
+        <h2>Önce mentör profili oluştur</h2>
+        <p>Uygun saat ekleyebilmek ve randevu talebi alabilmek için bir mentör profilin olmalı.</p>
         <Link to="/mentor/profile" className="btn btn-primary">
-          Mentor profili oluştur
+          Mentör profili oluştur
         </Link>
       </section>
     )
@@ -61,17 +61,18 @@ export default function MentorAppointments() {
   return (
     <main className="container">
       <h1>Mentör takvimi</h1>
-      <p className="text-muted">
+      <p className="text-muted page-lead">
         Gelen randevu taleplerini yanıtla ve öğrencilerin seçebileceği saatleri yönet.
       </p>
 
       {status === 'loading' && <p className="text-muted">Takvim yükleniyor…</p>}
       {status === 'error' && <LoadError error={error} onRetry={retry} />}
+      {/* Geniş ekranda solda talepler, sağda saatler (görünüm: Berat). */}
       {status === 'ready' && (
-        <>
+        <div className="mentor-desk">
           <IncomingRequests />
           <SlotManager slots={slots} onChange={setSlots} />
-        </>
+        </div>
       )}
     </main>
   )

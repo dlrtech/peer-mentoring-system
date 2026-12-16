@@ -19,3 +19,6 @@ class MentorSearchResult(BaseModel):
     department: str
     bio: str
     courses: list[SearchCourse]
+    # Faz 5 (§13.1): 0,5 adımları (yarım yıldız); 3'ten az değerlendirmede None (sayı yine döner).
+    average_rating: float | None = None
+    review_count: int = 0

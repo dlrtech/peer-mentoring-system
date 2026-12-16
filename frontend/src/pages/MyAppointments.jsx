@@ -131,7 +131,7 @@ function FilterBar({ active, onChange }) {
   )
 }
 
-function AppointmentList({ list, filter, createdId, onCancelled, safetyFor }) {
+function AppointmentList({ list, filter, createdId, onCancelled, onReviewed, safetyFor }) {
   if (list.status === 'loading' && list.items.length === 0) {
     return <p role="status">Randevular yükleniyor…</p>
   }
@@ -164,6 +164,7 @@ function AppointmentList({ list, filter, createdId, onCancelled, safetyFor }) {
               appointment={appointment}
               highlighted={appointment.id === createdId}
               onCancelled={onCancelled}
+              onReviewed={onReviewed}
               safety={safetyFor(appointment)}
             />
           </li>
@@ -201,6 +202,16 @@ export default function MyAppointments() {
     setAnnouncement('Randevu iptal edildi.')
   }
 
+  // alreadyReviewed: 409 sonrası kart yenilendi; kullanıcının puanı bu istekle kaydedilmedi.
+  function handleReviewed(updated, { alreadyReviewed = false } = {}) {
+    list.replaceItem(updated)
+    setAnnouncement(
+      alreadyReviewed
+        ? 'Bu randevu zaten değerlendirilmiş.'
+        : 'Değerlendirmen gönderildi. Teşekkürler!',
+    )
+  }
+
   // "⋯" menüsü (Şikâyet et / Engelle): sonuçlar ekran okuyucuya da duyurulur.
   const safetyFor = (appointment) => ({
     blocked: safety.isBlocked(counterpart(appointment).id),
@@ -232,6 +243,7 @@ export default function MyAppointments() {
         filter={filter}
         createdId={createdId}
         onCancelled={handleCancelled}
+        onReviewed={handleReviewed}
         safetyFor={safetyFor}
       />
     </main>

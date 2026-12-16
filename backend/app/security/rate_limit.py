@@ -59,8 +59,21 @@ class RateLimiter:
 LOGIN_PER_IP = RateLimiter(max_calls=100, window_seconds=15 * 60)
 LOGIN_PER_ACCOUNT = RateLimiter(max_calls=5, window_seconds=15 * 60)
 REGISTER_PER_IP = RateLimiter(max_calls=20, window_seconds=60 * 60)
+# Oturum açıkken parola soran uçlar (parola değiştirme, hesap kapatma): ele geçirilmiş
+# bir oturumdan parola tahmin edilmesini sınırlar.
+PASSWORD_CHECK_PER_USER = RateLimiter(max_calls=5, window_seconds=15 * 60)
+# Randevu mesajı gönderme (Faz 5, §19; Mert'in #59 incelemesi): her mesaj karşı tarafa
+# bildirim de ürettiği için kullanıcı başına sınırlanır. Normal bir konuşmayı engellemez.
+MESSAGE_PER_USER = RateLimiter(max_calls=20, window_seconds=60)
+TOO_MANY_MESSAGES = "Çok hızlı mesaj gönderiyorsunuz. Lütfen biraz bekleyip tekrar deneyin."
 
-ALL_LIMITERS = (LOGIN_PER_IP, LOGIN_PER_ACCOUNT, REGISTER_PER_IP)
+ALL_LIMITERS = (
+    LOGIN_PER_IP,
+    LOGIN_PER_ACCOUNT,
+    REGISTER_PER_IP,
+    PASSWORD_CHECK_PER_USER,
+    MESSAGE_PER_USER,
+)
 
 
 def client_ip(request: Request) -> str:
@@ -69,12 +82,12 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def enforce(limiter: RateLimiter, key: str) -> None:
+def enforce(limiter: RateLimiter, key: str, detail: str = TOO_MANY_REQUESTS) -> None:
     """Sınır aşıldıysa 429 fırlatır."""
     retry_after = limiter.hit(key)
     if retry_after:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=TOO_MANY_REQUESTS,
+            detail=detail,
             headers={"Retry-After": str(retry_after)},
         )

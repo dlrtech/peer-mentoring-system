@@ -8,6 +8,8 @@ import {
   appointmentErrorMessage,
   cancelAppointment,
   createAppointment,
+  createReview,
+  getAppointment,
   getAvailableSlots,
   listAppointments,
   statusLabel,
@@ -32,6 +34,15 @@ afterEach(() => {
 })
 
 describe('gerçek API istekleri', () => {
+  it('tek randevuyu kimliğiyle ister (bildirimden mesaja geçiş için)', async () => {
+    const fetchMock = mockFetch(200, { id: 15, my_role: 'mentee' })
+    await getAppointment(15)
+    expect(sentRequest(fetchMock)).toMatchObject({
+      url: `${API_URL}/appointments/15`,
+      method: 'GET',
+    })
+  })
+
   it('boş saatleri mentör profili kimliğiyle ister', async () => {
     const fetchMock = mockFetch(200, [])
     await getAvailableSlots(7)
@@ -68,6 +79,19 @@ describe('gerçek API istekleri', () => {
     await listAppointments({ role: 'mentee', statuses: ['pending', 'approved'], offset: 20 })
     expect(sentRequest(fetchMock).url).toBe(
       `${API_URL}/appointments?role=mentee&limit=20&offset=20&status=pending%2Capproved`,
+    )
+  })
+
+  it('tarih filtrelerini starts_from / ends_after olarak, + işaretini kodlayarak gönderir', async () => {
+    const fetchMock = mockFetch(200, { items: [] })
+    await listAppointments({
+      statuses: ['pending'],
+      startsFrom: '2026-12-13T20:00:00+03:00',
+      endsAfter: '2026-12-13T17:00:00.000Z',
+    })
+    expect(sentRequest(fetchMock).url).toBe(
+      `${API_URL}/appointments?role=all&limit=20&offset=0&status=pending` +
+        '&starts_from=2026-12-13T20%3A00%3A00%2B03%3A00&ends_after=2026-12-13T17%3A00%3A00.000Z',
     )
   })
 
@@ -113,10 +137,31 @@ describe('ekran yardımcıları', () => {
     expect(appointmentErrorMessage(undefined)).toBe('Bir hata oluştu. Lütfen tekrar dene.')
   })
 
-  it('mesaj uç noktaları gelene kadar "message" işlemini gizler', () => {
-    expect(visibleActions({ allowed_actions: ['cancel', 'message'] })).toEqual(['cancel'])
+  it("backend'in işlem listesini olduğu gibi kullanır", () => {
+    expect(visibleActions({ allowed_actions: ['cancel', 'message'] })).toEqual([
+      'cancel',
+      'message',
+    ])
     expect(visibleActions({ allowed_actions: [] })).toEqual([])
     expect(visibleActions(undefined)).toEqual([])
+  })
+})
+
+describe('değerlendirme isteği (Faz 5)', () => {
+  it('puanı ve kırpılmış yorumu randevunun alt adresine gönderir', async () => {
+    const fetchMock = mockFetch(201, { id: 1 })
+    await createReview(12, { rating: 5, comment: '  Çok faydalıydı.  ' })
+    expect(sentRequest(fetchMock)).toEqual({
+      url: `${API_URL}/appointments/12/reviews`,
+      method: 'POST',
+      body: { rating: 5, comment: 'Çok faydalıydı.' },
+    })
+  })
+
+  it('boş ya da yalnızca boşluk olan yorumu null gönderir (API boş metne 422 verir)', async () => {
+    const fetchMock = mockFetch(201, { id: 1 })
+    await createReview(12, { rating: 3, comment: '   ' })
+    expect(sentRequest(fetchMock).body).toEqual({ rating: 3, comment: null })
   })
 })
 
@@ -229,11 +274,29 @@ describe('örnek veri modu', () => {
   it('randevuları başlangıç saatine göre sıralar ve durum filtresi uygular', async () => {
     await run(mock.createAppointment({ slotId: 3, courseId: 3 })) // 2 gün sonra
     const all = await run(mock.listAppointments())
-    expect(all.value.items.map((item) => item.status)).toEqual(['pending', 'approved'])
+    // Geçmiş randevular (puanlama ekranı için örnekler) en eski başta gelir.
+    expect(all.value.items.map((item) => item.status)).toEqual([
+      'cancelled',
+      'completed',
+      'completed',
+      'pending',
+      'approved',
+    ])
     expect(all.value.has_more).toBe(false)
 
     const approved = await run(mock.listAppointments({ statuses: ['approved'] }))
     expect(approved.value.items).toHaveLength(1)
+  })
+
+  it('örnek veride tarih filtreleri backend gibi uygulanır', async () => {
+    const year = (n) => new Date(Date.UTC(n, 0, 1)).toISOString()
+    const ids = async (filters) =>
+      (await run(mock.listAppointments(filters))).value.items.map((item) => item.id)
+    const all = await ids({})
+    expect(await ids({ startsFrom: year(2000) })).toEqual(all)
+    expect(await ids({ endsAfter: year(2000) })).toEqual(all)
+    expect(await ids({ startsFrom: year(3000) })).toEqual([])
+    expect(await ids({ endsAfter: year(3000) })).toEqual([])
   })
 
   it('sayfalama: limit aşılırsa has_more true olur', async () => {
@@ -262,5 +325,32 @@ describe('örnek veri modu', () => {
   it('olmayan randevuyu iptal etmeye çalışınca 404 döner', async () => {
     const { error } = await run(mock.cancelAppointment(999))
     expect(error).toMatchObject({ status: 404 })
+  })
+
+  it('değerlendirme: tamamlanmış randevuyu bir kez puanlar, listede my_rating görünür', async () => {
+    const before = await run(mock.listAppointments({ statuses: ['completed'] }))
+    expect(before.value.items.find((item) => item.id === 97).allowed_actions).toEqual(['review'])
+
+    const { value } = await run(mock.createReview(97, { rating: 5, comment: ' ' }))
+    expect(value).toMatchObject({ appointment_id: 97, rating: 5, comment: null })
+
+    const list = await run(mock.listAppointments({ statuses: ['completed'] }))
+    const rated = list.value.items.find((item) => item.id === 97)
+    expect(rated).toMatchObject({ my_rating: 5, allowed_actions: [] })
+
+    const again = await run(mock.createReview(97, { rating: 4 }))
+    expect(again.error).toMatchObject({ status: 409 })
+  })
+
+  it.each([
+    ['puanlanmış randevu', 98, { rating: 5 }, 409],
+    ['iptal edilmiş randevu', 99, { rating: 5 }, 409],
+    ['onaylı ama tamamlanmamış randevu', 100, { rating: 5 }, 409],
+    ['olmayan randevu', 999, { rating: 5 }, 404],
+    ['aralık dışı puan', 97, { rating: 6 }, 422],
+    ['1000 karakteri aşan yorum', 97, { rating: 5, comment: 'a'.repeat(1001) }, 422],
+  ])('değerlendirme reddedilir: %s', async (_, id, data, status) => {
+    const { error } = await run(mock.createReview(id, data))
+    expect(error).toMatchObject({ status })
   })
 })

@@ -1,4 +1,4 @@
-// Mentor profili ekranı (sorumlu: Miraç). Rota: /mentor/profile
+// Mentör profili ekranı (sorumlu: Miraç). Rota: /mentor/profile
 // - Profil yoksa (GET 404) profil oluşturma formu gösterilir.
 // - Profil varsa bilgiler (düzenlenebilir), verilen dersler, ders çıkarma ve ders ekleme gösterilir.
 // Aynı hesap ders vermeye devam ederken /mentor/search ile başka mentor da arayabilir.
@@ -16,8 +16,6 @@ import {
   changedFields,
   normalizeProfile,
 } from '../services/mentorProfileRules.js'
-
-const labelStyle = { marginBottom: 'var(--space-1)' }
 
 // Profil isteğinin durumu: loading | missing | ready | error
 function useMyProfile() {
@@ -59,34 +57,48 @@ function CreateProfile({ onCreated }) {
   }
 
   return (
-    <section className="card">
-      <h2>Mentor profili oluştur</h2>
-      <p className="text-muted">
-        Henüz mentor profilin yok. Profil oluşturunca ders ekleyebilir ve diğer öğrencilerin
-        aramalarında görünebilirsin. Ders almaya devam etmek için ayrı hesap gerekmez.
-      </p>
-      <ProfileForm submitLabel="Profili oluştur" onSubmit={create} />
-    </section>
+    <div className="profile-start">
+      <section className="card">
+        <h2>Mentör profili oluştur</h2>
+        <p className="text-muted">
+          Henüz mentör profilin yok. Profil oluşturunca ders ekleyebilir ve diğer öğrencilerin
+          aramalarında görünebilirsin. Ders almaya devam etmek için ayrı hesap gerekmez.
+        </p>
+        <ProfileForm submitLabel="Profili oluştur" onSubmit={create} />
+      </section>
+      {/* Görünüm: Berat. Ders vermeye başlamanın üç adımı; ilki bu form. */}
+      <aside className="profile-steps" aria-labelledby="profile-steps-heading">
+        <h2 id="profile-steps-heading">Ders vermeye başlamak için</h2>
+        <ol className="path-steps">
+          <li>Bölümünü ve kendini kısaca yaz.</li>
+          <li>Verebileceğin dersleri ekle; harf notun varsa onu da.</li>
+          <li>Mentör takviminde uygun saatlerini aç.</li>
+        </ol>
+      </aside>
+    </div>
   )
 }
 
 function ProfileSummary({ profile, onEdit }) {
   return (
-    <section className="card" aria-labelledby="profile-info">
+    <section className="card profile-summary" aria-labelledby="profile-info">
       <h2 id="profile-info" className="visually-hidden">
         Profil bilgilerin
       </h2>
-      <p className="text-muted" style={labelStyle}>
-        Bölüm
-      </p>
-      <p>{profile.department}</p>
-      <p className="text-muted" style={labelStyle}>
-        Tanıtım
-      </p>
-      <p>{profile.bio}</p>
-      <button type="button" className="btn btn-secondary" onClick={onEdit}>
-        Profili düzenle
-      </button>
+      <dl className="profile-facts">
+        <dt>Bölüm</dt>
+        <dd className="profile-department">{profile.department}</dd>
+        <dt>Tanıtım</dt>
+        <dd>{profile.bio}</dd>
+      </dl>
+      <div className="actions">
+        <button type="button" className="btn btn-secondary" onClick={onEdit}>
+          Profili düzenle
+        </button>
+        <Link to="/mentor/randevular" className="btn btn-ghost">
+          Uygun saatlerini yönet
+        </Link>
+      </div>
     </section>
   )
 }
@@ -159,7 +171,7 @@ export default function MentorProfile() {
 
   return (
     <main className="container">
-      <h1>Mentor profilim</h1>
+      <h1>Mentör profilim</h1>
 
       {status === 'loading' && <p className="text-muted">Profil yükleniyor…</p>}
 
@@ -175,8 +187,8 @@ export default function MentorProfile() {
 
       {status === 'ready' && <ReadyProfile profile={profile} setProfile={setProfile} />}
 
-      <p style={{ marginTop: 'var(--space-6)' }}>
-        Sen de destek almak mı istiyorsun? <Link to="/mentor/search">Başka mentorları ara</Link>
+      <p className="page-footnote">
+        Sen de destek almak mı istiyorsun? <Link to="/mentor/search">Başka mentörleri ara</Link>
       </p>
     </main>
   )

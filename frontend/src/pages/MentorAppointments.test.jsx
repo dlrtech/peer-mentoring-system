@@ -14,6 +14,7 @@ import {
   listRequests,
   listSlots,
 } from '../services/mentorAppointmentApi.js'
+import { listAllMessages } from '../services/messageApi.js'
 import { formatRange, tomorrowKey } from '../services/turkeyTime.js'
 import MentorAppointments from './MentorAppointments.jsx'
 
@@ -24,6 +25,11 @@ vi.mock('../services/mentorAppointmentApi.js', async (importOriginal) => ({
   deactivateSlot: vi.fn(),
   listRequests: vi.fn(),
   actOnRequest: vi.fn(),
+}))
+
+vi.mock('../services/messageApi.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  listAllMessages: vi.fn(),
 }))
 
 const slot = (id, startsAt, hours = 1) => ({
@@ -56,18 +62,23 @@ const page = (items, hasMore = false) => ({ items, limit: 20, offset: 0, has_mor
 const WHEN = formatRange('2099-01-10T15:00:00Z', '2099-01-10T16:00:00Z')
 const conflict = (detail) => new ApiError(409, detail, { hadToken: true })
 
-function renderPage() {
+function renderPage(state = null) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[{ pathname: '/mentor/randevular', state }]}>
       <MentorAppointments />
     </MemoryRouter>,
   )
 }
 
-async function openPage({ slots = SLOTS, requests = [appointment(1), appointment(2)] } = {}) {
+async function openPage({
+  slots = SLOTS,
+  requests = [appointment(1), appointment(2)],
+  state = null,
+} = {}) {
   listSlots.mockResolvedValueOnce(structuredClone(slots))
   listRequests.mockResolvedValueOnce(page(structuredClone(requests)))
-  renderPage()
+  listAllMessages.mockResolvedValue({ items: [], hasMore: false })
+  renderPage(state)
   await screen.findByRole('heading', { name: 'Gelen talepler' })
   await act(async () => {})
 }
@@ -95,9 +106,9 @@ describe('MentorAppointments: sayfa', () => {
     )
     renderPage()
     expect(
-      await screen.findByRole('heading', { name: 'Önce mentor profili oluştur' }),
+      await screen.findByRole('heading', { name: 'Önce mentör profili oluştur' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Mentor profili oluştur' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Mentör profili oluştur' })).toHaveAttribute(
       'href',
       '/mentor/profile',
     )
@@ -151,9 +162,33 @@ describe('Gelen talepler', () => {
     expect(within(cards()[0]).queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('bilinmeyen işlem (ör. ileride eklenecek "message") düğme olarak çizilmez', async () => {
-    await openPage({ requests: [appointment(1, { allowed_actions: ['approve', 'message'] })] })
+  it('bilinmeyen işlem düğme olarak çizilmez', async () => {
+    await openPage({ requests: [appointment(1, { allowed_actions: ['approve', 'yeni_islem'] })] })
     expect(within(cards()[0]).getAllByRole('button')).toHaveLength(1)
+  })
+
+  it('"message" izni işlem düğmesi değil, kartta "Mesajlar" bölümü açar (Faz 5)', async () => {
+    await openPage({
+      requests: [appointment(1, { status: 'approved', allowed_actions: ['cancel', 'message'] })],
+    })
+    const card = within(cards()[0])
+    expect(card.getByRole('button', { name: 'Mesajlar' })).toHaveAttribute('aria-expanded', 'false')
+    expect(card.getAllByRole('button')).toHaveLength(2)
+  })
+
+  it('"Yeni mesaj" bildiriminden gelindiyse doğru sekme ve o kartın mesajları açık gelir', async () => {
+    await openPage({
+      requests: [appointment(1, { status: 'approved', allowed_actions: ['cancel', 'message'] })],
+      state: { openMessagesFor: 1, requestFilter: 'approved' },
+    })
+    expect(tab('Onaylanan')).toHaveAttribute('aria-pressed', 'true')
+    expect(listRequests).toHaveBeenCalledWith(
+      expect.objectContaining({ statuses: ['approved'] }),
+      expect.anything(),
+    )
+    expect(
+      within(cards('Onaylanan')[0]).getByRole('button', { name: 'Mesajları gizle' }),
+    ).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('allowed_actions alanı yoksa düğme yok; bilinmeyen durum adıyla gösterilir', async () => {
@@ -312,6 +347,24 @@ describe('Gelen talepler', () => {
     expect(listRequests).toHaveBeenCalledTimes(2)
   })
 
+  it('403 (engellenmiş öğrenci) → sunucunun metni, liste yenilenmez, reddetmek hâlâ mümkün', async () => {
+    const blocked = 'Bu kullanıcıyla yeni randevu veya mesaj oluşturulamaz.'
+    await openPage()
+    actOnRequest.mockRejectedValueOnce(new ApiError(403, blocked, { hadToken: true }))
+    await userEvent.click(screen.getByRole('button', { name: `Onayla: Öğrenci 1, ${WHEN}` }))
+    // api.js'in genel 403 metnine ("Hesabın henüz doğrulanmadı…") düşmemeli.
+    expect(screen.getByRole('alert')).toHaveTextContent(blocked)
+    expect(screen.getByRole('alert')).not.toHaveTextContent('doğrulanmadı')
+    expect(listRequests).toHaveBeenCalledTimes(1)
+    expect(cards()).toHaveLength(2)
+
+    actOnRequest.mockResolvedValueOnce(appointment(1, { status: 'rejected', allowed_actions: [] }))
+    await userEvent.click(screen.getByRole('button', { name: `Reddet: Öğrenci 1, ${WHEN}` }))
+    await userEvent.click(screen.getByRole('button', { name: 'Evet, reddet' }))
+    expect(actOnRequest).toHaveBeenLastCalledWith(1, 'reject')
+    expect(cards()).toHaveLength(1)
+  })
+
   it('ağ hatası → genel mesaj, liste yenilenmez, düğmeler yeniden kullanılabilir', async () => {
     await openPage()
     actOnRequest.mockRejectedValueOnce(new ApiError(0, null))
@@ -339,7 +392,10 @@ describe('Gelen talepler', () => {
     const more = await screen.findByRole('button', { name: 'Daha fazla göster' })
     listRequests.mockResolvedValueOnce(page([appointment(2), appointment(3)], true))
     await userEvent.click(more)
-    expect(listRequests).toHaveBeenLastCalledWith({ statuses: ['pending'], limit: 20, offset: 2 })
+    expect(listRequests).toHaveBeenLastCalledWith(
+      { statuses: ['pending'], limit: 20, offset: 2 },
+      { signal: expect.any(AbortSignal) },
+    )
     expect(cards()).toHaveLength(3)
     listRequests.mockReturnValueOnce(new Promise(() => {}))
     await userEvent.click(screen.getByRole('button', { name: 'Daha fazla göster' }))
@@ -360,6 +416,91 @@ describe('Gelen talepler', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Daha fazla göster' }))
     expect(cards()).toHaveLength(2)
     expect(screen.queryByRole('button', { name: 'Daha fazla göster' })).not.toBeInTheDocument()
+  })
+
+  it('daha fazla göster sürerken sekme değişirse istek iptal edilir, eski yanıt yeni listeye eklenmez', async () => {
+    listSlots.mockResolvedValueOnce([])
+    listRequests.mockResolvedValueOnce(page([appointment(1), appointment(2)], true))
+    renderPage()
+    const more = await screen.findByRole('button', { name: 'Daha fazla göster' })
+    let resolveMore
+    listRequests.mockReturnValueOnce(new Promise((r) => (resolveMore = r)))
+    await userEvent.click(more)
+    const { signal } = listRequests.mock.lastCall[1]
+    expect(signal.aborted).toBe(false)
+
+    const approved = appointment(5, { status: 'approved', allowed_actions: ['cancel'] })
+    listRequests.mockResolvedValueOnce(page([approved], true))
+    await userEvent.click(tab('Onaylanan'))
+    expect(signal.aborted).toBe(true)
+    await screen.findByRole('list', { name: 'Onaylanan' })
+    await act(async () => resolveMore(page([appointment(3)])))
+
+    expect(cards('Onaylanan')).toHaveLength(1)
+    expect(screen.queryByText('Öğrenci 3')).not.toBeInTheDocument()
+    // Yeni sekmenin düğmesi eski isteği beklemez.
+    expect(screen.getByRole('button', { name: 'Daha fazla göster' })).toBeEnabled()
+  })
+
+  const approvedItem = (id) => appointment(id, { status: 'approved', allowed_actions: ['cancel'] })
+
+  // Onay sürerken "Onaylanan" sekmesine geçilir; sekmenin ilk listesi onaydan önce ya da sonra
+  // alınmış olabilir. Yanıt açık sekmeye uyduğu için liste her iki sırada da yeniden yüklenir.
+  async function approveWhileSwitching(firstApprovedPage) {
+    await openPage()
+    let resolveAction
+    actOnRequest.mockReturnValueOnce(new Promise((r) => (resolveAction = r)))
+    await userEvent.click(screen.getByRole('button', { name: `Onayla: Öğrenci 1, ${WHEN}` }))
+    listRequests.mockResolvedValueOnce(page(firstApprovedPage))
+    await userEvent.click(tab('Onaylanan'))
+    await screen.findByRole('list', { name: 'Onaylanan' })
+    listRequests.mockResolvedValueOnce(page([approvedItem(1), approvedItem(5)]))
+    await act(async () => resolveAction(approvedItem(1)))
+    expect(listRequests).toHaveBeenCalledTimes(3)
+    expect(listRequests).toHaveBeenLastCalledWith(
+      { statuses: ['approved'], limit: 20, offset: 0 },
+      expect.anything(),
+    )
+    await act(async () => {})
+  }
+
+  it('işlem sürerken sekme değişirse ve liste onaydan önce alındıysa liste yeniden yüklenir', async () => {
+    await approveWhileSwitching([approvedItem(5)])
+    expect(cards('Onaylanan')).toHaveLength(2)
+    expect(cards('Onaylanan')[0]).toHaveTextContent('Öğrenci 1')
+    expect(screen.getByRole('status')).toHaveTextContent('Talep onaylandı: Öğrenci 1')
+  })
+
+  it('işlem sürerken sekme değişirse ve liste onaydan sonra alındıysa kart listeden düşmez', async () => {
+    await approveWhileSwitching([approvedItem(1), approvedItem(5)])
+    expect(cards('Onaylanan')).toHaveLength(2)
+    expect(screen.getByRole('status')).toHaveTextContent('Talep onaylandı: Öğrenci 1')
+  })
+
+  it('işlem sürerken yanıta uymayan sekmeye geçilirse liste yeniden yüklenmez', async () => {
+    await openPage()
+    let resolveAction
+    actOnRequest.mockReturnValueOnce(new Promise((r) => (resolveAction = r)))
+    await userEvent.click(screen.getByRole('button', { name: `Onayla: Öğrenci 1, ${WHEN}` }))
+    listRequests.mockResolvedValueOnce(page([]))
+    await userEvent.click(tab('Geçmiş'))
+    await screen.findByText('Geçmiş randevun yok.')
+    await act(async () => resolveAction(approvedItem(1)))
+    expect(listRequests).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('Geçmiş randevun yok.')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Talep onaylandı: Öğrenci 1')
+  })
+
+  it('sayfa kapanınca süren "daha fazla göster" isteği iptal edilir', async () => {
+    listSlots.mockResolvedValueOnce([])
+    listRequests.mockResolvedValueOnce(page([appointment(1)], true))
+    const { unmount } = renderPage()
+    const more = await screen.findByRole('button', { name: 'Daha fazla göster' })
+    listRequests.mockReturnValueOnce(new Promise(() => {}))
+    await userEvent.click(more)
+    const { signal } = listRequests.mock.lastCall[1]
+    unmount()
+    expect(signal.aborted).toBe(true)
   })
 })
 

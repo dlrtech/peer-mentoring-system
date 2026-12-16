@@ -1,4 +1,4 @@
-// Mentor profili formu (sorumlu: Miraç). Hem profil oluşturmada hem düzenlemede kullanılır.
+// Mentör profili formu (sorumlu: Miraç). Hem profil oluşturmada hem düzenlemede kullanılır.
 // Doğrulama, 422 alan hataları ve odak yönetimi burada; isteği gönderen işlev (onSubmit) dışarıdan gelir.
 // onSubmit hata fırlatırsa: 422 → alan altında Türkçe mesaj, diğerleri → hata kutusunda error.message.
 
@@ -37,7 +37,7 @@ function TextField({ id, label, error, hint, multiline, ...inputProps }) {
         {...inputProps}
       />
       {hint && (
-        <span id={`${id}-count`} className="text-muted" style={{ fontSize: '0.875rem' }}>
+        <span id={`${id}-count`} className="field-hint">
           {hint}
         </span>
       )}
@@ -115,7 +115,7 @@ export default function ProfileForm({ initialValues = EMPTY, submitLabel, onSubm
           hint={`${form.bio.trim().length}/${BIO_MAX}`}
         />
 
-        <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
+        <div className="actions">
           <button type="submit" className="btn btn-primary" disabled={saving}>
             {saving ? 'Kaydediliyor…' : submitLabel}
           </button>

@@ -37,6 +37,7 @@ python -m alembic upgrade head
 python -m scripts.seed_courses
 python -m scripts.seed_demo_users
 python -m scripts.seed_demo_data   # isteğe bağlı: sunum için mentörler, dersler ve uygun saatler
+python -m scripts.make_admin elif@ornek.edu.tr   # isteğe bağlı: doğrulanmış bir hesaba admin yetkisi (sunumda Elif; seed_demo_data'dan sonra)
 python -m uvicorn app.main:app --reload
 ```
 
@@ -79,35 +80,44 @@ Testlerde çıkan `httpx` uyarısı (StarletteDeprecationWarning) FastAPI test a
 > `.env` dosyaları ve gerçek parolalar GitHub'a yüklenmez; yalnızca `.env.example` paylaşılır.
 > Her geliştirici kendi yerel PostgreSQL veritabanını kullanır.
 
-## Proje durumu (Faz 4)
+## Proje durumu (Faz 5)
 
 ### Backend API'leri
 
 | Alan | Uç noktalar | Sözleşme |
 |---|---|---|
 | Kayıt, giriş, e-posta doğrulama | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `POST /auth/verify-email`, `POST /auth/resend-verification` | §8–9 |
+| Hesap yönetimi (Faz 5) | `PATCH /auth/me`, `POST /auth/change-password`, `POST /auth/delete-account` | §23 |
 | Ders kataloğu | `GET /courses` | §3 |
 | Mentör profili ve dersler | `GET/POST/PATCH /mentors/profile`, `POST /mentors/courses` (isteğe bağlı harf notu), `DELETE /mentors/courses/{course_id}` | §10–12 |
-| Mentör arama | `GET /mentors/search?course_name=...` (isteğe bağlı `available_from` / `available_to` saat filtresi) | §13, §17 |
+| Mentör arama | `GET /mentors/search?course_name=...` (isteğe bağlı `available_from` / `available_to` saat ve `min_rating` puan filtresi) | §13, §17 |
 | Uygunluk takvimi | `GET/POST /availability-slots`, `PATCH /availability-slots/{id}`, `PATCH /availability-slots/{id}/deactivate` | §20 |
 | Randevular | `GET /mentors/{mentor_id}/available-slots`, `POST/GET /appointments`, `GET /appointments/{id}`, `PATCH /appointments/{id}/approve\|reject\|cancel\|complete` | §18 |
+| Randevu mesajları (Faz 5) | `GET /appointments/{appointment_id}/messages`, `POST /appointments/{appointment_id}/messages` | §19 |
+| Puanlama ve yorum (Faz 5) | `POST /appointments/{appointment_id}/reviews`, `GET /mentors/{mentor_id}/reviews` | §25 |
 | Bildirimler | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/{id}/read`, `PATCH /notifications/read-all` | §16 |
 | Engelleme | `POST /blocks`, `GET /blocks`, `DELETE /blocks/{user_id}` | §21 |
 | Şikâyet | `POST /appointments/{appointment_id}/complaints`, `GET /complaints` | §22 |
+| Admin (Faz 5) | `GET /admin/complaints`, `GET /admin/complaints/{id}/messages`, `POST /admin/complaints/{id}/decision`, `GET /admin/stats` | §24 |
 | Sağlık kontrolü | `GET /health` | — |
 
-Randevu mesajlaşması (§19) için veri modeli hazırdır; uç noktalar ve ekran sonraki adımdır. Engelleme ve şikâyet için API hazırdır; ekranları sonraki adımdır.
+Randevu mesajlaşması (§19) yalnızca onaylı randevuda açıktır: tamamlanan veya iptal edilen randevunun mesajları salt okunurdur, engelleme yeni mesajı durdurur (403). Karşı tarafa `new_message` bildirimi gider; aynı randevuda okunmamış mesaj bildirimi varken yenisi üretilmez. Kullanıcı başına dakikada en fazla 20 mesaj gönderilebilir (429). Engelleme ve şikâyet API'si ve Randevularım'daki "Şikâyet et / Engelle" menüsü hazırdır. Admin, şikâyetleri `/admin` ekranında randevunun mesajlarına bakarak gerekçeli karara bağlar (§24); karar kesindir ve kimin, ne zaman, hangi gerekçeyle verdiği saklanır.
+
+**Hesap kapatma ve veri saklama (QR-09):** Hesap kapanınca kullanıcı satırı silinmez, ad ve e-posta anonimleştirilir. Mesajlar ve şikâyetler şikâyet delili ile karşı tarafın geçmişi için saklanır. Hesap bilgileri (ad, e-posta) anonimleştirilir, ancak kullanıcının kendi yazdığı metinler (mesaj, şikâyet açıklaması, randevu notu) ve eski bildirim metinleri kişisel bilgi içerebilir; bu nedenle bu kayıtların kişiyi tanımlamadığı veya KVKK ile tamamen uyumlu olduğu iddia edilmez. Saklama süresi ve silme politikası KVKK açısından ayrıca değerlendirilmelidir. Parola değişince önceki tüm oturumlar kapanır (token `iat` < `password_changed_at` → 401). Kabul edilen risk (yeniden kayıtta engellerin sıfırlanması) `docs/api-contract.md` §23'te yazılıdır.
 
 ### Ekranlar
 
 | Ekran | Rota |
 |---|---|
 | Kayıt, giriş, e-posta doğrulama | `/register`, `/login`, `/verify-email` |
-| Mentor profilim: oluşturma, düzenleme, ders ekleme/çıkarma, harf notu | `/mentor/profile` |
-| Mentor arama ve randevu talebi | `/mentor/search`, `/mentors/{id}/randevu-talebi` |
+| Mentör profilim: oluşturma, düzenleme, ders ekleme/çıkarma, harf notu | `/mentor/profile` |
+| Mentör arama ve randevu talebi | `/mentor/search`, `/mentors/{id}/randevu-talebi` |
 | Randevularım (öğrenci) | `/randevularim` |
 | Mentör takvimi: gelen talepler ve uygun saatler | `/mentor/randevular` |
+| Randevu mesajları: Randevularım ve Mentör takvimi kartlarındaki "Mesajlar" bölümü; "Yeni mesaj" bildiriminden ilgili karta geçiş | `/randevular/{id}/mesajlar` (yönlendirme) |
 | Bildirimler ve menüdeki okunmamış sayacı | `/notifications` |
+| Hesabım: ad güncelleme, parola değiştirme, hesabı kapatma | `/hesabim` |
+| Yönetim paneli (yalnız admin): genel sayılar, şikâyet kuyruğu, randevu mesajları, gerekçeli karar | `/admin` (menüde bağlantı yok; admin olmayan 403 görür) |
 
 Ekranlar backend olmadan da denenebilir: `frontend/.env` içinde `VITE_USE_MOCK=true` örnek veriyle çalışır.
 
@@ -115,7 +125,7 @@ Ekranlar backend olmadan da denenebilir: `frontend/.env` içinde `VITE_USE_MOCK=
 
 - Doğrulama hatası (422) yanıtlarında gönderilen değer (ör. parola) geri döndürülmez.
 - Giriş ve kayıtta istek sınırı vardır (çok sayıda hatalı denemede 429 ve `Retry-After`).
-- Randevu, takvim ve bildirim uçları e-postası doğrulanmış kullanıcı ister (aksi 403). Kullanıcı kimliği her zaman token'dan alınır.
+- Randevu, mesaj, takvim ve bildirim uçları e-postası doğrulanmış kullanıcı ister (aksi 403). Kullanıcı kimliği her zaman token'dan alınır.
 
 Yeni kayıtlar doğrulanmamış (`is_verified=false`) açılır; kayıt sonrası doğrulama e-postası gönderilir (`POST /auth/verify-email`, `POST /auth/resend-verification`).
 

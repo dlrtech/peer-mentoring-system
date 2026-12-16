@@ -41,7 +41,7 @@ const PROFILE = {
   courses: [{ id: 1, code: 'BYM105', name: 'Matematik I' }],
 }
 
-const notFound = () => new ApiError(404, 'Mentor profili bulunamadı', { hadToken: true })
+const notFound = () => new ApiError(404, 'Mentör profili bulunamadı', { hadToken: true })
 
 function renderPage() {
   return render(
@@ -55,7 +55,7 @@ function renderPage() {
 async function openCreateForm() {
   getMyProfile.mockRejectedValueOnce(notFound())
   renderPage()
-  await screen.findByRole('heading', { name: 'Mentor profili oluştur' })
+  await screen.findByRole('heading', { name: 'Mentör profili oluştur' })
 }
 
 // Profili olan kullanıcı: ders listesi yüklenene kadar bekler.
@@ -123,7 +123,7 @@ describe('MentorProfile: profilin yüklenmesi', () => {
 
   it('arama sayfasına bağlantı verir', async () => {
     await openProfile()
-    expect(screen.getByRole('link', { name: 'Başka mentorları ara' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Başka mentörleri ara' })).toHaveAttribute(
       'href',
       '/mentor/search',
     )
@@ -240,7 +240,7 @@ describe('MentorProfile: profil oluşturma isteği', () => {
     const user = await fillForm('Yazılım', 'Tanıtım')
     await user.click(createButton())
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Zaten bir mentor profilin var ama yüklenemedi. Biraz sonra tekrar dene.',
+      'Zaten bir mentör profilin var ama yüklenemedi. Biraz sonra tekrar dene.',
     )
   })
 
