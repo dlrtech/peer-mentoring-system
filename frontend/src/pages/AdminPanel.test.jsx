@@ -12,8 +12,11 @@ import {
   listComplaintMessages,
   listComplaints,
 } from '../services/adminApi.js'
+import { useAuth } from '../auth/AuthContext.jsx'
 import { ApiError } from '../services/api.js'
 import AdminPanel from './AdminPanel.jsx'
+
+vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: vi.fn() }))
 
 vi.mock('../services/adminApi.js', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -82,7 +85,12 @@ async function openComplaint(user, code = 'SK-2026-0001') {
   return card
 }
 
+const signedIn = (overrides = {}) => ({
+  user: { id: 4, full_name: 'Elif Şahin', is_verified: true, ...overrides },
+})
+
 beforeEach(() => {
+  useAuth.mockReturnValue(signedIn())
   getAdminStats.mockResolvedValue(stats())
   listComplaints.mockResolvedValue(page([complaint(1), complaint(2, { category: 'no_show' })]))
   listComplaintMessages.mockResolvedValue(page([], { limit: 100 }))
@@ -136,10 +144,17 @@ describe('yükleme ve yetki', () => {
     expect(screen.queryByRole('heading', { name: 'Genel durum' })).not.toBeInTheDocument()
   })
 
-  it('doğrulanmamış e-posta (403) da engel ekranı gösterir', async () => {
+  it('doğrulanmamış e-posta (403): doğrulama istenir, "yalnızca yönetici" denmez', async () => {
+    useAuth.mockReturnValue(signedIn({ is_verified: false }))
     getAdminStats.mockRejectedValue(apiError(403, 'E-posta adresi doğrulanmamış.'))
     renderPage()
-    expect(await screen.findByRole('alert')).toHaveTextContent('E-posta adresi doğrulanmamış.')
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('E-posta adresi doğrulanmamış.')
+    expect(alert).toHaveTextContent('önce e-posta adresinin doğrulanması gerekir')
+    expect(alert).not.toHaveTextContent('yalnızca yönetici hesaplarına açıktır')
+    expect(screen.getByRole('link', { name: 'Ana sayfaya dön' })).toHaveAttribute('href', '/')
+    expect(listComplaints).not.toHaveBeenCalled()
   })
 
   it('sunucu hatası: mesaj ve "Tekrar dene"', async () => {
@@ -189,6 +204,47 @@ describe('sekmeler ve liste', () => {
     expect(await within(card).findByText('Bu randevuda hiç mesaj yazılmamış.')).toBeInTheDocument()
     expect(within(card).queryByRole('form')).not.toBeInTheDocument()
     expect(within(card).queryByRole('button', { name: 'Kararı kaydet' })).not.toBeInTheDocument()
+  })
+
+  // QR-11 (Mert, #73 incelemesi, not 1): kullanıcıdan gelen her metin JSX metni olarak basılır.
+  it('şikâyet açıklaması, karar gerekçesi ve adlar düz metin (HTML yorumlanmaz)', async () => {
+    const user = userEvent.setup()
+    const description = '<img src=x onerror="alert(1)"> açıklama'
+    const reason = '<b>kalın</b> gerekçe <img src=x onerror="alert(2)">'
+    const name = '<i>Eğik</i> Ad'
+    listComplaints.mockResolvedValueOnce(
+      page([complaint(1, { description, reporter: { id: 7, full_name: name } })]),
+    )
+    renderPage()
+
+    const openCard = await screen.findByRole('listitem', { name: 'Şikâyet SK-2026-0001' })
+    expect(within(openCard).getByText(description)).toBeInTheDocument()
+    expect(within(openCard).getByText(name)).toBeInTheDocument()
+    expect(openCard.querySelector('img, i, [onerror]')).toBeNull()
+
+    listComplaints.mockResolvedValueOnce(
+      page([
+        complaint(5, {
+          status: 'resolved',
+          description,
+          decision: {
+            decided_by: { id: 9, full_name: name },
+            reason,
+            decided_at: '2026-12-15T10:00:00Z',
+          },
+        }),
+      ]),
+    )
+    await user.click(screen.getByRole('button', { name: 'Haklı bulunan (1)' }))
+
+    const card = await screen.findByRole('listitem', { name: 'Şikâyet SK-2026-0005' })
+    expect(within(card).getByText(reason)).toBeInTheDocument()
+    expect(
+      within(card)
+        .getByText(/^Karar: Haklı bulundu/)
+        .closest('p'),
+    ).toHaveTextContent(name)
+    expect(card.querySelector('img, b, i, [onerror]')).toBeNull()
   })
 
   it('boş sekme metni', async () => {

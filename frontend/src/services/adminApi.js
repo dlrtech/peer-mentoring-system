@@ -154,15 +154,25 @@ function createMockMessages(now) {
   }
 }
 
-let mockComplaints = createMockComplaints(Date.now())
-let mockMessages = createMockMessages(Date.now())
+// Örnek veri ilk kullanımda oluşturulur. Modül yüklenirken çağrı yapılmadığı için gerçek modda
+// derleme bu bölümü pakete almaz (Mert, #73 incelemesi, not 4).
+const createMockData = (now) => ({
+  complaints: createMockComplaints(now),
+  messages: createMockMessages(now),
+})
+let mockData = null
+
+function mockStore() {
+  mockData ??= createMockData(Date.now())
+  return mockData
+}
 
 const delay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms))
 const copy = (value) => structuredClone(value)
 const mockError = (status, detail) => new ApiError(status, detail, { hadToken: true })
 
 function findMockComplaint(id) {
-  const complaint = mockComplaints.find((item) => item.id === Number(id))
+  const complaint = mockStore().complaints.find((item) => item.id === Number(id))
   if (!complaint) throw mockError(404, 'Şikâyet bulunamadı.')
   return complaint
 }
@@ -183,7 +193,8 @@ function countBy(items, statuses) {
 const mockApi = {
   async listComplaints({ status = 'open', limit = COMPLAINT_PAGE_SIZE, offset = 0 } = {}) {
     await delay()
-    const matching = mockComplaints
+    const { complaints } = mockStore()
+    const matching = complaints
       .filter((item) => item.status === status)
       .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id)
     return page(matching, limit, offset)
@@ -191,7 +202,7 @@ const mockApi = {
   async listComplaintMessages(id, { limit = MESSAGE_PAGE_SIZE, offset = 0 } = {}) {
     await delay()
     const complaint = findMockComplaint(id)
-    return page(mockMessages[complaint.appointment_id] ?? [], limit, offset)
+    return page(mockStore().messages[complaint.appointment_id] ?? [], limit, offset)
   },
   async decideComplaint(id, data) {
     await delay()
@@ -213,7 +224,7 @@ const mockApi = {
     return {
       users: { total: 6, verified: 5, mentors: 2 },
       appointments: { pending: 1, approved: 2, rejected: 1, cancelled: 1, completed: 3 },
-      complaints: countBy(mockComplaints, ['open', 'resolved', 'dismissed']),
+      complaints: countBy(mockStore().complaints, ['open', 'resolved', 'dismissed']),
     }
   },
 }
@@ -222,8 +233,7 @@ const impl = USE_MOCK ? mockApi : realApi
 
 // Testler için: örnek veriyi başlangıç durumuna döndürür (gerçek modda etkisizdir).
 export function resetMockAdmin(now = Date.now()) {
-  mockComplaints = createMockComplaints(now)
-  mockMessages = createMockMessages(now)
+  mockData = createMockData(now)
 }
 
 // GET /admin/complaints?status&limit&offset → { items, limit, offset, has_more } (eskiden yeniye)
