@@ -1275,7 +1275,7 @@ Kurallar:
 
 ### Mevcut Uçlara Eklenen Alanlar
 - `GET /appointments` ve `GET /appointments/{appointment_id}`: `my_rating` (`int | null`, `1-5` veya `null`) ve değerlendirme uygunsa `allowed_actions` listesinde `"review"` aksiyonu.
-- `GET /mentors/{mentor_id}`, `GET /mentors/search` ve `min_rating` filtresi: `average_rating`, `review_count` ve `min_rating` kuralları için bkz. §13.1.
+- `GET /mentors/search`: yanıtta `average_rating` ve `review_count`, sorguda isteğe bağlı `min_rating` filtresi; kurallar için bkz. §13.1.
 
 ### POST /appointments/{appointment_id}/reviews
 - Yetki: Doğrulanmış kullanıcı (`get_verified_user`).
