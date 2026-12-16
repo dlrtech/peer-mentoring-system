@@ -9,10 +9,13 @@
 //   SearchForm, SearchResults → ekranın iki parçası
 //   useCourseShortcuts → sık zorlanılan derslerden tek tıkla arama kısayolları (Berat; liste
 //                        gelmezse ya da bu derslerden hiçbiri katalogda yoksa gizli)
+//   RatingFilter     → "En az puan" (Faz 5, Berat). Seçim değişince aynı ders min_rating ile
+//                      yeniden aranır; süzme backend'de yapılır (arama sayfalı olabileceği için).
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import MentorCard from '../components/MentorCard.jsx'
 import { getCourses, searchMentors } from '../services/mentorApi.js'
+import { MIN_RATING_OPTIONS, minRatingLabel } from '../services/reviewRules.js'
 
 const MAX_LENGTH = 100
 const FALLBACK_ERROR = 'Arama yapılamadı.'
@@ -103,17 +106,20 @@ function useMentorSearch(onInvalid) {
     status: 'idle', // idle | loading | done | error
     results: [],
     searchedFor: '',
+    minRating: null, // sonuçların hangi filtreyle geldiği
     errorMessage: '',
   })
   const nextSignal = useAbortSignal()
 
-  async function run(query) {
+  // minRating null ise filtre gönderilmez (eski çağrı biçimi korunur).
+  async function run(query, minRating = null) {
     const signal = nextSignal()
     setState((prev) => ({ ...prev, status: 'loading', errorMessage: '' }))
     try {
-      const data = await searchMentors(query, { signal })
+      const options = minRating === null ? { signal } : { signal, minRating }
+      const data = await searchMentors(query, options)
       const results = Array.isArray(data) ? data : []
-      setState({ status: 'done', results, searchedFor: query, errorMessage: '' })
+      setState({ status: 'done', results, searchedFor: query, minRating, errorMessage: '' })
     } catch (error) {
       const outcome = classifyError(error)
       if (outcome.kind === 'aborted') return
@@ -193,17 +199,69 @@ function NoResults({ searchedFor }) {
   )
 }
 
-function ResultList({ results, searchedFor }) {
+// Yükleme sırasında da tıklanabilir kalır: kapatılırsa klavye odağı kaybolur; önceki istek
+// zaten iptal edilir (useAbortSignal).
+function RatingFilter({ value, onChange, groupRef }) {
+  return (
+    <div
+      className="rating-filter"
+      role="group"
+      ref={groupRef}
+      aria-labelledby="rating-filter-label"
+    >
+      <span id="rating-filter-label" className="rating-filter-label">
+        En az puan
+      </span>
+      {MIN_RATING_OPTIONS.map((option) => (
+        <button
+          key={option ?? 'all'}
+          type="button"
+          className="day-chip"
+          aria-pressed={option === value}
+          onClick={() => onChange(option)}
+        >
+          {minRatingLabel(option)}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function countText(searchedFor, count, minRating) {
+  if (minRating === null) return `“${searchedFor}” için ${count} mentör bulundu.`
+  return `“${searchedFor}” için ${minRatingLabel(minRating)} puanlı ${count} mentör bulundu.`
+}
+
+// Filtreyle hiç sonuç gelmediyse ders aramasının boş sonucundan ayrı bir mesaj gösterilir.
+function FilteredEmpty({ onClear }) {
+  return (
+    <div className="card search-empty">
+      <p>Bu puan filtresine uyan mentör yok.</p>
+      <button type="button" className="btn btn-secondary" onClick={onClear}>
+        Tüm mentörleri göster
+      </button>
+    </div>
+  )
+}
+
+function ResultList({ results, searchedFor, minRating, onClearFilter }) {
   return (
     <>
-      <p className="search-count">
-        “{searchedFor}” için {results.length} mentör bulundu.
-      </p>
-      <div className="mentor-grid">
-        {results.map((mentor) => (
-          <MentorCard key={mentor.mentor_id} mentor={mentor} highlight={searchedFor} />
-        ))}
-      </div>
+      <p className="search-count">{countText(searchedFor, results.length, minRating)}</p>
+      {minRating !== null && (
+        <p className="text-muted rating-filter-note">
+          Yeterli değerlendirmesi (en az 3) olmayan mentörler puan filtresinde gösterilmez.
+        </p>
+      )}
+      {results.length === 0 ? (
+        <FilteredEmpty onClear={onClearFilter} />
+      ) : (
+        <div className="mentor-grid">
+          {results.map((mentor) => (
+            <MentorCard key={mentor.mentor_id} mentor={mentor} highlight={searchedFor} />
+          ))}
+        </div>
+      )}
     </>
   )
 }
@@ -225,7 +283,7 @@ function ResultSkeleton() {
 }
 
 // Başlangıçta boş; yüklenirken iskelet; hata, boş sonuç veya sonuç listesini gösterir.
-function SearchResults({ status, results, searchedFor, errorMessage }) {
+function SearchResults({ status, results, searchedFor, errorMessage, minRating, onClearFilter }) {
   if (status === 'error') {
     return (
       <div className="alert alert-error" role="alert">
@@ -235,14 +293,25 @@ function SearchResults({ status, results, searchedFor, errorMessage }) {
   }
   if (status === 'loading') return <ResultSkeleton />
   if (status !== 'done') return null
-  if (results.length === 0) return <NoResults searchedFor={searchedFor} />
-  return <ResultList results={results} searchedFor={searchedFor} />
+  if (results.length === 0 && minRating === null) return <NoResults searchedFor={searchedFor} />
+  return (
+    <ResultList
+      results={results}
+      searchedFor={searchedFor}
+      minRating={minRating}
+      onClearFilter={onClearFilter}
+    />
+  )
 }
 
 export default function MentorSearch() {
   const [courseName, setCourseName] = useState('')
   const [inputError, setInputError] = useState('')
+  const [minRating, setMinRating] = useState(null)
   const inputRef = useRef(null)
+  const filterRef = useRef(null)
+  // Son istenen ders: arama sürerken filtre değişirse önceki dersle değil, bununla aranır.
+  const lastQueryRef = useRef('')
 
   const showInputError = (message) => {
     setInputError(message)
@@ -251,6 +320,11 @@ export default function MentorSearch() {
 
   const search = useMentorSearch(() => showInputError(`Ders adı 1–${MAX_LENGTH} karakter olmalı.`))
   const shortcuts = useCourseShortcuts()
+
+  function runSearch(query, rating) {
+    lastQueryRef.current = query
+    search.run(query, rating)
+  }
 
   // Kullanıcı düzeltmeye başlayınca eski girdi hatası kalkar; yeni hata ancak aramada çıkar.
   function handleChange(value) {
@@ -261,7 +335,7 @@ export default function MentorSearch() {
   function handlePick(name) {
     setCourseName(name)
     setInputError('')
-    search.run(name)
+    runSearch(name, minRating)
   }
 
   function handleSubmit(event) {
@@ -273,7 +347,19 @@ export default function MentorSearch() {
       return
     }
     setInputError('')
-    search.run(query)
+    runSearch(query, minRating)
+  }
+
+  // Filtre değişince son aranan ders yeni eşikle yeniden aranır.
+  function changeMinRating(value) {
+    setMinRating(value)
+    if (lastQueryRef.current) runSearch(lastQueryRef.current, value)
+  }
+
+  // "Tüm mentörleri göster" düğmesi kalkacağı için odak filtredeki ilk düğmeye ("Tümü") taşınır.
+  function clearFilter() {
+    changeMinRating(null)
+    filterRef.current?.querySelector('button')?.focus()
   }
 
   return (
@@ -294,8 +380,12 @@ export default function MentorSearch() {
         onPick={handlePick}
       />
 
+      {search.searchedFor && (
+        <RatingFilter value={minRating} onChange={changeMinRating} groupRef={filterRef} />
+      )}
+
       <section aria-live="polite">
-        <SearchResults {...search} />
+        <SearchResults {...search} onClearFilter={clearFilter} />
       </section>
     </main>
   )

@@ -1,11 +1,13 @@
 // Arama sonucundaki tek bir mentoru gösteren kart (sorumlu: Miraç; görünüm: Berat).
-// Beklenen veri: { mentor_id, full_name, department, bio, courses: [{ id, code, name }] }
+// Beklenen veri: { mentor_id, full_name, department, bio, average_rating, review_count,
+//                  courses: [{ id, code, name }] }
 // "Randevu talep et" bağlantısı UC-4 talep sayfasına gider (Berat); mentör bilgisi rota durumuyla taşınır.
 // highlight: aranan ders adı; adında bu metin geçen dersler öne alınır ve vurgulanır.
 
 import { Link } from 'react-router-dom'
 import { courseLabel } from '../services/mentorApi.js'
 import { avatarTone, initials } from '../utils/initials.js'
+import MentorRating from './rating/MentorRating.jsx'
 
 const matches = (course, query) =>
   Boolean(query) && course.name.toLocaleLowerCase('tr').includes(query.toLocaleLowerCase('tr'))
@@ -31,6 +33,7 @@ export default function MentorCard({ mentor, highlight = '' }) {
         <div>
           <h3 className="mentor-card-name">{fullName}</h3>
           <p className="mentor-card-department">{department}</p>
+          <MentorRating mentor={mentor} />
         </div>
       </header>
       {bio && <p className="mentor-card-bio">{bio}</p>}

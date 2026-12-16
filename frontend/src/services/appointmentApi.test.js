@@ -8,6 +8,7 @@ import {
   appointmentErrorMessage,
   cancelAppointment,
   createAppointment,
+  createReview,
   getAppointment,
   getAvailableSlots,
   listAppointments,
@@ -146,6 +147,24 @@ describe('ekran yardımcıları', () => {
   })
 })
 
+describe('değerlendirme isteği (Faz 5)', () => {
+  it('puanı ve kırpılmış yorumu randevunun alt adresine gönderir', async () => {
+    const fetchMock = mockFetch(201, { id: 1 })
+    await createReview(12, { rating: 5, comment: '  Çok faydalıydı.  ' })
+    expect(sentRequest(fetchMock)).toEqual({
+      url: `${API_URL}/appointments/12/reviews`,
+      method: 'POST',
+      body: { rating: 5, comment: 'Çok faydalıydı.' },
+    })
+  })
+
+  it('boş ya da yalnızca boşluk olan yorumu null gönderir (API boş metne 422 verir)', async () => {
+    const fetchMock = mockFetch(201, { id: 1 })
+    await createReview(12, { rating: 3, comment: '   ' })
+    expect(sentRequest(fetchMock).body).toEqual({ rating: 3, comment: null })
+  })
+})
+
 // --- Örnek veri modu ---
 // USE_MOCK modül yüklenirken okunur; bu yüzden ortam değişkeni değiştirilip modül yeniden yüklenir.
 // Saat sabitlenir: örnek slotlar "bugünden N gün sonra" diye üretildiği için sonuçlar her gün aynı olur.
@@ -255,7 +274,14 @@ describe('örnek veri modu', () => {
   it('randevuları başlangıç saatine göre sıralar ve durum filtresi uygular', async () => {
     await run(mock.createAppointment({ slotId: 3, courseId: 3 })) // 2 gün sonra
     const all = await run(mock.listAppointments())
-    expect(all.value.items.map((item) => item.status)).toEqual(['pending', 'approved'])
+    // Geçmiş randevular (puanlama ekranı için örnekler) en eski başta gelir.
+    expect(all.value.items.map((item) => item.status)).toEqual([
+      'cancelled',
+      'completed',
+      'completed',
+      'pending',
+      'approved',
+    ])
     expect(all.value.has_more).toBe(false)
 
     const approved = await run(mock.listAppointments({ statuses: ['approved'] }))
@@ -299,5 +325,32 @@ describe('örnek veri modu', () => {
   it('olmayan randevuyu iptal etmeye çalışınca 404 döner', async () => {
     const { error } = await run(mock.cancelAppointment(999))
     expect(error).toMatchObject({ status: 404 })
+  })
+
+  it('değerlendirme: tamamlanmış randevuyu bir kez puanlar, listede my_rating görünür', async () => {
+    const before = await run(mock.listAppointments({ statuses: ['completed'] }))
+    expect(before.value.items.find((item) => item.id === 97).allowed_actions).toEqual(['review'])
+
+    const { value } = await run(mock.createReview(97, { rating: 5, comment: ' ' }))
+    expect(value).toMatchObject({ appointment_id: 97, rating: 5, comment: null })
+
+    const list = await run(mock.listAppointments({ statuses: ['completed'] }))
+    const rated = list.value.items.find((item) => item.id === 97)
+    expect(rated).toMatchObject({ my_rating: 5, allowed_actions: [] })
+
+    const again = await run(mock.createReview(97, { rating: 4 }))
+    expect(again.error).toMatchObject({ status: 409 })
+  })
+
+  it.each([
+    ['puanlanmış randevu', 98, { rating: 5 }, 409],
+    ['iptal edilmiş randevu', 99, { rating: 5 }, 409],
+    ['onaylı ama tamamlanmamış randevu', 100, { rating: 5 }, 409],
+    ['olmayan randevu', 999, { rating: 5 }, 404],
+    ['aralık dışı puan', 97, { rating: 6 }, 422],
+    ['1000 karakteri aşan yorum', 97, { rating: 5, comment: 'a'.repeat(1001) }, 422],
+  ])('değerlendirme reddedilir: %s', async (_, id, data, status) => {
+    const { error } = await run(mock.createReview(id, data))
+    expect(error).toMatchObject({ status })
   })
 })
