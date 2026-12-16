@@ -13,10 +13,10 @@ import {
 
 describe('gösterim', () => {
   it.each([
-    [4.46, '4,5'],
-    [4.83, '4,8'],
+    [4.5, '4,5'],
     [5, '5,0'],
-    [3.04, '3,0'],
+    [3.5, '3,5'],
+    [4, '4,0'],
   ])('ortalama %s ekranda %s yazılır', (value, text) => {
     expect(formatRating(value)).toBe(text)
   })

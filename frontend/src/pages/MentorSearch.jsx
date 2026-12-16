@@ -203,7 +203,12 @@ function NoResults({ searchedFor }) {
 // zaten iptal edilir (useAbortSignal).
 function RatingFilter({ value, onChange, groupRef }) {
   return (
-    <div className="rating-filter" role="group" ref={groupRef} aria-labelledby="rating-filter-label">
+    <div
+      className="rating-filter"
+      role="group"
+      ref={groupRef}
+      aria-labelledby="rating-filter-label"
+    >
       <span id="rating-filter-label" className="rating-filter-label">
         En az puan
       </span>

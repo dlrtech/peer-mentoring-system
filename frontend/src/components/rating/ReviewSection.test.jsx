@@ -12,6 +12,7 @@ import ReviewSection from './ReviewSection.jsx'
 vi.mock('../../services/appointmentApi.js', async (importOriginal) => ({
   ...(await importOriginal()),
   createReview: vi.fn(),
+  getAppointment: vi.fn(),
 }))
 
 const appointment = (overrides = {}) => ({
@@ -35,6 +36,7 @@ const submit = (user) => user.click(screen.getByRole('button', { name: 'Değerle
 
 beforeEach(() => {
   appointmentApi.createReview.mockReset()
+  appointmentApi.getAppointment.mockReset()
 })
 
 describe('ne gösterilir', () => {
@@ -131,6 +133,36 @@ describe('form', () => {
     )
     expect(onReviewed).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Değerlendirmeyi gönder' })).toBeEnabled()
+  })
+
+  it('409 "zaten değerlendirildi": randevu yeniden alınır, kart "Değerlendirdin" olur', async () => {
+    appointmentApi.createReview.mockRejectedValue(
+      new ApiError(409, 'Bu randevu zaten değerlendirildi.', { hadToken: true }),
+    )
+    const fresh = appointment({ my_rating: 5, allowed_actions: [] })
+    appointmentApi.getAppointment.mockResolvedValue(fresh)
+    const user = userEvent.setup()
+    const onReviewed = renderSection()
+    await openForm(user)
+    await user.click(screen.getByRole('radio', { name: '3 yıldız: İdare eder' }))
+    await submit(user)
+    await vi.waitFor(() => expect(onReviewed).toHaveBeenCalledWith(fresh))
+    expect(appointmentApi.getAppointment).toHaveBeenCalledWith(97)
+    expect(screen.queryByRole('button', { name: 'Değerlendirmeyi gönder' })).not.toBeInTheDocument()
+  })
+
+  it('409 ama puan hâlâ boşsa (henüz açık değil) form ve hata kalır', async () => {
+    appointmentApi.createReview.mockRejectedValue(
+      new ApiError(409, 'Randevu henüz değerlendirmeye açık değil.', { hadToken: true }),
+    )
+    appointmentApi.getAppointment.mockResolvedValue(appointment())
+    const user = userEvent.setup()
+    const onReviewed = renderSection()
+    await openForm(user)
+    await user.click(screen.getByRole('radio', { name: '3 yıldız: İdare eder' }))
+    await submit(user)
+    expect(await screen.findByRole('alert')).toHaveTextContent('henüz değerlendirmeye açık değil')
+    expect(onReviewed).not.toHaveBeenCalled()
   })
 
   it('"Vazgeç" formu kapatır, odak "Değerlendir" düğmesine döner', async () => {

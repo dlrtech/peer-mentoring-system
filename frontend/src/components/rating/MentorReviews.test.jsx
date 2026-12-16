@@ -12,7 +12,7 @@ vi.mock('../../services/reviewApi.js', async (importOriginal) => ({
   listMentorReviews: vi.fn(),
 }))
 
-const RATED = { mentor_id: 3, full_name: 'Can Demir', average_rating: 4.83, review_count: 23 }
+const RATED = { mentor_id: 3, full_name: 'Can Demir', average_rating: 4.5, review_count: 23 }
 const UNRATED = { mentor_id: 4, full_name: 'Elif Kaya', average_rating: null, review_count: 0 }
 
 // Gizlilik (§25): tekil puan ve id yok, tarih yalnızca ay.
@@ -25,9 +25,9 @@ beforeEach(() => {
 })
 
 describe('puan özeti', () => {
-  it('ortalamayı bir ondalık ve virgülle, sayıyı yorumlara bağlantı olarak gösterir', () => {
+  it('ortalamayı gelen 0,5 adımlı değerle, virgülle ve tek basamakla, sayıyı yorumlara bağlantı olarak gösterir', () => {
     render(<RatingSummary mentor={RATED} />)
-    expect(screen.getByText('4,8')).toBeInTheDocument()
+    expect(screen.getByText('4,5')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '23 değerlendirme' })).toHaveAttribute(
       'href',
       '#ogrenci-yorumlari',

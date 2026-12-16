@@ -4,7 +4,11 @@
 // Gönderilen değerlendirme değiştirilemez ve silinemez; form bunu göndermeden önce söyler.
 
 import { useEffect, useId, useRef, useState } from 'react'
-import { appointmentErrorMessage, createReview } from '../../services/appointmentApi.js'
+import {
+  appointmentErrorMessage,
+  createReview,
+  getAppointment,
+} from '../../services/appointmentApi.js'
 import { COMMENT_MAX_LENGTH, RATING_LABELS } from '../../services/reviewRules.js'
 import { Star } from './Stars.jsx'
 
@@ -49,7 +53,8 @@ function RatingInput({ value, onChange, error, inputRef }) {
   )
 }
 
-export default function ReviewForm({ appointment, onReviewed, onCancel }) {
+// onAlreadyReviewed: 409 sonrası randevu yeniden alınınca (my_rating dolu) kartı güncellemek için.
+export default function ReviewForm({ appointment, onReviewed, onCancel, onAlreadyReviewed }) {
   const [rating, setRating] = useState(null)
   const [comment, setComment] = useState('')
   const [ratingError, setRatingError] = useState('')
@@ -78,8 +83,24 @@ export default function ReviewForm({ appointment, onReviewed, onCancel }) {
     try {
       onReviewed(await createReview(appointment.id, { rating, comment }))
     } catch (error) {
+      if (await refreshIfAlreadyReviewed(error)) return
       setBusy(false)
       setSubmitError(appointmentErrorMessage(error))
+    }
+  }
+
+  // 409: başka sekmeden/cihazdan değerlendirilmiş ya da ilk yanıt kaybolmuş olabilir. Randevu
+  // yeniden alınır; puan doluysa kart "Değerlendirdin" hâline geçer. Başka bir 409 nedeniyse
+  // (ör. henüz değerlendirmeye açık değil) form ve hata mesajı kalır.
+  async function refreshIfAlreadyReviewed(error) {
+    if (error?.status !== 409 || !onAlreadyReviewed) return false
+    try {
+      const fresh = await getAppointment(appointment.id)
+      if (fresh?.my_rating == null) return false
+      onAlreadyReviewed(fresh)
+      return true
+    } catch {
+      return false
     }
   }
 
@@ -99,7 +120,10 @@ export default function ReviewForm({ appointment, onReviewed, onCancel }) {
         />
         <p id={`${commentId}-hint`} className="text-muted review-form-hint">
           {/* Ada ek getirilmez ("Can'ın" / "Elif'in" ünlü uyumu): cümle adsız kurulur. */}
-          <span>Yorumun mentörün sayfasında yalnızca ay bilgisiyle görünür; verdiğin tekil puan ve adın görünmez.</span>
+          <span>
+            Yorumun mentörün sayfasında yalnızca ay bilgisiyle görünür; verdiğin tekil puan ve adın
+            görünmez.
+          </span>
           <span className="note-count">
             {comment.length} / {COMMENT_MAX_LENGTH}
           </span>

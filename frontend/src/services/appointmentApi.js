@@ -279,16 +279,8 @@ function mockReviewProblem(appointment, { rating, comment }) {
       'Yorum en fazla 1000 karakter olabilir.',
     ],
     [!appointment, 404, 'Randevu bulunamadı.'],
-    [
-      appointment && appointment.my_rating != null,
-      409,
-      'Bu randevu için zaten değerlendirme yaptın.',
-    ],
-    [
-      appointment && !mockCanReview(appointment),
-      409,
-      'Bu randevu değerlendirme için uygun durumda değil.',
-    ],
+    [appointment && appointment.my_rating != null, 409, 'Bu randevu zaten değerlendirildi.'],
+    [appointment && !mockCanReview(appointment), 409, 'Randevu henüz değerlendirmeye açık değil.'],
   ]
   const failed = checks.find(([condition]) => condition)
   return failed ? new ApiError(failed[1], failed[2], { hadToken: true }) : null

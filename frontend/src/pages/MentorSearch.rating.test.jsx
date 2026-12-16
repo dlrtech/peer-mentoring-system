@@ -25,8 +25,8 @@ const mentor = (id, name, average, count) => ({
   courses: [{ id: 1, code: 'BYM105', name: 'Matematik I' }],
 })
 
-const ZEYNEP = mentor(2, 'Zeynep Arslan', 4.46, 13)
-const CAN = mentor(3, 'Can Demir', 4.83, 23)
+const ZEYNEP = mentor(2, 'Zeynep Arslan', 4.5, 13)
+const CAN = mentor(3, 'Can Demir', 5, 23)
 const ELIF = mentor(4, 'Elif Kaya', null, 0)
 
 const names = () => screen.queryAllByRole('heading', { level: 3 }).map((h) => h.textContent)
@@ -50,7 +50,7 @@ beforeEach(() => {
 })
 
 describe('kartta puan', () => {
-  it('ortalama bir ondalık ve sayıyla; puansız mentörde "Henüz değerlendirme yok"', async () => {
+  it('ortalama gelen değerle (0,5 adımı, virgüllü) ve sayıyla; puansız mentörde "Henüz değerlendirme yok"', async () => {
     await searchFor(userEvent.setup(), 'matematik')
     expect(screen.getByText('4,5')).toBeInTheDocument()
     expect(screen.getByText('(13 değerlendirme)')).toBeInTheDocument()
@@ -87,7 +87,9 @@ describe('"En az puan" filtresi', () => {
     expect(names()).toEqual(['Zeynep Arslan', 'Can Demir'])
     expect(filterButton('4+')).toHaveAttribute('aria-pressed', 'true')
     expect(
-      screen.getByText('Yeterli değerlendirmesi (en az 3) olmayan mentörler puan filtresinde gösterilmez.'),
+      screen.getByText(
+        'Yeterli değerlendirmesi (en az 3) olmayan mentörler puan filtresinde gösterilmez.',
+      ),
     ).toBeInTheDocument()
   })
 

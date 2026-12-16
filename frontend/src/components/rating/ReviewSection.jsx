@@ -54,6 +54,10 @@ export default function ReviewSection({ appointment, onReviewed }) {
       <ReviewForm
         appointment={appointment}
         onCancel={() => setOpen(false)}
+        onAlreadyReviewed={(fresh) => {
+          setOpen(false)
+          onReviewed(fresh)
+        }}
         onReviewed={(review) => {
           setOpen(false)
           onReviewed({ ...appointment, my_rating: review.rating })
