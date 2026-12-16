@@ -26,9 +26,10 @@ Tüm fonksiyonlar ≤ 10 (kapı).
 - **Saatler:** ekranda her zaman Türkiye saati gösterilir; formdaki saat `+03:00` ile gönderilir (Türkiye 2016'dan beri yaz saati uygulamıyor). Biçim #39 ile aynıdır.
 - **Profil yoksa:** `/availability-slots` 404 döner; sayfa "Önce mentor profili oluştur" kartıyla profil sayfasına yönlendirir.
 - **Bildirimden bağlantı:** "randevu talebi" bildiriminde "Talebi yanıtla" bağlantısı bu sayfaya gider.
-- **Sekme değişirken süren istekler (15 Aralık):**
+- **Sekme değişirken süren istekler (15–16 Aralık):**
   - Sekme değiştirilince ya da liste yeniden yüklenince süren "Daha fazla göster" isteği iptal edilir. Geç gelen yanıt yeni sekmenin listesine eklenmez; yeni sekmenin düğmesi de eski isteği beklemez.
   - İşlem (onay, red, iptal, tamamla) sürerken sekme değişirse, kartın listede kalıp kalmayacağına yanıt geldiği an açık olan sekmeye göre karar verilir. Önceden işlemin başladığı sekmeye bakılıyordu: onaylanan bir talep, "Onaylanan" sekmesine geçilmişse oradan yanlışlıkla siliniyordu.
+  - Sekme değiştiyse ve işlem yanıtı açık sekmeye uyuyorsa liste yeniden yüklenir. Sekmenin listesi işlemden önce alınmış olabilir; o durumda onaylanan talep listede hiç yoktu (Tuğba, #74 incelemesi).
   - Aynı durum yönetim panelinde (#73) Tuğba'nın incelemesiyle bulundu; buradaki eş kod da düzeltildi.
 
 ## Ölçümler
@@ -38,7 +39,7 @@ Tüm fonksiyonlar ≤ 10 (kapı).
 | Testler | `MentorAppointments.test.jsx` 32, `mentorAppointmentApi.test.js` 18, `slotRules.test.js` 17, `turkeyTime.test.js` 4, bildirim bağlantısı 1 (72 yeni test); frontend toplamı 285/285 |
 | Kapsam (yeni dosyalar) | %100 satır, dal ve fonksiyon |
 | Lint / Prettier / build | Temiz |
-| Yarış düzeltmesi (15 Aralık) | 3 yeni test, sayfalama testi isteğin `signal` taşıdığını da denetliyor; düzeltme olmadan dördü de düşüyor. `MentorAppointments.test.jsx` 38; frontend toplamı 526/526. `IncomingRequests.jsx` 28 fonksiyon, en yüksek 6 (değişmedi) |
+| Yarış düzeltmesi (15–16 Aralık) | 5 yeni test, sayfalama testi isteğin `signal` taşıdığını da denetliyor; düzeltme olmadan her biri düşüyor (yanıta uymayan sekme testi hariç: o, yeniden yüklemenin gereksiz yere yapılmadığını sınar). `MentorAppointments.test.jsx` 40; frontend toplamı 528/528. `IncomingRequests.jsx` 28 fonksiyon, en yüksek 7 (`handleAction`; kapı ≤ 10) |
 | Uçtan uca (gerçek backend + PostgreSQL) | Saat ekleme, çakışma (409) mesajı, bildirimden "Talebi yanıtla", onaylama, iptal onayı ve odak tarayıcıda denendi |
 
 Sınır değerler: bitiş = başlangıç (hata), bitiş = başlangıç + 1 dk (geçerli), başlangıç = şimdi (hata), şimdi + 1 dk (geçerli), UTC gece yarısını geçen saatlerin Türkiye gününe düşmesi, uç uca aralıkların çakışma sayılmaması (örnek veri modu).

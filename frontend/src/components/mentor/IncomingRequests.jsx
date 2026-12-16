@@ -150,17 +150,24 @@ export default function IncomingRequests() {
   }
 
   async function handleAction(appointment, action) {
+    const startFilter = filterRef.current
     setBusy({ id: appointment.id, action })
     setNotice(null)
     try {
       const updated = await actOnRequest(appointment.id, action)
       const keep = REQUEST_FILTERS[filterRef.current].statuses.includes(updated.status)
-      setState((current) => ({
-        ...current,
-        items: keep
-          ? current.items.map((item) => (item.id === updated.id ? updated : item))
-          : current.items.filter((item) => item.id !== updated.id),
-      }))
+      if (keep && filterRef.current !== startFilter) {
+        // Sekme işlem sürerken değişti: açık listenin isteği işlemden önce sonuçlanmış olabilir,
+        // kart listede olmayabilir. Liste yeniden yüklenir (süren ilk istek de iptal edilir).
+        reload()
+      } else {
+        setState((current) => ({
+          ...current,
+          items: keep
+            ? current.items.map((item) => (item.id === updated.id ? updated : item))
+            : current.items.filter((item) => item.id !== updated.id),
+        }))
+      }
       setNotice({ type: 'success', text: actionDoneMessage(action, updated) })
       headingRef.current?.focus()
     } catch (error) {

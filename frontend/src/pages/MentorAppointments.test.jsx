@@ -442,20 +442,52 @@ describe('Gelen talepler', () => {
     expect(screen.getByRole('button', { name: 'Daha fazla göster' })).toBeEnabled()
   })
 
-  it('işlem sürerken sekme değişirse kart, açık olan sekmeye göre güncellenir', async () => {
+  const approvedItem = (id) => appointment(id, { status: 'approved', allowed_actions: ['cancel'] })
+
+  // Onay sürerken "Onaylanan" sekmesine geçilir; sekmenin ilk listesi onaydan önce ya da sonra
+  // alınmış olabilir. Yanıt açık sekmeye uyduğu için liste her iki sırada da yeniden yüklenir.
+  async function approveWhileSwitching(firstApprovedPage) {
     await openPage()
     let resolveAction
     actOnRequest.mockReturnValueOnce(new Promise((r) => (resolveAction = r)))
     await userEvent.click(screen.getByRole('button', { name: `Onayla: Öğrenci 1, ${WHEN}` }))
-
-    const approved = (id) => appointment(id, { status: 'approved', allowed_actions: ['cancel'] })
-    listRequests.mockResolvedValueOnce(page([approved(1), approved(5)]))
+    listRequests.mockResolvedValueOnce(page(firstApprovedPage))
     await userEvent.click(tab('Onaylanan'))
     await screen.findByRole('list', { name: 'Onaylanan' })
-    await act(async () => resolveAction(approved(1)))
+    listRequests.mockResolvedValueOnce(page([approvedItem(1), approvedItem(5)]))
+    await act(async () => resolveAction(approvedItem(1)))
+    expect(listRequests).toHaveBeenCalledTimes(3)
+    expect(listRequests).toHaveBeenLastCalledWith(
+      { statuses: ['approved'], limit: 20, offset: 0 },
+      expect.anything(),
+    )
+    await act(async () => {})
+  }
 
-    // Onaylanan randevu bu sekmeye uyar: listeden düşmez.
+  it('işlem sürerken sekme değişirse ve liste onaydan önce alındıysa liste yeniden yüklenir', async () => {
+    await approveWhileSwitching([approvedItem(5)])
     expect(cards('Onaylanan')).toHaveLength(2)
+    expect(cards('Onaylanan')[0]).toHaveTextContent('Öğrenci 1')
+    expect(screen.getByRole('status')).toHaveTextContent('Talep onaylandı: Öğrenci 1')
+  })
+
+  it('işlem sürerken sekme değişirse ve liste onaydan sonra alındıysa kart listeden düşmez', async () => {
+    await approveWhileSwitching([approvedItem(1), approvedItem(5)])
+    expect(cards('Onaylanan')).toHaveLength(2)
+    expect(screen.getByRole('status')).toHaveTextContent('Talep onaylandı: Öğrenci 1')
+  })
+
+  it('işlem sürerken yanıta uymayan sekmeye geçilirse liste yeniden yüklenmez', async () => {
+    await openPage()
+    let resolveAction
+    actOnRequest.mockReturnValueOnce(new Promise((r) => (resolveAction = r)))
+    await userEvent.click(screen.getByRole('button', { name: `Onayla: Öğrenci 1, ${WHEN}` }))
+    listRequests.mockResolvedValueOnce(page([]))
+    await userEvent.click(tab('Geçmiş'))
+    await screen.findByText('Geçmiş randevun yok.')
+    await act(async () => resolveAction(approvedItem(1)))
+    expect(listRequests).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('Geçmiş randevun yok.')).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Talep onaylandı: Öğrenci 1')
   })
 
