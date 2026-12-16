@@ -1,8 +1,8 @@
 # Akran Mentörlük Sistemi - Test Sonuçları Raporu
 
-**Son Güncelleme:** 15 Aralık 2026
+**Son Güncelleme:** 16 Aralık 2026
 **Test Sorumlusu:** Hilal Zeynep Karaca (QA)  
-**Test Edilen Dal ve Commit:** `feature/hilal-faz5-tests` (son 791/791 test koşumu `4696df1` üzerinde doğrulandı, PR #67)
+**Test Edilen Dal ve Commit:** `develop` @ `e7cad20` — Faz 5 final regresyonu (bkz. en alttaki "Faz 5 — Final Regresyon" bölümü). Önceki bölümler o tarihteki koşumları gösterir.
 
 ---
 
@@ -218,3 +218,121 @@ Final regresyonu tüm PR’lar birleştikten sonra aynı `develop` commit’i ü
   - Öğrenci hesabı kapatıldığında (`close_account`) PostgreSQL üzerinde `comment` alanının `NULL` yapılması ve `rating` değerinin korunması.
 - **Randevu Mesajlaşması Bağımsız QA Testleri (`backend/tests/unit/test_messages_qa.py` — 9 test):**
   - Boş mesaj dizisi, sayfalama sınırları (`limit=1`, `limit=100`), `reject` ve `complete` geçişlerinde mesajlaşmanın salt-okunur/kapalı kalması, önceki randevudan gelen engelin yeni randevuya etkisi, engel kaldırılınca mesajlaşmanın geri açılması ve kapanmış hesaplarda gönderim engeli/geçmiş koruması.
+
+---
+
+## Faz 5 — Final Regresyon (16 Aralık 2026)
+
+**Test edilen commit:** `develop` @ `e7cad20` (Merge #82). Faz 5'in tüm PR'ları (#50–#82) birleşmiş hâli; `main`'e giden sürüm (#68). Backend paketleri ve uçtan uca senaryolar `8757466` üzerinde koşuldu; `8757466 → e7cad20` arasında yalnızca iki frontend dosyası değişti (#82), backend aynı. Frontend paketleri `e7cad20` üzerinde yeniden koşuldu.
+**Ortam:** Python 3.13, PostgreSQL 16, Node 22 (Vite 8, Vitest 5). Tüm koşumlar **ayrı ve geçici bir test ortamında** yapıldı (yeni oluşturulan PostgreSQL sunucusu ve sıfırdan açılan veritabanları); ekibin mevcut veritabanlarına dokunulmadı. Kullanılan veritabanları koşumdan sonra silindi.
+
+**Temiz kurulum ve migration kontrolü** (Tuğba'nın #68 notu):
+
+| Kontrol | Veritabanı | Sonuç |
+|---|---|---|
+| Boş veritabanına `alembic upgrade head` | `akran_mentorluk` (yeni oluşturuldu) ve `akran_final_tmp` (ayrı geçici) | 12 migration hatasız, head `699662f57299` (tek head) |
+| `alembic downgrade base` → yeniden `upgrade head` | `akran_final_tmp` | 12 geri alma + 12 yeniden uygulama hatasız |
+| Seed betikleri | `akran_final_tmp` | `seed_courses` 102 ders; `seed_demo_users`; `seed_demo_data` 4 geçmiş randevu + 3 değerlendirme; ikinci çalıştırmada 0 ekleme (tekrar çalıştırılabilir) |
+| PostgreSQL entegrasyon paketi | `akran_mentorluk` (yalnız `seed_courses` sonrası) | **130/130** geçti |
+| PostgreSQL entegrasyon paketi, demo verisi yüklü veritabanında | `akran_final_tmp` | 129 geçti, 1 atlandı (`test_seed_demo_data_postgres`: veritabanında demo değerlendirmeleri zaten olduğunda bilerek atlanır), 0 kaldı |
+
+**Yürüten:** Hilal Zeynep Karaca (QA). _YZ (Claude) desteğiyle yürütüldü ve raporlandı._
+
+### 1. Otomatik test paketleri
+
+| Katman | Komut | Toplam | Geçen | Kalan | Süre | Durum |
+|---|---|---:|---:|---:|---:|---|
+| Backend birim | `python -m pytest tests/unit` | 666 | 666 | 0 | 57 sn | ✅ Geçti |
+| PostgreSQL entegrasyon | `python -m pytest tests/integration` | 130 | 130 | 0 | 22 sn | ✅ Geçti |
+| Frontend birim/bileşen | `npm test` (Vitest, 38 dosya) | 642 | 642 | 0 | — | ✅ Geçti |
+| Frontend lint | `npm run lint` (oxlint) | — | — | 0 uyarı | — | ✅ Temiz |
+| Frontend biçim | `npm run format:check` (Prettier) | — | — | — | — | ✅ Temiz |
+| Frontend derleme | `npm run build` (Vite) | — | — | — | — | ✅ Başarılı |
+| **Toplam otomatik test** | | **1438** | **1438** | **0** | | ✅ |
+
+Notlar:
+- `test_review_rules.py::test_approved_is_not_reviewable_before_24_hours` tam koşu bir dakikayı geçince rastgele düşüyordu (zaman modül yüklenirken alınıyordu). #81 ile düzeltildi; bu koşumda tam paket içinde geçti.
+- Yorum listesinin ay gruplaması ile ay etiketi farklı saat dilimine göre hesaplanıyordu; #75 ile UTC'ye bağlandı ve `Europe/Istanbul` oturumunda regresyon testi eklendi (entegrasyon 125 → 126; #73/#80 ile 130).
+
+### 2. Uçtan uca API senaryoları (gerçek backend)
+
+Yukarıdaki temiz ve seed'lenmiş veritabanında `uvicorn` ile ayağa kaldırılan gerçek API'ye HTTP istekleriyle, demo senaryosundaki akışlar ve kural sınırları denendi. Doğrulama bağlantısı konsol e-posta çıktısından alındı. "Randevu bitti / 24 saat geçti" durumları için yalnızca ilgili uygunluk saatinin zamanı veritabanında geçmişe kaydırıldı (uygulama koduna dokunulmadı). Senaryo betiği geçicidir, repoya eklenmedi.
+
+**Sonuç: 103 senaryo, 103 geçti, 0 kaldı.**
+
+| Alan | Geçen / Toplam | Denenen başlıca senaryolar |
+|---|---|---|
+| UC-1 Kayıt ve doğrulama | 10 / 10 | Kayıt 201 (doğrulanmamış), aynı e-posta 409, geçersiz alanlar 422, yanlış parola 401, doğrulanmamış hesap arama/randevuda 403, konsol bağlantısıyla doğrulama, geçersiz token 4xx, tokensız 401 |
+| UC-3 Arama ve puan filtresi | 13 / 13 | Türkçe harf duyarsız arama (`MATEMATİK`), kendi profili sonuçta yok, 3'ten az değerlendirmede ortalama `null`, 0,5 adımlı ortalama, `min_rating` 4/5 süzmesi, geçersiz `min_rating` ve 101 karakter 422, yorum listesinde tekil puan/kimlik yok, tarih `YYYY-MM`, aylar yeniden eskiye, tokensız 401, olmayan mentör 404 |
+| UC-4/5 Uygunluk ve randevu | 21 / 21 | Saat ekleme 201, çakışan saat 409, geçmiş saat ve ters aralık reddi, profilsiz kullanıcı saat ekleyemez, talep 201 (not düz metin), aynı saate ikinci talep 409, mentör kendi saatine talep açamaz, talep/onay bildirimleri, öğrenci onaylayamaz, taraf olmayan 404, çift onay 409, bitmemiş randevu tamamlanamaz 409, onaylı randevulu saat kaldırılamaz 409, iptal ve iptal sonrası saatin yeniden alınması, red |
+| Faz 5 Mesajlaşma | 9 / 9 | Onaylı randevuda mesaj (HTML düz metin), 2001 karakter ve boş mesaj 422, taraf olmayan 404, reddedilmiş randevuda 409, art arda mesajlarda tek okunmamış bildirim, dakikada 20 mesaj sınırında 429 ve sınırın kullanıcıya özel olması |
+| Faz 5 Puanlama (§25) | 19 / 19 | Bitmemiş ve "bitti ama 24 saat dolmadı" randevuda 409, 24 saat sonra `review` açılır, mentör değerlendiremez 403, puan 6 ve 1001 karakter 422, değerlendirme 201, ikinci değerlendirme 409, `my_rating`, reddedilmiş/iptal 409, 1–2 değerlendirmede ortalama ve liste gizli, 3. değerlendirmede ortalama (4,33 → 4,5), yalnız yazılı yorumlar listelenir, ay içinde metne göre sıra, sayfalama `has_more`, `min_rating=4.5` süzmesi, "tamamlandı" bildirimi |
+| Şikâyet ve engelleme | 10 / 10 | Kısa açıklama ve geçersiz kategori 422, şikâyet 201, ikinci şikâyet 409, taraf olmayan 404, engelleme 201, engellenen mentör aramada yok, engel varken talep reddi, engel kaldırma 204 ve talebin yeniden açılması |
+| Admin (UC-7) | 13 / 13 | Admin olmayan 403 ve tokensız 401 (`/admin/complaints`, `/admin/stats`), açık şikâyet listesi, şikâyetli randevunun mesajları, olmayan şikâyet 404, kısa gerekçe ve geçersiz durum 422, gerekçeli karar 200, ikinci karar 409, istatistikler, şikâyetçinin kararı görmesi |
+| Hesap yönetimi | 8 / 8 | Yanlış mevcut parola reddi, parola değişimi ve eski token 401, yanlış parolayla hesap kapanmaz, hesap kapatma, kapanan hesabın token'ı ve girişi 401, kapanan hesabın yorumu listeden çıkar ama puanı sayılmaya devam eder |
+
+### 3. Manuel (tarayıcı) test
+
+**Yürüten:** Hilal Zeynep Karaca, 16 Aralık 2026. Kendi yerel ortamında (develop, gerçek backend + PostgreSQL) `docs/demo-senaryosu.md` adımları tarayıcıda izlendi: kayıt ve e-posta doğrulama, mentör arama ve puan filtresi, randevu talebi ve onay, mesajlaşma, değerlendirme (Deniz → Ayşe), 3 değerlendirme eşiğiyle ortalama ve yorum listesi, şikâyet ve engelleme, admin kararı.
+
+**Sonuç:** Aşağıdaki iki gözlem dışında adımlar beklendiği gibi çalıştı. M1 gerçek hataydı ve düzeltildi; M2 tasarım gereği beklenen davranış.
+
+| # | Ekran | Gözlem | Değerlendirme | Durum |
+|---|---|---|---|---|
+| M1 | Randevu talebi → mentör kartındaki "N değerlendirme" bağlantısı | Bağlantıya tıklanınca sayfa "Mentör bilgisi bulunamadı" ekranına düşüyor (`/mentors/<id>/randevu-talebi#ogrenci-yorumlari`). | **Gerçek hata, her seferinde tekrarlanıyor.** Bağlantı düz `<a href="#…">`; tarayıcı yeni bir geçmiş kaydı açıyor, React Router mentör bilgisini taşıyan rota durumunu kaybediyor (`MentorReviews.jsx`, `RatingSummary`). Veri kaybı yok, "Mentör ara" ile dönülüyor; demoda görünür. Düzeltme: #82 (bağlantı adresi değiştirmeden başlığa kaydırma + odak, yeni test). | ✅ Düzeltildi (#82), tarayıcıda tekrar denendi |
+| M2 | Engelleme → Mentör ara | Engelleme sonrası mentör aramada görünmeye devam ediyor; talep gönderilince 403 "Bu kullanıcıyla yeni randevu veya mesaj oluşturulamaz." | **Tasarım kararı, hata değil** (api-contract §18, §21; Mert'in incelemesi): arama yalnızca **aramayı yapanın engellediği** mentörü gizler. Mentör öğrenciyi engellediyse mentör görünmeye devam eder ve talep 403 alır; böylece kimin engellediği aramadan anlaşılmaz. Talebin engellenmesi doğru çalışıyor. Öğrencinin engellediği mentörün aramadan çıktığı temiz veritabanında API ile ve uçtan uca senaryoda (§2) doğrulandı. Gözlemin yapıldığı yerel veritabanında kimin kimi engellediği şu sorguyla görülebilir: `SELECT b.email AS engelleyen, m.email AS engellenen FROM user_blocks ub JOIN users b ON b.id = ub.blocker_user_id JOIN users m ON m.id = ub.blocked_user_id;` | ✅ Beklenen davranış |
+
+### 4. Final sırasında bulunan ve düzeltilen hatalar
+
+| PR | Bulgu | Düzeltme | Doğrulama |
+|---|---|---|---|
+| #75 | Yorum listesinde ay gruplaması veritabanı oturum saat dilimine, ay etiketi UTC'ye göre hesaplanıyordu; ayın ilk saatlerinde yazılan yorum yanlış ayın etiketiyle dönüyordu. | Gruplama UTC'ye bağlandı. | `Europe/Istanbul` oturumunda regresyon testi (düzeltmesiz düşüyor). Merge edildi. |
+| #81 | `test_approved_is_not_reviewable_before_24_hours` tam koşu bir dakikayı geçince rastgele düşüyordu (zaman modül yüklenirken alınıyordu). | Zaman test içinde alınıyor (yalnız test). | 65 sn bekleyen test önüne konunca düzeltmesiz düşüyor. Merge edildi. |
+| #82 | M1: "N değerlendirme" bağlantısı talep sayfasındaki mentör bilgisini kaybettiriyordu. | Bağlantı adresi değiştirmeden yorumlar başlığına kaydırıyor ve odaklıyor. | Yeni bileşen testi (düzeltmesiz düşüyor); frontend 642/642. Berat onayladı, merge edildi. Merge sonrası tarayıcıda manuel olarak tekrar denendi: bağlantı yorumlara götürüyor, mentör bilgisi korunuyor. |
+
+### 5. Performans ölçümü (QR-05)
+
+**Hedef:** Ekip planı QR-05'in ölçülmeden karşılanmış sayılmayacağını söylüyor, ancak sayısal bir hedef (ör. "p95 < X ms") ne planda ne de repodaki dokümanlarda tanımlı. Bu yüzden aşağıdaki tablo **ölçüm sonucudur**. QR-05 için "karşılandı" ya da "karşılanmadı" kararı, ekip bir eşik belirlediğinde bu değerlerle verilir.
+
+**Yöntem ve ortam:**
+- Kod: `develop` @ `e7cad20`. Tek `uvicorn` süreci (1 worker, `--reload` yok). PostgreSQL 16 aynı makinede. 4 çekirdekli, 15 GB bellekli bir Linux konteyner. Ölçüm istemcisi de aynı makinede çalıştı, yani ağ gecikmesi yok. **Üretim ortamı değildir.** Sunucuda süreler farklı olabilir.
+- Ayrı ve geçici bir veritabanı (`akran_perf_tmp`) sıfırdan kuruldu: migration, `seed_courses`, `seed_demo_users`, `seed_demo_data`. Üzerine SQL ile sentetik hacim eklendi. Ölçümden sonra veritabanı silindi ve mevcut veritabanlarına dokunulmadı.
+- Veri hacmi: 305 kullanıcı, 204 mentör, 612 mentör–ders kaydı, 3434 uygun saat, 2404 randevu (2400'ü tamamlanmış), 1892 değerlendirme, 198 açık şikâyet.
+- Her uç nokta için önce 5 ısınma isteği atıldı, ardından sıralı 100 istek gönderildi (giriş ve randevu oluşturmada 50). Süreler istemci tarafında ölçülen uçtan uca yanıt süreleridir. Bütün yanıtlar başarılı döndü (2xx).
+
+| Uç nokta | Senaryo | n | Dönen kayıt | p50 (ms) | p95 (ms) | En yüksek (ms) |
+|---|---|---|---|---|---|---|
+| `GET /mentors/search` | Belirli ders adı ("Temel İngilizce II") | 100 | 13 mentör | 16,2 | 21,2 | 30,5 |
+| `GET /mentors/search` | Geniş arama ("a", en kötü durum) | 100 | 201 mentör | 32,9 | 54,9 | 137,5 |
+| `GET /mentors/search` | Geniş arama + `min_rating=4` | 100 | 172 mentör | 31,2 | 47,0 | 161,4 |
+| `GET /mentors/search` | Geniş arama + 14 günlük saat aralığı | 100 | 201 mentör | 34,9 | 52,6 | 118,3 |
+| `GET /mentors/{id}/reviews` | Yorum listesi (puan özeti dahil) | 100 | — | 9,1 | 10,9 | 13,7 |
+| `GET /mentors/{id}/available-slots` | Uygun saatler | 100 | 5 saat | 8,6 | 12,2 | 14,6 |
+| `GET /appointments?role=mentor` | Mentörün randevuları | 100 | 12 | 15,7 | 20,7 | 27,3 |
+| `GET /appointments?role=mentee` | Öğrencinin randevuları | 100 | 24 | 18,9 | 22,6 | 28,1 |
+| `POST /appointments` | Randevu talebi (50 farklı öğrenci, 50 farklı boş saat) | 50 | — | 27,3 | 34,5 | 66,0 |
+| `GET /admin/complaints` | Şikâyet listesi (ilk sayfa) | 100 | 20 | 10,9 | 13,7 | 14,6 |
+| `GET /admin/stats` | Admin istatistikleri | 100 | — | 10,3 | 13,2 | 16,1 |
+| `POST /auth/login` | Giriş (50 farklı kullanıcı) | 50 | — | 64,2 | 75,4 | 80,5 |
+
+**Eşzamanlı yük:** 10 istemcinin her biri art arda 20 istek gönderdi (toplam 200 istek, tek worker).
+
+| Senaryo | p50 (ms) | p95 (ms) | En yüksek (ms) | Verim (istek/sn) |
+|---|---|---|---|---|
+| Belirli ders araması | 129,0 | 157,7 | 181,9 | 76,7 |
+| Geniş arama (201 mentör) | 349,4 | 442,7 | 531,2 | 28,5 |
+
+**Değerlendirme:**
+- Tek kullanıcıda bütün uç noktalar 100 ms'nin altında kaldı (p95). En yavaş olan giriş, çünkü Argon2 parola doğrulaması bilerek yavaş tasarlanmıştır.
+- Arama süresi dönen mentör sayısıyla artıyor. Sonuç listesi sayfalanmadığı için 201 mentörün döndüğü en kötü durumda tek istek ~33 ms sürüyor. 10 eşzamanlı istemcide p95 ~440 ms'ye çıkıyor. Bu ölçüm tek worker ile yapıldı. Çok worker ile kurulum üretim kararıdır ve burada denenmedi.
+- Yan gözlem: ölçüm sırasında aynı IP'den 100'ü aşan giriş denemesi `429` aldı. Bu, QR-10 hız sınırının beklendiği gibi çalıştığını gösteriyor. Giriş ölçümü sınırın altında kalacak şekilde yapıldı.
+- Ölçüm betikleri ve veri SQL'i repoya eklenmedi. Tek seferlik betiklerdir ve proje klasöründe (`final/performans/`) duruyor.
+
+### 6. Kapsam dışı / ayrı raporlanan
+
+- **Kullanılabilirlik (QR-06):** ayrı rapor (`docs/kullanilabilirlik-testi.md`), 21 Aralık'a kadar teslim edilecek.
+- **Güvenlik ve McCabe:** Mert'in raporları (`docs/quality/`, #72).
+
+### 7. Sonuç
+
+`e7cad20` (develop, `main`'e gidecek sürüm) itibarıyla: tüm otomatik paketler (**1438/1438**) ve **103/103** uçtan uca API senaryosu geçti; migration zinciri boş veritabanında sorunsuz kuruldu. Performans ölçümünde (QR-05) tek kullanıcıda bütün uç noktaların p95 değeri 100 ms'nin altında kaldı. QR-05 için sayısal bir hedef tanımlı olmadığından sonuç ölçüm verisi olarak raporlandı. Manuel testte bulunan arayüz hatası (M1) #82 ile düzeltildi ve tarayıcıda tekrar denenerek doğrulandı. M2 (engelleme sonrası aramada görünme) tasarım gereği beklenen davranış; talep doğru biçimde engelleniyor. **Final regresyonda açık hata yok.**
