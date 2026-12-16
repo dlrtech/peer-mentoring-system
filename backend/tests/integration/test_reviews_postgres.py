@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 
 from app.database import SessionLocal
 from app.models import User
@@ -96,3 +96,42 @@ def test_close_account_anonymizes_review_comment_in_postgres(world):
         mentor_profile = db.get(User, mentor_id).mentor_profile
         listed = list_mentor_reviews(db, mentor_profile.id, limit=20, offset=0)
         assert listed.items == []
+
+
+def test_list_mentor_reviews_groups_months_in_utc_regardless_of_session_timezone(world):
+    """Oturum saat dilimi Europe/Istanbul olsa da ay gruplaması, yanıttaki ay etiketi gibi
+    UTC'ye göre yapılır: 30 Kasım 22:30 UTC (İstanbul'da 1 Aralık 01:30) yorumu Kasım
+    grubunda kalır."""
+    mentor_id = world.user("Mentor", mentor=True)
+    now = datetime.now(timezone.utc)
+    reviews = [
+        ("Zaman yonetimi Aralikta", datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)),
+        ("Ayin sinirinda yazilan yorum", datetime(2026, 11, 30, 22, 30, tzinfo=timezone.utc)),
+        ("Ornek sorular Kasim ortasinda", datetime(2026, 11, 15, 12, 0, tzinfo=timezone.utc)),
+    ]
+    for index, (comment, created_at) in enumerate(reviews):
+        mentee_id = world.user(f"Ogrenci{index}")
+        slot_id = world.slot_at(mentor_id, now - timedelta(days=index + 2))
+        appt = Appointment(
+            slot_id=slot_id,
+            course_id=world.course.id,
+            mentee_user_id=mentee_id,
+            status="completed",
+            completed_at=now - timedelta(days=index + 2) + timedelta(hours=1),
+        )
+        world.db.add(appt)
+        world.db.flush()
+        world.db.add(AppointmentReview(appointment_id=appt.id, rating=5, comment=comment, created_at=created_at))
+    world.db.commit()
+
+    with SessionLocal() as db:
+        db.execute(text("SET TIME ZONE 'Europe/Istanbul'"))
+        mentor_profile = db.get(User, mentor_id).mentor_profile
+        listed = list_mentor_reviews(db, mentor_profile.id, limit=20, offset=0)
+        db.rollback()
+
+    assert [(item.created_at, item.comment) for item in listed.items] == [
+        ("2026-12", "Zaman yonetimi Aralikta"),
+        ("2026-11", "Ayin sinirinda yazilan yorum"),
+        ("2026-11", "Ornek sorular Kasim ortasinda"),
+    ]
