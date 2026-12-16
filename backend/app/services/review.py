@@ -1,7 +1,7 @@
 """Randevu puanlama ve yorum servisi (Faz 5, docs/api-contract.md §25). Sorumlu: Hilal."""
 
 from fastapi import HTTPException, status
-from sqlalchemy import extract, func, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -58,6 +58,19 @@ def create_review(
     )
 
 
+def _utc_year_month(db: Session, column):
+    """Ay gruplamasını yanıttaki ay etiketiyle aynı saat dilimine (UTC) bağlar.
+
+    PostgreSQL'de ``extract`` oturum saat dilimine göre çalışır; sunucu
+    Europe/Istanbul ise ayın ilk saatlerinde yazılan yorum yeni ayda sıralanıp
+    önceki ayın etiketiyle dönerdi. SQLite saat dilimini saklamaz, değerler
+    zaten UTC'dir.
+    """
+    if db.get_bind().dialect.name == "postgresql":
+        return func.to_char(func.timezone("UTC", column), "YYYY-MM")
+    return func.strftime("%Y-%m", column)
+
+
 def list_mentor_reviews(
     db: Session, mentor_profile_id: int, limit: int, offset: int
 ) -> MentorReviewListResponse:
@@ -89,8 +102,7 @@ def list_mentor_reviews(
             AppointmentReview.comment.isnot(None),
         )
         .order_by(
-            extract("year", AppointmentReview.created_at).desc(),
-            extract("month", AppointmentReview.created_at).desc(),
+            _utc_year_month(db, AppointmentReview.created_at).desc(),
             AppointmentReview.comment.asc(),
             AppointmentReview.id.asc(),
         )
