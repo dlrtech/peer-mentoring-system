@@ -17,7 +17,7 @@ Sorumlu: Miraç Arda Seçkin · Sözleşme: `docs/api-contract.md` §24 · Backe
 
 ## Davranış kararları
 
-- **Yetki sunucuda.** `is_admin` `/auth/me` yanıtında yoktur (sözleşme: "password_hash ve is_admin asla yanıtta yer almaz"). Bu yüzden menüde bağlantı yoktur. Sayfa önce istatistikleri ister; 403 gelirse erişim engeli gösterilir ve şikâyet listesi hiç istenmez.
+- **Yetki sunucuda.** `is_admin` `/auth/me` yanıtında yoktur (sözleşme: "password_hash ve is_admin asla yanıtta yer almaz"). Bu yüzden menüde bağlantı yoktur. Sayfa önce istatistikleri ister; 403 gelirse erişim engeli gösterilir ve şikâyet listesi hiç istenmez. Sunucu önce e-posta doğrulamasını denetlediği için doğrulanmamış hesap da 403 alır; bu durumda açıklama "yalnızca yönetici hesaplarına açıktır" demez, doğrulamayı ister (`useAuth`'taki `is_verified`; Mert, #73 incelemesi).
 - **Hata metni.** `api.js`'in genel 403 metni ("Hesabın henüz doğrulanmadı…") admin için yanlış olur. Admin ekranı sunucunun Türkçe `detail` metnini gösterir ("Bu işlem için yönetici yetkisi gerekir.", "Bu şikâyet için zaten karar verilmiş."). 422 alan listesi genel mesaja bırakılır.
 - **Kuyruk.** Liste eskiden yeniye sıralanır (en uzun bekleyen üstte), 20'şer kayıt gelir. Sonraki sayfa `offset = gösterilen kayıt sayısı` ile istenir. Karar verilen kart listeden düştüğü için bu sayı sunucunun sayımıyla uyumlu kalır. Tekrar gelen kayıt id'ye göre ayıklanır.
 - **Sekme değişirken süren istekler.** Sekme değiştirilince ya da liste yeniden yüklenince süren "Daha fazla göster" isteği iptal edilir; geç gelen yanıt yok sayılır ve yeni sekmenin listesine eklenmez. Karar isteği sürerken sekme değişirse kart yalnızca "Açık" sekmesi gösteriliyorsa listeden çıkarılır. Bu iki durumu Tuğba #73 incelemesinde bildirdi; ikisi için de regresyon testi var.
@@ -25,7 +25,8 @@ Sorumlu: Miraç Arda Seçkin · Sözleşme: `docs/api-contract.md` §24 · Backe
   - 409 (başka admin karar vermiş) ve 404: kart listeden çıkar, sunucunun metni gösterilir.
   - 403 (admin şikâyetin tarafı): hata formda kalır, kart yerinde durur.
   - Başarılı karardan sonra sayılar ve sekme sayaçları sessizce yenilenir. Yenileme başarısız olursa eski sayılar kalır.
-- **Delil.** Mesajlar düz metin basılır (QR-11): React metni kaçışlar, `dangerouslySetInnerHTML` yoktur. Her mesajda "Şikâyet eden / Şikâyet edilen" rozeti vardır. Mesajlar 100'lük sayfalarla gelir; kalanlar "Daha fazla mesaj yükle" ile alınır.
+- **Delil.** Mesajlar düz metin basılır (QR-11): React metni kaçışlar, `dangerouslySetInnerHTML` yoktur. Şikâyet açıklaması, karar gerekçesi ve adlar da öyle; hepsi `<b>` ve `<img onerror>` içeren testlerle sınanır. Her mesajda "Şikâyet eden / Şikâyet edilen" rozeti vardır. Mesajlar 100'lük sayfalarla gelir; kalanlar "Daha fazla mesaj yükle" ile alınır.
+- **Örnek veri.** Admin örnek verisi ilk kullanımda oluşturulur. Modül yüklenirken çağrı yapılmadığı için gerçek mod derlemesine girmez; derleme çıktısında örnek admin adı aranarak denetlendi (Mert, #73 incelemesi).
 - **Erişilebilirlik.**
   - Sekmelerde `aria-pressed`, aç/kapa düğmesinde `aria-expanded` ve `aria-controls` kullanılır.
   - Karar seçenekleri `fieldset`/`legend` içindedir. Hatalar `aria-invalid` ve `aria-describedby` ile alana bağlıdır.
@@ -37,9 +38,9 @@ Sorumlu: Miraç Arda Seçkin · Sözleşme: `docs/api-contract.md` §24 · Backe
 
 | Ölçüt | Sonuç |
 |---|---|
-| McCabe (ESLint 9 `complexity`, README §1'deki yöntem) | 120 fonksiyon, ortalama 1,83, en yüksek 6 (dört fonksiyon). Kapı ≤ 10 |
-| Kapsam (yeni dosyalar) | Satır %99,6, fonksiyon %100, dal %90,1. Kalan dallar: iptal edilen istek, `?? 0` yedekleri, örnek mod varsayılanları |
-| Testler | `adminApi.test.js` 13, `AdminPanel.test.jsx` 21 (34 yeni test); frontend toplamı 557/557 |
+| McCabe (ESLint 9 `complexity`, README §1'deki yöntem) | 122 fonksiyon, ortalama 1,84, en yüksek 6 (dört fonksiyon). Kapı ≤ 10 |
+| Kapsam (yeni dosyalar) | Satır %99,6, fonksiyon %100, dal %90,3. Kalan dallar: iptal edilen istek, `?? 0` yedekleri, örnek mod varsayılanları |
+| Testler | `adminApi.test.js` 13, `AdminPanel.test.jsx` 22 (35 yeni test); frontend toplamı 558/558 |
 | Lint / Prettier / build | Temiz |
 
 **Kara kutu.** Gerekçe sınırları test edildi: kırpılınca 9 ve 10 karakter, 2000 ve 2001 karakter. Hata sınıfları da sınandı:
@@ -71,6 +72,8 @@ Sorumlu: Miraç Arda Seçkin · Sözleşme: `docs/api-contract.md` §24 · Backe
 6. Düzeltilen alanın hatası temizlenmedi.
 7. Sekme değişince süren "Daha fazla göster" isteği iptal edilmedi ve karar sonrası kart her sekmede listeden çıkarıldı (üç test düştü).
 8. Karar sürerken sonucun sekmesine geçildiğinde, şikâyet o sekmenin listesinde yokken liste yeniden yüklenmedi (iki test düştü; sonuca uymayan sekme ve şikâyeti zaten içeren liste testleri, gereksiz yeniden yüklemeyi sınar).
+9. Şikâyet açıklaması, karar gerekçesi ve şikâyet edenin adı ayrı ayrı `dangerouslySetInnerHTML` ile basıldı (her birinde XSS testi düştü).
+10. Doğrulanmamış hesapta da "yalnızca yönetici hesaplarına açıktır" açıklaması gösterildi.
 
 ## Uçtan uca deneme (15 Aralık, gerçek backend ve PostgreSQL, Playwright)
 

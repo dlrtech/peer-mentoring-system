@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext.jsx'
 import ComplaintQueue from '../components/admin/ComplaintQueue.jsx'
 import { adminErrorMessage, COMPLAINT_STATUSES, getAdminStats } from '../services/adminApi.js'
 import { statusLabel } from '../services/appointmentApi.js'
@@ -42,17 +43,25 @@ function useAdminStats() {
   return { ...state, retry, refresh }
 }
 
+// Sunucu önce e-posta doğrulamasını denetler: doğrulanmamış hesap, admin olsa da olmasa da 403 alır.
+// Bu durumda "yalnızca yöneticilere açık" açıklaması yanıltıcı olur (Mert, #73 incelemesi, not 2).
+const DENIED_HELP = {
+  unverified:
+    'Yönetim paneli için önce e-posta adresinin doğrulanması gerekir. Doğrulama e-postasını ana sayfadaki uyarıdan yeniden isteyebilirsin.',
+  notAdmin:
+    'Bu sayfa yalnızca yönetici hesaplarına açıktır. Yönetici yetkisi uygulamadan istenemez; sistem sorumlusu tarafından verilir.',
+}
+
 function AccessDenied({ error }) {
+  const { user } = useAuth()
+  const help = user?.is_verified === false ? DENIED_HELP.unverified : DENIED_HELP.notAdmin
   return (
     <>
       <div className="alert alert-warning" role="alert">
         <p style={{ margin: 0 }}>
           <strong>{adminErrorMessage(error)}</strong>
         </p>
-        <p style={{ margin: 'var(--space-2) 0 0' }}>
-          Bu sayfa yalnızca yönetici hesaplarına açıktır. Yönetici yetkisi uygulamadan istenemez;
-          sistem sorumlusu tarafından verilir.
-        </p>
+        <p style={{ margin: 'var(--space-2) 0 0' }}>{help}</p>
       </div>
       <Link to="/" className="btn btn-secondary">
         Ana sayfaya dön
