@@ -34,6 +34,23 @@ describe('puan özeti', () => {
     )
   })
 
+  it('bağlantı adresi değiştirmeden yorumlar başlığına odaklanır (rota durumu kaybolmaz, M1)', async () => {
+    reviewApi.listMentorReviews.mockResolvedValue(page([review('Çok faydalıydı.')], false))
+    const user = userEvent.setup()
+    render(
+      <>
+        <RatingSummary mentor={RATED} />
+        <MentorReviews mentor={RATED} />
+      </>,
+    )
+    await screen.findByText('Çok faydalıydı.')
+    const hashBefore = window.location.hash
+    await user.click(screen.getByRole('link', { name: '23 değerlendirme' }))
+    expect(screen.getByRole('heading', { name: 'Öğrenci yorumları' })).toHaveFocus()
+    // Düz hash gezintisi yeni geçmiş kaydı açıp talep sayfasındaki mentör bilgisini siliyordu.
+    expect(window.location.hash).toBe(hashBefore)
+  })
+
   it('3\'ten az değerlendirmede ortalama gösterilmez, "yeterli değerlendirme yok" yazar', () => {
     render(<RatingSummary mentor={{ ...UNRATED, review_count: 2 }} />)
     expect(screen.getByText('Henüz yeterli değerlendirme yok')).toBeInTheDocument()
