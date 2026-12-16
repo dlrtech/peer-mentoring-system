@@ -46,7 +46,7 @@ Windows'ta sanal ortam için `.\.venv\Scripts\Activate.ps1`, kopyalama için `Co
 `.env` ayarları:
 - `SECRET_KEY` en az 32 bayt olmalıdır; `YOUR_SECRET_KEY` olarak bırakılırsa giriş sırasında token üretilemez. Rastgele bir anahtar için: `python -c "import secrets; print(secrets.token_hex(32))"`
 - `DEMO_USER_PASSWORD` (8–128 karakter): `seed_demo_users` komutunun oluşturduğu iki doğrulanmış demo hesabının parolasıdır. Ayrıntı: [backend/README.md](backend/README.md).
-- `seed_demo_data` aynı parolayla üç demo mentör daha ekler, Ayşe Yılmaz'a mentör profili verir ve önümüzdeki 5 gün için uygun saatler oluşturur. Tekrar çalıştırılabilir; var olan kayıtlara dokunmaz. Sunum adımları: [docs/demo-senaryosu.md](docs/demo-senaryosu.md).
+- `seed_demo_data` aynı parolayla üç demo mentör daha ekler, Ayşe Yılmaz'a mentör profili verir ve önümüzdeki 5 gün için uygun saatler oluşturur; puanlama sunumu için geçmiş, tamamlanmış randevular ve değerlendirmeler de ekler. Tekrar çalıştırılabilir; var olan kayıtlara dokunmaz. Sunum adımları: [docs/demo-senaryosu.md](docs/demo-senaryosu.md).
 
 - Swagger: http://localhost:8000/docs
 - Sağlık kontrolü: http://localhost:8000/health
@@ -170,12 +170,53 @@ git push -u origin feature/<kendi-branch-adi>
 
 ## Ekip
 
-| Üye | Faz 3 | Faz 4 |
-|---|---|---|
-| Dilara Kılıç | Proje yönetimi, kayıt/giriş | Proje yönetimi, e-posta doğrulama, kimlik modülü kalite raporu |
-| Tuğba Korkut | Mimari, veritabanı, profil ve ders API'leri | Profil düzenleme, harf notu, uygunluk takvimi API'si, randevu/bildirim veri modeli |
-| Yusuf Deligöz | Mentor arama | Randevu motoru, bildirim API'si, arama saat filtresi, kalite raporları |
-| Berat Serçe | Frontend altyapısı, kayıt/giriş ekranları | E-posta doğrulama ekranları, frontend test altyapısı, randevu talebi ve Randevularım ekranları |
-| Miraç Arda Seçkin | Profil ve arama ekranları | Profil düzenleme/harf notu, bildirim ve mentör takvimi ekranları, ekran kalite raporları |
-| Hilal Zeynep Karaca | Test altyapısı ve testler | Randevu motoru sınır ve güvenlik testleri, test raporu |
-| Mert Mak | Güvenlik (parola, JWT, yetki), güvenlik review'ları | İstek sınırlama, saldırı testleri, engelleme/şikâyet, McCabe raporu |
+| Üye | Faz 3 | Faz 4 | Faz 5 |
+|---|---|---|---|
+| Dilara Kılıç | Proje yönetimi, kayıt/giriş | Proje yönetimi, e-posta doğrulama, kimlik modülü kalite raporu | Proje yönetimi, hesap yönetimi (ad, parola, hesap kapatma), mimari ve teslim dokümanları |
+| Tuğba Korkut | Mimari, veritabanı, profil ve ders API'leri | Profil düzenleme, harf notu, uygunluk takvimi API'si, randevu/bildirim veri modeli | Puanlama/yorum veri modeli ve migration'ı, PR incelemeleri |
+| Yusuf Deligöz | Mentor arama | Randevu motoru, bildirim API'si, arama saat filtresi, kalite raporları | Randevu mesajları API'si, randevu tarih filtreleri, değerlendirme kuralları, arama puan filtresi ve ortalaması |
+| Berat Serçe | Frontend altyapısı, kayıt/giriş ekranları | E-posta doğrulama ekranları, frontend test altyapısı, randevu talebi ve Randevularım ekranları | Arayüz tasarımı yenileme ve mobil uyum, mesajlaşma ve puanlama/yorum ekranları |
+| Miraç Arda Seçkin | Profil ve arama ekranları | Profil düzenleme/harf notu, bildirim ve mentör takvimi ekranları, ekran kalite raporları | Yönetim paneli ekranı, mentör takvimi ve arama düzeltmeleri, demo senaryosu ve demo verisi |
+| Hilal Zeynep Karaca | Test altyapısı ve testler | Randevu motoru sınır ve güvenlik testleri, test raporu | Puanlama/yorum API'si, Faz 5 testleri, final regresyonu ve test raporu |
+| Mert Mak | Güvenlik (parola, JWT, yetki), güvenlik review'ları | İstek sınırlama, saldırı testleri, engelleme/şikâyet, McCabe raporu | Admin API'si, parola değişince oturum kapatma, PostgreSQL kilit testleri, McCabe raporu, güvenlik review'ları |
+
+### Faz 5 ayrıntılı görev dağılımı
+
+**Dilara Kılıç: proje yönetimi, hesap yönetimi, dokümantasyon**
+- Hesap yönetimi (#51, UC-1): ad güncelleme, parola değiştirme ve hesap kapatma (ad ve e-postanın anonimleştirilmesi).
+- Eşzamanlılık düzeltmeleri (#51): hesap kapatma, randevu talebi/onayı ve parola değiştirme yarışlarında tutarlı kilit sırası; PostgreSQL eşzamanlılık testleri.
+- Mimari doküman (#53): `docs/architecture.md` Faz 4 ve Faz 5'e göre güncellendi.
+- Teslim dokümanları (#78): README, API sözleşmesi ve mimari dokümandaki puanlama ve mesajlaşma anlatımı uygulamayla eşitlendi.
+
+**Tuğba Korkut: veri modeli**
+- Puanlama/yorum veri modeli ve migration'ı (#58): 1–5 tam sayı puan, isteğe bağlı en fazla 1000 karakter yorum, randevu başına tek değerlendirme.
+- Hesabını kapatan öğrencinin yorum metninin silinmesi (puan korunur); model, hesap ve PostgreSQL testleri (#58).
+- Puanlama kuralları ve arama puan filtresi dahil PR incelemeleri.
+
+**Yusuf Deligöz: randevu ve arama backend'i**
+- Randevu listesine tarih filtreleri (#54, #55).
+- Randevu mesajları API'si (#59).
+- Değerlendirme kuralları: kim, hangi randevuyu, ne zaman değerlendirebilir (#65).
+- Mentör aramasında ortalama puan, değerlendirme sayısı ve `min_rating` filtresi (#66).
+
+**Berat Serçe: frontend**
+- Arayüz tasarımının yenilenmesi, koyu mod, ana sayfa özeti ve mobil uyum (#50, #63).
+- Randevu mesajlaşması ekranları (#60).
+- Değerlendirme formu, puan filtresi ve mentör yorumları (#71, #76, #77).
+
+**Miraç Arda Seçkin: yönetim paneli ve demo**
+- Yönetim paneli ekranı: genel sayılar, şikâyet kuyruğu, gerekçeli karar (#73, #80).
+- Arama ve mentör takvimi düzeltmeleri (#62, #74).
+- Demo senaryosu ve demo verisi: mesajlaşma ve puanlama adımları (#69, #79).
+
+**Hilal Zeynep Karaca: puanlama API'si ve test**
+- Puanlama/yorum API'si ve gizlilik kuralları (#67, #75).
+- Hesap yönetimi ve puanlama için sınır, güvenlik ve eşzamanlılık testleri.
+- Kararsız test ve değerlendirme bağlantısı düzeltmeleri (#81, #82).
+- Final regresyonu ve test raporu (#83, #84).
+
+**Mert Mak: güvenlik ve kalite**
+- Admin API'si: şikâyet kararı, denetim kaydı, istatistik ve şikâyet edilen randevunun mesajları (#52, #61).
+- Parola değişince eski oturumların kapatılması (#56).
+- PostgreSQL kilit testlerinin güçlendirilmesi (#64).
+- McCabe karmaşıklık raporu (#72) ve güvenlik incelemeleri.
