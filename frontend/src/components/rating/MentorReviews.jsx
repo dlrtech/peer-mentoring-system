@@ -12,6 +12,17 @@ import { Star } from './Stars.jsx'
 
 const REVIEWS_HEADING_ID = 'ogrenci-yorumlari'
 
+// Düz hash bağlantısı (#ogrenci-yorumlari) tarayıcıda yeni bir geçmiş kaydı açar; React Router
+// bu kayıtta rota durumunu (arama kartından taşınan mentör bilgisi) bulamaz ve sayfa "Mentör
+// bilgisi bulunamadı" ekranına düşer (Hilal'in final manuel testi, M1). Bu yüzden adres
+// değiştirilmez: yorumlar başlığına kaydırılır ve klavye odağı başlığa taşınır.
+function goToReviews(event) {
+  event.preventDefault()
+  const heading = document.getElementById(REVIEWS_HEADING_ID)
+  heading?.scrollIntoView?.({ block: 'start' })
+  heading?.focus()
+}
+
 // Talep sayfasının yan kartında: büyük ortalama ve yorumlara giden bağlantı.
 export function RatingSummary({ mentor }) {
   if (!hasRating(mentor)) {
@@ -27,7 +38,9 @@ export function RatingSummary({ mentor }) {
         <p className="rating-summary-scale">
           <Star filled size={18} /> 5 üzerinden
         </p>
-        <a href={`#${REVIEWS_HEADING_ID}`}>{mentor.review_count} değerlendirme</a>
+        <a href={`#${REVIEWS_HEADING_ID}`} onClick={goToReviews}>
+          {mentor.review_count} değerlendirme
+        </a>
       </div>
     </div>
   )
